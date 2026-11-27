@@ -669,7 +669,7 @@ async function build(){
        vec3 rockC=vec3(.15,.147,.142)*(.7+.55*vn(vWP.xz*.03+vWP.y*.02))*(.85+.15*sin(vWP.y*.09+n*7.));vec3 scorC=mix(vec3(.045,.04,.04),vec3(.44,.17,.08),smoothstep(.45,.8,vn(vWP.xz*.012+vWP.y*.03)))*(.7+.6*vn(vWP.xz*.05));rockC=mix(rockC,scorC,scor);
        vec3 tussC=vec3(.34,.29,.17)*(.75+.45*vn(vWP.xz*.06));float crw=vn(vWP.xz*.32)*.6+vn(vWP.xz*.85)*.4;vec3 bushC=vec3(.12,.13,.05)*(.55+1.0*crw)*(.8+.4*vn(vWP.xz*.09))*(1.+.4*vn(vWP.xz*.5));bushC=mix(bushC,vec3(.11,.1,.05),smoothstep(.72,.95,crw)*.45*step(vWP.y,70.));
        vec3 c=mix(rockC,tussC,tuss);c=mix(c,bushC,bush);c=mix(c,vec3(.92,.94,.98),snow);diffuseColor.rgb=c;`)
-       .replace('#include <dithering_fragment>','#include <dithering_fragment>\ngl_FragColor.rgb=mix(gl_FragColor.rgb,uHaze,clamp(1.-exp(-vDM*.00024),0.,.8));gl_FragColor.rgb=mix(gl_FragColor.rgb,uHaze,(1.-uVis)*.92);')};
+       .replace('#include <dithering_fragment>','#include <dithering_fragment>\ngl_FragColor.rgb=mix(gl_FragColor.rgb,uHaze,clamp(1.-exp(-vDM*.00005),0.,.32));gl_FragColor.rgb=mix(gl_FragColor.rgb,uHaze,(1.-uVis)*.1);')};
    const mm=new THREE.Mesh(mg,mountMat);scene.add(mm)}
   // ---- Fiordland-Fernsicht: Wolkenbänder, Wolkendecke und Wasserfälle an den Felswänden (in try/catch: Fehler hier dürfen die Welt nicht blockieren)
   try{
@@ -678,11 +678,11 @@ async function build(){
    // Bänder tief hängender Wolken rund um die Berge
    const bandM=new THREE.ShaderMaterial({uniforms:{uTime},transparent:true,depthWrite:false,fog:false,side:THREE.BackSide,vertexShader:cloudV,
      fragmentShader:cloudF(`float v=(vP.y-250.)/1250.,ang=atan(vP.z,vP.x);float bank=smoothstep(0.,.22,v)*(1.-smoothstep(.4,1.,v));float n=fb(vec2(ang*7.,vP.y*.0042)+vec2(uTime*.004,0.));
-       float c=smoothstep(.44,.74,n+bank*.34-.1);vec3 col=mix(vec3(.58,.63,.67),vec3(.9,.92,.93),smoothstep(0.,.8,v)*.8+.2*n);gl_FragColor=vec4(col,c*bank*.5);`)});
+       float c=smoothstep(.44,.74,n+bank*.34-.1);vec3 col=mix(vec3(.58,.63,.67),vec3(.9,.92,.93),smoothstep(0.,.8,v)*.8+.2*n);gl_FragColor=vec4(col,c*bank*.14);`)});
    const band=new THREE.Mesh(new THREE.CylinderGeometry(3100,3100,1250,72,1,true),bandM);band.position.y=875;band.renderOrder=4;band.frustumCulled=false;scene.add(band);
    // aufgelockerte Wolkendecke hoch am Himmel
    const lidM=new THREE.ShaderMaterial({uniforms:{uTime},transparent:true,depthWrite:false,fog:false,side:THREE.DoubleSide,vertexShader:cloudV,
-     fragmentShader:cloudF(`vec2 q=vP.xz*.00032+vec2(uTime*.0012,uTime*.0006);float n=fb(q);float dist=length(vP.xz-cameraPosition.xz);float c=smoothstep(.5,.78,n)*(1.-smoothstep(2500.,7500.,dist));
+     fragmentShader:cloudF(`vec2 q=vP.xz*.00032+vec2(uTime*.0012,uTime*.0006);float n=fb(q);float dist=length(vP.xz-cameraPosition.xz);float c=smoothstep(.6,.84,n)*(1.-smoothstep(2500.,7500.,dist));
        gl_FragColor=vec4(mix(vec3(.72,.76,.8),vec3(.97,.97,.96),smoothstep(.55,.9,n)),c*.85);`)});
    const lid=new THREE.Mesh(new THREE.PlaneGeometry(16000,16000),lidM);lid.rotation.x=-Math.PI/2;lid.position.y=2400;lid.renderOrder=3;lid.frustumCulled=false;scene.add(lid);
    // Wasserfälle: Bänder, die dem steilsten Abstieg der Bergflanken folgen
@@ -794,9 +794,9 @@ async function build(){
    mistP=new THREE.Points(mg,new THREE.PointsMaterial({size:2.2,map:softTex,transparent:true,opacity:.075,depthWrite:false,color:0xf2f6f2}));mistP.frustumCulled=false;scene.add(mistP)}
 
   await step('Thermalgebiet …',34);
-  {const hotM=new THREE.MeshStandardMaterial({map:white,roughness:.2,envMapIntensity:.45,transparent:true,opacity:1});
+  {const hotM=new THREE.MeshStandardMaterial({map:white,roughness:.35,envMapIntensity:.18,transparent:true,opacity:1});
    hotM.onBeforeCompile=s=>{s.uniforms.uTime=uTime;s.fragmentShader='uniform float uTime;\n'+GLN+'\n'+s.fragmentShader.replace('#include <map_fragment>',`{vec2 c=vMapUv-.5;float r=length(c)*2.;
-     diffuseColor.rgb=mix(vec3(.02,.5,.55),vec3(.36,.97,.9),smoothstep(.05,.95,r)*.85+.12*vn(vMapUv*7.+uTime*.06));}`)};
+     diffuseColor.rgb=mix(vec3(.0,.16,.2),vec3(.05,.46,.46),smoothstep(.05,.95,r)*.85+.12*vn(vMapUv*7.+uTime*.06));}`)};
    const rimM=new THREE.MeshStandardMaterial({map:white,roughness:.4,envMapIntensity:.6});
    rimM.onBeforeCompile=s=>{s.fragmentShader=GLN+'\n'+s.fragmentShader.replace('#include <map_fragment>',`{float n=vn(vMapUv*18.)*.6+vn(vMapUv*60.)*.4;diffuseColor.rgb=mix(vec3(.72,.66,.44),vec3(.93,.91,.82),smoothstep(.3,.75,n));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.62,.22),smoothstep(.82,.97,n)*.4);}`)};
    for(const [x,z,r] of HOT){const y=heightRaw(x,z,true)-.14,d=new THREE.Mesh(new THREE.CircleGeometry(r,48),hotM);d.rotation.x=-Math.PI/2;d.position.set(x,y,z);scene.add(d);
@@ -857,7 +857,7 @@ async function build(){
   const trunkFree=(x,z,r)=>{for(const p of TP)if((p[0]-x)**2+(p[1]-z)**2<(p[3]+r)**2)return false;return true};
   const HERO=[[-7.2,-45.2,.42],[-6.5,-56.6,.36],[5.8,-57.2,.36],[-14,-30,.36],[14,-36,.36],[-30,8,.36],[-55,-18,.36],[8,22,.36],[-20,30,.36]];HERO.forEach(h=>TP.push([h[0],h[1],1.6,h[2]]));
   const KTP=[[KAURI.x,KAURI.z,1.15],[KAURI.x-6.2,KAURI.z+3.4,.75],[KAURI.x+3.8,KAURI.z-6,.8],[KAURI.x-18,KAURI.z-6,.9],[KAURI.x-11,KAURI.z+15,.85],[KAURI.x+4,KAURI.z+19,.9],[KAURI.x-9,KAURI.z-17,1.3]];KTP.forEach(k=>TP.push([k[0],k[1],k[2]+1.2,k[2]]));
-  const RING=[];{const nR=Math.round(200*Q);for(let i=0;i<nR;i++){const a=i/nR*6.283+rr(-.08,.08),r=rr(58,70),x=Math.cos(a)*r,z=Math.sin(a)*r;if(lakeD(x,z)<12&&z>40)continue;if(tpOk(x,z,1.2,.4))RING.push([x,z])}}
+  const RING=[];{const nR=Math.round(200*Q);for(let i=0;i<nR;i++){const a=i/nR*6.283+rr(-.08,.08),r=rr(58,70),x=Math.cos(a)*r,z=Math.sin(a)*r;if(lakeD(x,z)<12&&z>40)continue;if(forestF(x,z)<.3)continue;if(tpOk(x,z,1.2,.4))RING.push([x,z])}}
   const TREE_A=scatter(Math.round(750*Q),(x,z,h)=>h>.5&&okSpot(x,z,2.2)&&slopeAt(x,z)<.9&&forestF(x,z)>.5&&Math.max(Math.abs(x),Math.abs(z))<72&&tpOk(x,z,1.1,.38),300000);
   const TREE_B=scatter(Math.round(600*Q),(x,z,h)=>h>.3&&okSpot(x,z,1.4)&&slopeAt(x,z)<1&&forestF(x,z)>.45&&tpOk(x,z,.8,.1),150000);
   for(const [x,z0,k,H] of [[-4.6,-3,'p',3.2],[5,-2.6,'p',2.6],[-6.6,1.6,'m',4.6],[-3.2,5.4,'p',2.2],[5.2,-8.8,'p',2.4],[-5,-9,'m',3.4],[8.2,-5.4,'m',5.2],[-8.4,-5.6,'p',4.2],[-2.2,10.4,'p',3],[-10,8.5,'p',3.6],[11,-1,'p',3],[9.6,6,'m',4.4]]){const z=z0-44;if(okSpot(x,z,1.3)&&trunkFree(x,z,.5))placeFern(x,z,k,H,true)}
