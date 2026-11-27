@@ -1,0 +1,19 @@
+[Unit]
+Description=Aotearoa Ranger Track (Mehrspieler)
+After=network.target
+
+[Service]
+Type=simple
+User=newseeland
+WorkingDirectory=/opt/newseeland
+Environment=PORT=3000
+ExecStart=/usr/bin/node server.js
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

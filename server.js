@@ -1,0 +1,71 @@
+// Aotearoa Ranger Track – Mehrspieler-Server (max. 4 Spieler)
+// Liefert public/ aus und verteilt Spielerpositionen per WebSocket (/ws).
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { WebSocketServer } from 'ws';
+
+const PORT = +process.env.PORT || 3000;
+const MAX = 4;
+const TICK_MS = 100;            // 10 Snapshots pro Sekunde
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
+const MIME = { '.html': 'text/html; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.js': 'text/javascript', '.json': 'application/json', '.ico': 'image/x-icon' };
+const COLORS = ['#e4572e', '#2e86e4', '#f2c230', '#b04fd1'];
+
+const server = http.createServer((req, res) => {
+  const url = decodeURIComponent((req.url || '/').split('?')[0]);
+  if (url === '/health') { res.writeHead(200); return res.end('ok'); }
+  const rel = path.normalize(url === '/' ? '/index.html' : url).replace(/^(\.\.[/\\])+/, '');
+  const file = path.join(ROOT, rel);
+  if (!file.startsWith(ROOT)) { res.writeHead(403); return res.end(); }
+  fs.readFile(file, (err, data) => {
+    if (err) { res.writeHead(404); return res.end('Nicht gefunden'); }
+    const ext = path.extname(file);
+    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=86400' });
+    res.end(data);
+  });
+});
+
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 2048 });
+const slots = new Array(MAX).fill(null);   // slot -> {ws, name, st}
+
+const send = (ws, o) => ws.readyState === 1 && ws.send(JSON.stringify(o));
+const num = (v, lim = 1e5) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(-lim, Math.min(lim, v)) : 0);
+const cleanName = n => String(n || '').replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 16);
+
+wss.on('connection', ws => {
+  const slot = slots.findIndex(s => !s);
+  if (slot < 0) { send(ws, { t: 'full' }); return ws.close(); }
+  const me = { ws, name: 'Ranger ' + (slot + 1), st: null, alive: true };
+  slots[slot] = me;
+  ws.on('pong', () => { me.alive = true; });
+  send(ws, { t: 'welcome', id: slot, color: COLORS[slot], max: MAX });
+  broadcastRoster();
+
+  ws.on('message', raw => {
+    let m; try { m = JSON.parse(raw); } catch { return; }
+    if (m.t === 'hello') { const n = cleanName(m.name); if (n) me.name = n; broadcastRoster(); }
+    else if (m.t === 's') me.st = { x: num(m.x), y: num(m.y), z: num(m.z), yaw: num(m.yaw, 10), pitch: num(m.pitch, 3), sw: m.sw ? 1 : 0, mv: num(m.mv, 10) };
+  });
+  ws.on('close', () => { if (slots[slot] === me) slots[slot] = null; broadcastRoster(); });
+  ws.on('error', () => ws.terminate());
+});
+
+function broadcastRoster() {
+  const players = slots.map((s, i) => s && { id: i, name: s.name, color: COLORS[i] }).filter(Boolean);
+  for (const s of slots) if (s) send(s.ws, { t: 'roster', players });
+}
+
+setInterval(() => {
+  const states = slots.map((s, i) => s && s.st && { id: i, ...s.st }).filter(Boolean);
+  if (!states.length) return;
+  for (const s of slots) if (s) send(s.ws, { t: 'snap', p: states });
+}, TICK_MS);
+
+// tote Verbindungen (Handy im Tunnel o. Ä.) aufräumen
+setInterval(() => {
+  for (const s of slots) if (s) { if (!s.alive) s.ws.terminate(); else { s.alive = false; s.ws.ping(); } }
+}, 15000);
+
+server.listen(PORT, () => console.log(`Aotearoa läuft auf Port ${PORT} (max. ${MAX} Spieler)`));

@@ -1,0 +1,5 @@
+# Ersetze welt.example.de durch deine Domain (A-Record auf die VPS-IP).
+# Caddy holt automatisch ein HTTPS-Zertifikat und leitet auch WebSockets (wss) durch.
+welt.example.de {
+	reverse_proxy 127.0.0.1:3000
+}
