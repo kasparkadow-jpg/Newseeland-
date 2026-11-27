@@ -50,7 +50,7 @@ export function createProps(scene, info) {
   sign(-2980, 1130, 1.2, 'Mangatepopo', ['Tongariro Alpine Crossing', '19.4 km · 6 to 8 hours']);
   // Orange Wegpfosten alle ~26 m
   const P = info.path, spots = []; let acc = 0;
-  for (let i = 0; i < P.length - 1; i++) { const dx = P[i + 1][0] - P[i][0], dz = P[i + 1][1] - P[i][1], L = Math.hypot(dx, dz) || 1; for (let t = (26 - acc % 26) % 26; t < L; t += 26) spots.push([P[i][0] + dx / L * t - dz / L * 1.6, P[i][1] + dz / L * t + dx / L * 1.6]); acc += L; }
+  for (let i = 0; i < P.length - 1; i++) { const dx = P[i + 1][0] - P[i][0], dz = P[i + 1][1] - P[i][1], L = Math.hypot(dx, dz) || 1; for (let t = (40 - acc % 40) % 40; t < L; t += 40) spots.push([P[i][0] + dx / L * t - dz / L * 1.6, P[i][1] + dz / L * t + dx / L * 1.6]); acc += L; }
   const pm = new THREE.InstancedMesh(new THREE.CylinderGeometry(.04, .05, 1.7, 7), new THREE.MeshStandardNodeMaterial({ color: 0xff6a00, roughness: .55 }), spots.length);
   const bm = new THREE.InstancedMesh(new THREE.CylinderGeometry(.052, .052, .2, 7), new THREE.MeshStandardNodeMaterial({ color: 0xf2f2f2, roughness: .6 }), spots.length);
   const m4 = new THREE.Matrix4();

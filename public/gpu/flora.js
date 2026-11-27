@@ -142,19 +142,19 @@ export class Flora {
   dispose(c) { for (const m of c.meshes) { this.scene.remove(m); m.dispose && m.dispose(); } }
   build(ci, cj, lod) {
     const meshes = [], x0 = ci * CELL, z0 = cj * CELL, r = rng(ci * 73856093 ^ cj * 19349663 ^ 5);
-    const dens = [.40, .09, .02][lod] * floraQ.density, bdens = [.0065, .0022, .0007][lod] * floraQ.density, rdens = [.0075, .0035, .0012][lod] * floraQ.density;
+    const dens = [.22, .05, .012][lod] * floraQ.density, bdens = [.0022, .0008, .0003][lod] * floraQ.density, rdens = 0;   // wenig Bewuchs, keine großen Felsbrocken: Berge und Seen stehen im Mittelpunkt
     const tus = [], bush = [], rock = [];
     const attempts = Math.ceil(dens * CELL * CELL * 2.2);
     for (let a = 0; a < attempts; a++) {
       const x = x0 + r() * CELL, z = z0 + r() * CELL, veg = maskAt(x, z, 1), red = maskAt(x, z, 0), sl = slopeAt(x, z);
       const p = Math.min(1, veg * 1.15 + .05 + (1 - sl) * .04) * (1 - Math.min(1, sl / .75)) * (1 - red * .7);
-      if (r() > p * .55 || inLake(x, z, 6) || maskAt(x, z, 3) > .18) continue;
+      if (veg < .32 || r() > p * .55 || inLake(x, z, 10) || maskAt(x, z, 3) > .18) continue;
       tus.push([x, z, veg]);
     }
     const bAtt = Math.ceil(bdens * CELL * CELL * 2.5);
     for (let a = 0; a < bAtt; a++) {
       const x = x0 + r() * CELL, z = z0 + r() * CELL, veg = maskAt(x, z, 1), sl = slopeAt(x, z);
-      if (r() > veg * 1.3 * (1 - Math.min(1, sl / .5)) || inLake(x, z, 8) || maskAt(x, z, 3) > .12) continue;
+      if (veg < .5 || r() > veg * 1.1 * (1 - Math.min(1, sl / .5)) || inLake(x, z, 14) || maskAt(x, z, 3) > .12) continue;
       bush.push([x, z, veg]);
     }
     const rAtt = Math.ceil(rdens * CELL * CELL * 3);
@@ -168,7 +168,7 @@ export class Flora {
       const pAtt = Math.ceil(.55 * floraQ.density * CELL * CELL);
       for (let a = 0; a < pAtt; a++) {
         const x = x0 + r() * CELL, z = z0 + r() * CELL, sl = slopeAt(x, z), red = maskAt(x, z, 0), veg = maskAt(x, z, 1);
-        if (r() > (.35 + sl * 1.1 + red * .5) * (1 - veg * .6) || inLake(x, z, 3) || maskAt(x, z, 3) > .5) continue;
+        if (r() > (.3 + sl * 1.0 + red * .4) * (1 - veg * .6) * .75 || inLake(x, z, 12) || maskAt(x, z, 2) > .12 || maskAt(x, z, 3) > .5) continue;
         peb.push([x, z, sl]);
       }
     }
@@ -202,7 +202,7 @@ export class Flora {
     for (let v = 0; v < 3; v++) {
       const sub = peb.filter((_, n) => n % 3 === v);
       make(this.geo.pebble[v], this.mats.rock, sub, ([x, z, sl], n) => {
-        const y = heightAt(x, z), s = .018 + Math.pow(r(), 2.4) * .12;
+        const y = heightAt(x, z), s = .016 + Math.pow(r(), 2.6) * .075;
         pos.set(x, y + s * .15, z); e.set((r() - .5) * .8, r() * 6.28, (r() - .5) * .8); q.setFromEuler(e); sc.set(s * (.8 + r() * .5), s * (.6 + r() * .5), s * (.8 + r() * .5)); tmpM.compose(pos, q, sc);
         const k = .65 + r() * .6; colr.setRGB(k * (.9 + r() * .2), k * (.85 + r() * .15), k * (.8 + r() * .2));
       });
