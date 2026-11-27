@@ -98,6 +98,8 @@ echo "== Firewall =="
 ufw allow OpenSSH >/dev/null            # zuerst SSH, damit du dich nicht aussperrst
 if [ -n "$DOMAIN" ]; then
   rm -rf /etc/systemd/system/newseeland.service.d    # Node läuft hinter Caddy auf Port 3000, Port 80 gehört Caddy
+  systemctl daemon-reload; systemctl restart newseeland   # Node muss Port 80 freigeben, bevor Caddy startet
+  sleep 2
   ufw allow 80,443/tcp >/dev/null
   apt-get install -y -qq caddy >/dev/null
   printf '%s {\n\treverse_proxy 127.0.0.1:3000\n}\n' "$DOMAIN" > /etc/caddy/Caddyfile
