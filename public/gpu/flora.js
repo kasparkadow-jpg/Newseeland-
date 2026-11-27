@@ -46,6 +46,11 @@ function bushGeometry(seed, leafy = true) {
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3));
   return g;
 }
+function pebbleGeometry(seed) {
+  const r = rng(seed), g = new THREE.IcosahedronGeometry(1, 1).toNonIndexed(), p = g.attributes.position, ph = r() * 9;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), d = 1 + .22 * Math.sin(x * 4 + ph) * Math.cos(z * 3.3 + y * 2) + (r() - .5) * .08; p.setXYZ(i, x * d * 1.15, Math.max(y * d * .62, -.2), z * d); }
+  g.computeVertexNormals(); return g;
+}
 function rockGeometry(seed) {
   const r = rng(seed), g = new THREE.IcosahedronGeometry(1, 2).toNonIndexed(), p = g.attributes.position;
   const ax = .6 + r() * .6, ay = .45 + r() * .4, az = .6 + r() * .6, ph = r() * 9;
@@ -84,9 +89,9 @@ function bushMaterial() {
   m.colorNode = Fn(() => {
     const vis = attribute('iVis', 'float');
     const wp = positionWorld;
-    const leaf = mx_noise_float(wp.mul(7.0)).mul(.5).add(.5), leaf2 = mx_noise_float(wp.mul(23.0)).mul(.5).add(.5);
-    const N = normalize(normalWorld.add(vec3(leaf.sub(.5), leaf2.sub(.5), leaf.sub(.5)).mul(.7)));
-    const alb = attribute('color', 'vec3').mul(instanceColor).mul(leaf.mul(.5).add(.65)).mul(leaf2.mul(.4).add(.8));
+    const leaf = mx_noise_float(wp.mul(14.0)).mul(.5).add(.5), leaf2 = mx_noise_float(wp.mul(41.0)).mul(.5).add(.5);
+    const N = normalize(normalWorld.add(vec3(leaf.sub(.5), leaf2.sub(.5), leaf.sub(.5)).mul(1.5)));
+    const alb = attribute('color', 'vec3').mul(instanceColor).mul(leaf.mul(.7).add(.55)).mul(leaf2.mul(.5).add(.75)).mul(1.35);
     return vec4(lit(alb, N, vis, float(.5)), 1.0);
   })();
   return m;
@@ -115,6 +120,7 @@ export class Flora {
       tus: [tussockGeometry(22, 3, 11), tussockGeometry(10, 2, 12), tussockGeometry(5, 1, 13)],
       bush: [bushGeometry(21), bushGeometry(22), bushGeometry(23)],
       rock: [rockGeometry(31), rockGeometry(32), rockGeometry(33), rockGeometry(34), rockGeometry(35)],
+      pebble: [pebbleGeometry(41), pebbleGeometry(42), pebbleGeometry(43)],
     };
     this.queue = []; this.lastKey = '';
   }
@@ -136,7 +142,7 @@ export class Flora {
   dispose(c) { for (const m of c.meshes) { this.scene.remove(m); m.dispose && m.dispose(); } }
   build(ci, cj, lod) {
     const meshes = [], x0 = ci * CELL, z0 = cj * CELL, r = rng(ci * 73856093 ^ cj * 19349663 ^ 5);
-    const dens = [.30, .075, .018][lod] * floraQ.density, bdens = [.0065, .0022, .0007][lod] * floraQ.density, rdens = [.0075, .0035, .0012][lod] * floraQ.density;
+    const dens = [.40, .09, .02][lod] * floraQ.density, bdens = [.0065, .0022, .0007][lod] * floraQ.density, rdens = [.0075, .0035, .0012][lod] * floraQ.density;
     const tus = [], bush = [], rock = [];
     const attempts = Math.ceil(dens * CELL * CELL * 2.2);
     for (let a = 0; a < attempts; a++) {
@@ -157,6 +163,15 @@ export class Flora {
       if (r() > (.25 + sl * 1.0 + red * .5) * .7 || inLake(x, z, 4) || maskAt(x, z, 3) > .3) continue;
       rock.push([x, z, sl]);
     }
+    const peb = [];
+    if (lod === 0 && floraQ.density > .25) {
+      const pAtt = Math.ceil(.55 * floraQ.density * CELL * CELL);
+      for (let a = 0; a < pAtt; a++) {
+        const x = x0 + r() * CELL, z = z0 + r() * CELL, sl = slopeAt(x, z), red = maskAt(x, z, 0), veg = maskAt(x, z, 1);
+        if (r() > (.35 + sl * 1.1 + red * .5) * (1 - veg * .6) || inLake(x, z, 3) || maskAt(x, z, 3) > .5) continue;
+        peb.push([x, z, sl]);
+      }
+    }
     const tmpM = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), pos = new THREE.Vector3(), sc = new THREE.Vector3(), colr = new THREE.Color();
     const make = (geo, mat, list, fill, order) => {
       if (!list.length) return;
@@ -173,7 +188,7 @@ export class Flora {
       const k = .75 + r() * .5; colr.setRGB(k * (.9 + r() * .2), k, k * (.9 + r() * .15));
     });
     make(this.geo.bush[(ci + cj) & 1 ? 0 : 1], this.mats.bush, bush, ([x, z, veg], n) => {
-      const y = heightAt(x, z), s = .9 + r() * 1.6; pos.set(x, y - .05, z); e.set(0, r() * 6.28, 0); q.setFromEuler(e); sc.set(s, s * (.7 + r() * .5), s); tmpM.compose(pos, q, sc);
+      const y = heightAt(x, z), s = .55 + r() * 1.0; pos.set(x, y - .05, z); e.set(0, r() * 6.28, 0); q.setFromEuler(e); sc.set(s, s * (.7 + r() * .5), s); tmpM.compose(pos, q, sc);
       const kind = r(); if (kind < .55) colr.setRGB(.14, .26, .05); else if (kind < .8) colr.setRGB(.26, .28, .07); else colr.setRGB(.34, .1, .05); colr.multiplyScalar(.85 + r() * .3);
     });
     for (let v = 0; v < 5; v++) {
@@ -182,6 +197,14 @@ export class Flora {
         const y = heightAt(x, z), big = Math.pow(r(), 3.2), s = .18 + big * (lod === 0 ? 2.6 : 3.4) + sl * .4;
         pos.set(x, y + s * .1, z); e.set((r() - .5) * .6, r() * 6.28, (r() - .5) * .6); q.setFromEuler(e); sc.set(s * (.8 + r() * .5), s * (.55 + r() * .4), s * (.8 + r() * .5)); tmpM.compose(pos, q, sc);
         const k = .8 + r() * .35; colr.setRGB(k, k, k);
+      });
+    }
+    for (let v = 0; v < 3; v++) {
+      const sub = peb.filter((_, n) => n % 3 === v);
+      make(this.geo.pebble[v], this.mats.rock, sub, ([x, z, sl], n) => {
+        const y = heightAt(x, z), s = .018 + Math.pow(r(), 2.4) * .12;
+        pos.set(x, y + s * .15, z); e.set((r() - .5) * .8, r() * 6.28, (r() - .5) * .8); q.setFromEuler(e); sc.set(s * (.8 + r() * .5), s * (.6 + r() * .5), s * (.8 + r() * .5)); tmpM.compose(pos, q, sc);
+        const k = .65 + r() * .6; colr.setRGB(k * (.9 + r() * .2), k * (.85 + r() * .15), k * (.8 + r() * .2));
       });
     }
     return { lod, meshes };

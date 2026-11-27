@@ -10,9 +10,11 @@ import { Flora, floraQ } from './flora.js';
 import { createProps } from './props.js';
 import { createSteam } from './steam.js';
 import { createBirds } from './birds.js';
+import { createDust } from './dust.js';
 import { Player } from './player.js';
 import { Net } from './net.js';
 import { Sound } from './audio.js';
+import { makeGravelTextures } from './textures.js';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -53,6 +55,8 @@ async function boot() {
 
   setBar(.08, 'Gelände wird geladen …');
   const data = await loadWorld(f => setBar(.08 + f * .4));
+  setBar(.46, 'Gestein wird geformt …'); await new Promise(r => setTimeout(r, 0));
+  data.gravel = makeGravelTextures(touch ? 512 : 1024);
   setBar(.5, 'Himmel und Licht …');
   updateSun(+(params.get('sunel') || 9), +(params.get('sunaz') || -62));
   let QL = params.has('q') ? +params.get('q') : (touch ? 1 : 2), qLocked = params.has('q');
@@ -71,6 +75,7 @@ async function boot() {
   createProps(scene, data.info);
   createSteam(scene, data.info);
   const birds = createBirds(scene, data.info);
+  createDust(scene, touch ? 220 : 420);
 
   const player = new Player(renderer.domElement);
   const SPAWN = { x: 430, z: -326, yaw: 2.83 };

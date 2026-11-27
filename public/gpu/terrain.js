@@ -68,7 +68,7 @@ const pebbles = (p, jitter = .8, cover = .45) => {
 
 
 export function createTerrain(scene, data) {
-  const { heightTex, maskTex } = data;
+  const { heightTex, maskTex } = data, gravelAlb = data.gravel.albedo, gravelNrm = data.gravel.normal;
   const group = new THREE.Group(); scene.add(group);
   const half = W.half, size = W.size;
   const heightAtNode = (xz) => { // Höhe (Meter) an der Stelle xz
@@ -78,6 +78,7 @@ export function createTerrain(scene, data) {
   const uvOf = (xz) => clamp(xz.add(half).div(size), 0.0, 1.0);
   const sunDir = sun.dirU;
   const levels = [];
+  const lakesList = [...data.info.pools.map(p => ({ x: p.x, z: p.z, y: p.y, r: p.r, deep: 3.2, shallow: vec3(.28, .62, .55), deepC: vec3(.0, .18, .22) })), { x: data.info.blueLake.x, z: data.info.blueLake.z, y: data.info.blueLake.y, r: data.info.blueLake.r * 1.2, deep: 10.0, shallow: vec3(.1, .22, .3), deepC: vec3(.005, .04, .1) }];
 
   // ---- Fragment-Shader-Funktion (gemeinsam) ----
   const shade = Fn(([wp]) => {
@@ -91,7 +92,7 @@ export function createTerrain(scene, data) {
     const nA = nz(wp.mul(.0045)), nB = nz(wp.mul(.031).add(vec3(3.1, 0, 7.7))), nC = nz(wp.mul(.19).add(vec3(9.3, 2, 1.1)));
     const Nv = normalize(vec3(nx, ny, nzz)).toVar('Nv');
     const stoneH = float(0).toVar('stoneH'), cellVar = float(0).toVar('cellVar'), crevice = float(0).toVar('crevice'), microV = float(.5).toVar('microV'), strataV = float(.5).toVar('strataV');
-    const inS1 = float(0).toVar('inS1');
+    const inS1 = float(0).toVar('inS1'), reliefV = float(.5).toVar('reliefV'), fmV = float(0).toVar('fmV');
     // Schichtung und Rinnen an Hängen (nur bis mittlere Entfernung)
     If(dist.lessThan(300.0), () => {
       const e = float(.35);
@@ -101,19 +102,31 @@ export function createTerrain(scene, data) {
       const steep = smoothstep(.12, .5, float(1).sub(Nv.y));
       Nv.assign(normalize(Nv.add(vec3(g0.sub(gX).mul(1.5).mul(f1).mul(steep), 0.0, g0.sub(gZ).mul(1.5).mul(f1).mul(steep)))));
     });
-    // Kiesel und Brocken (nur in der Nähe)
-    If(dist.lessThan(70.0), () => {
-      const pb1 = pebbles(wp.xz.mul(5.6).add(vec2(2.0, 8.0)), .98, .55), pb2 = pebbles(wp.xz.mul(1.7).add(vec2(17.0, 3.0)), .98, .35), pb3 = pebbles(wp.xz.mul(19.0).add(vec2(5.0, 31.0)), 1.0, .6);
-      const kA = f3.mul(.3), kB = f2.mul(.1), kC = f3.mul(f3).mul(.22);
-      Nv.assign(normalize(Nv.add(vec3(pb1.y.mul(kA).add(pb2.y.mul(kB)).add(pb3.y.mul(kC)), 0.0, pb1.z.mul(kA).add(pb2.z.mul(kB)).add(pb3.z.mul(kC))))));
-      const s1 = smoothstep(.0, .22, pb1.x), s2 = smoothstep(.0, .22, pb2.x), s3 = smoothstep(.0, .25, pb3.x);
-      inS1.assign(s1);
-      stoneH.assign(pb1.x.mul(f3).mul(.5).add(pb2.x.mul(f2).mul(.4)).add(pb3.x.mul(f3).mul(.2)));
-      cellVar.assign(pb1.w.mul(s1).mul(f3).add(pb2.w.mul(s2).mul(f2).mul(.25)).add(pb3.w.mul(s3).mul(f3).mul(.4)));
-      crevice.assign(float(1).sub(s1.mul(.6).add(s3.mul(.4))).mul(.12).mul(f3));
-      microV.assign(nz(wp.mul(31.0).add(vec3(4.0, 1.0, 9.0))).mul(.5).add(nz(wp.mul(83.0)).mul(.5)));
+    // Mittleres Relief (Meter-Maßstab): bei tiefer Sonne entscheidet das über den Eindruck von Oberfläche
+    const hpF = (q) => nz(vec3(q.x.mul(.45).add(3.1), 0.0, q.y.mul(.45).add(7.7))).mul(.55).add(nz(vec3(q.x.mul(1.6).add(9.0), 0.0, q.y.mul(1.6).add(2.0))).mul(.3)).add(nz(vec3(q.x.mul(5.3).add(1.0), 0.0, q.y.mul(5.3).add(6.0))).mul(.15));
+    If(dist.lessThan(320.0), () => {
+      const fm = float(1).sub(smoothstep(60.0, 300.0, dist)).mul(float(1).sub(smoothstep(1250.0, 1500.0, wp.y)));
+      const q = wp.xz, e2 = float(.32), h0 = hpF(q), hX = hpF(q.add(vec2(e2, 0.0))), hZ = hpF(q.add(vec2(0.0, e2)));
+      Nv.assign(normalize(Nv.add(vec3(h0.sub(hX).mul(3.4).mul(fm), 0.0, h0.sub(hZ).mul(3.4).mul(fm)))));
+      reliefV.assign(h0); fmV.assign(fm);
+    });
+    // Geröll-Textur (nahtlos, mit Mip-Maps): grobe und feine Lage, Normalen nur auf flacherem Gelände
+    If(dist.lessThan(420.0), () => {
+      const uA = wp.xz.div(2.1), uB = wp.xz.div(.66).add(vec2(.37, .11)), uC = wp.xz.div(.13).add(vec2(.71, .29));
+      const aA = texture(gravelAlb, uA), aB = texture(gravelAlb, uB), aC = texture(gravelAlb, uC);
+      const nA = texture(gravelNrm, uA).xy.mul(2.0).sub(1.0), nB = texture(gravelNrm, uB).xy.mul(2.0).sub(1.0), nC2 = texture(gravelNrm, uC).xy.mul(2.0).sub(1.0);
+      const flatW = float(1).sub(smoothstep(.45, .85, float(1).sub(Nv.y)));
+      const kA = float(1).sub(smoothstep(60.0, 300.0, dist)).mul(.75), kB = f2.mul(1.0), kC = f3.mul(.9);
+      Nv.assign(normalize(Nv.add(vec3(nA.x.mul(kA).add(nB.x.mul(kB)).add(nC2.x.mul(kC)).mul(.55).mul(flatW), 0.0, nA.y.mul(kA).add(nB.y.mul(kB)).add(nC2.y.mul(kC)).mul(.55).mul(flatW)))));
+      const la = aA.r, lb = aB.r, lc = aC.r;
+      stoneH.assign(aA.a.mul(.55).add(aB.a.mul(.3).mul(f2)).add(aC.a.mul(.15).mul(f3)));
+      cellVar.assign(clamp(la.mul(.9).add(lb.sub(.5).mul(.55).mul(f2)).add(lc.sub(.5).mul(.35).mul(f3)), 0.0, 1.5));
+      inS1.assign(smoothstep(.12, .5, la));
+      crevice.assign(float(1).sub(smoothstep(.1, .5, la.mul(lb.mul(.5).add(.55)))).mul(.4).mul(f1));
+      microV.assign(lc);
     });
     const N = Nv, strata = strataV, micro = microV;
+    const reliefMul = float(1).sub(fmV.mul(.3)).add(reliefV.mul(fmV).mul(.62));
     const slope = float(1).sub(N.y);
     const h = wp.y;
     const grain = nz(wp.mul(1.15).add(vec3(5.5, 8, 2.2))).mul(.45).add(nC.mul(.4)).add(stoneH.mul(.35));
@@ -141,7 +154,17 @@ export function createTerrain(scene, data) {
     // nasser Boden, Weg
     col = mix(col, col.mul(.55), wet.mul(.8));
     col = mix(col, mix(vec3(.30, .25, .19), vec3(.44, .37, .28), cellVar).mul(.9), trail.mul(.8));
-    col = col.mul(float(1).sub(crevice)).mul(micro.mul(f3).mul(.38).add(float(1).sub(f3.mul(.19))));
+    col = col.mul(float(1).sub(crevice)).mul(micro.mul(f3).mul(.38).add(float(1).sub(f3.mul(.19)))).mul(reliefMul);
+    // Seen: Grund unter Wasser türkis-sandig und mit der Tiefe dunkler
+    for (const L of lakesList) {
+      const dl = length(wp.xz.sub(vec2(L.x, L.z))), under = smoothstep(L.y.valueOf() + .06, L.y.valueOf() - .25, wp.y).mul(float(1).sub(smoothstep(L.r * .95, L.r * 1.5, dl)));
+      const depthL = clamp(float(L.y).sub(wp.y).div(L.deep), 0.0, 1.0);
+      col = mix(col, mix(L.shallow, L.deepC, depthL), under.mul(.9));
+    }
+    // Hohlraum-Verschattung (konkav = dunkler, Kamm = heller)
+    const Hn = (o) => { const t = texture(heightTex, uvOf(wp.xz.add(o))).level(0); return t.x.add(t.y).mul(16.0).sub(200.0); };
+    const curv = Hn(vec2(7.0, 0.0)).add(Hn(vec2(-7.0, 0.0))).add(Hn(vec2(0.0, 7.0))).add(Hn(vec2(0.0, -7.0))).mul(.25).sub(wp.y);
+    const ao = float(1).sub(clamp(curv.mul(.11), 0.0, .5)).add(clamp(curv.negate().mul(.05), 0.0, .14));
     // Beleuchtung: Sonne + Schatten aus dem Höhenfeld
     const L = sunDir;
     const ndl = max(dot(N, L), 0.0);
@@ -161,7 +184,7 @@ export function createTerrain(scene, data) {
     const direct = sunC.mul(mix(ndl, wrap, .35)).mul(vis).mul(cloudShadow(wp));
     const skyAmb = mix(vec3(.32, .20, .16), vec3(.34, .33, .62), N.y.mul(.5).add(.5)).mul(.95);
     const bounce = sunC.mul(.04).mul(float(1).sub(N.y).mul(.5).add(.5));
-    let lit = col.mul(direct.add(skyAmb).add(bounce));
+    let lit = col.mul(direct.add(skyAmb).add(bounce)).mul(ao);
     // Glitzern auf Schnee und nassem Gestein
     const V = normalize(cameraPosition.sub(wp));
     const Hh = normalize(L.add(V));
