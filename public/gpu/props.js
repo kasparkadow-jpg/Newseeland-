@@ -48,13 +48,13 @@ export function createProps(scene, info) {
   sign(1262, -630, 0.4, 'Blue Lake (tapu)', ['Sacred to Ngāti Tūwharetoa.', 'No swimming or eating.']);
   sign(-395, -150, -0.3, 'South Crater', ['Ngāuruhoe is tapu.', 'Please do not climb it.']);
   sign(-2980, 1130, 1.2, 'Mangatepopo', ['Tongariro Alpine Crossing', '19.4 km · 6 to 8 hours']);
-  // Orange Wegpfosten alle ~26 m
+  // Schlichte Holzpfosten alle ~26 m
   const P = info.path, spots = []; let acc = 0;
   for (let i = 0; i < P.length - 1; i++) { const dx = P[i + 1][0] - P[i][0], dz = P[i + 1][1] - P[i][1], L = Math.hypot(dx, dz) || 1; for (let t = (40 - acc % 40) % 40; t < L; t += 40) spots.push([P[i][0] + dx / L * t - dz / L * 1.6, P[i][1] + dz / L * t + dx / L * 1.6]); acc += L; }
-  const pm = new THREE.InstancedMesh(new THREE.CylinderGeometry(.04, .05, 1.7, 7), new THREE.MeshStandardNodeMaterial({ color: 0xff6a00, roughness: .55 }), spots.length);
-  const bm = new THREE.InstancedMesh(new THREE.CylinderGeometry(.052, .052, .2, 7), new THREE.MeshStandardNodeMaterial({ color: 0xf2f2f2, roughness: .6 }), spots.length);
+  const pm = new THREE.InstancedMesh(new THREE.BoxGeometry(.11, 1.5, .09), new THREE.MeshStandardNodeMaterial({ color: 0x4a3c30, roughness: .95 }), spots.length);
+  const bm = new THREE.InstancedMesh(new THREE.BoxGeometry(.115, .05, .095), new THREE.MeshStandardNodeMaterial({ color: 0x6b5a48, roughness: .95 }), spots.length);
   const m4 = new THREE.Matrix4();
-  spots.forEach(([x, z], i) => { const y = heightAt(x, z); m4.makeTranslation(x, y + .85, z); pm.setMatrixAt(i, m4); m4.makeTranslation(x, y + 1.4, z); bm.setMatrixAt(i, m4); });
+  spots.forEach(([x, z], i) => { const y = heightAt(x, z); m4.makeTranslation(x, y + .7, z); pm.setMatrixAt(i, m4); m4.makeTranslation(x, y + 1.46, z); bm.setMatrixAt(i, m4); });
   pm.frustumCulled = bm.frustumCulled = false; scene.add(pm, bm);
   // Neuseeland-Flagge
   const fc = document.createElement('canvas'); fc.width = 512; fc.height = 256; const s = fc.getContext('2d'), Wd = 512, Hd = 256;
