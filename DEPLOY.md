@@ -18,6 +18,11 @@ Ist das Repo privat, zeigt das Skript einen Deploy-Key an, den du bei GitHub unt
 
 Logs: `journalctl -u newseeland -f` · Updates: `journalctl -t newseeland`
 
+## Hinweise zur WebGPU-Version
+- Sie braucht einen Browser mit WebGPU (Chrome/Edge, Safari ab iPadOS/macOS 26). Andernfalls wird automatisch `classic.html` geöffnet.
+- Die Weltdaten liegen in `public/data/` (ca. 13 MB). Der Server liefert sie komprimiert und mit ETag aus; Änderungen kommen sofort an.
+- WebGPU funktioniert nur über **HTTPS** oder `localhost`. Mit der reinen IP (`http://31.70.73.13`) startet automatisch die klassische Version. Für die neue Grafik also eine Domain mit HTTPS einrichten (siehe oben, `DOMAIN=...`).
+
 ## Lokal testen
 ```bash
 npm install && npm start      # http://localhost:3000, in 2–4 Tabs öffnen

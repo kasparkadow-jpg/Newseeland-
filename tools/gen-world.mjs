@@ -1,0 +1,252 @@
+// Welt-Generator: Tongariro-Nationalpark (verkürzt, 8 x 8 km).
+// Erzeugt: public/data/height.bin (16 Bit, zeilenweise Differenzen), public/data/mask.png (RGBA), public/data/world.json
+// Aufruf: node tools/gen-world.mjs [--preview]
+import fs from 'node:fs';
+import zlib from 'node:zlib';
+
+const N = 2048, SIZE = 8000, CELL = SIZE / N, HALF = SIZE / 2;
+const HMAX = 2400;                       // gespeicherter Höhenbereich in Metern (über Bezug 900 m ü. M.)
+const OUT = new URL('../public/data/', import.meta.url).pathname;
+fs.mkdirSync(OUT, { recursive: true });
+const t0 = Date.now(), lap = (m) => console.log(((Date.now() - t0) / 1000).toFixed(1) + ' s  ' + m);
+
+// ---------- Zufall und Rauschen ----------
+function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const rnd = mulberry32(20261127);
+const perm = new Uint8Array(512);
+{ const p = Array.from({ length: 256 }, (_, i) => i); for (let i = 255; i > 0; i--) { const j = (rnd() * (i + 1)) | 0;[p[i], p[j]] = [p[j], p[i]]; } for (let i = 0; i < 512; i++) perm[i] = p[i & 255]; }
+const GX = [1, -1, 1, -1, 1, -1, 0, 0], GY = [1, 1, -1, -1, 0, 0, 1, -1];
+const fade = t => t * t * t * (t * (t * 6 - 15) + 10);
+function noise(x, y) {                    // Perlin, Werte ca. -0.7 .. 0.7
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, X = xi & 255, Y = yi & 255;
+  const g = (h, dx, dy) => { const k = perm[h] & 7; return GX[k] * dx + GY[k] * dy; };
+  const u = fade(xf), v = fade(yf);
+  const a = perm[X] + Y, b = perm[X + 1] + Y;
+  const n00 = g(perm[a], xf, yf), n10 = g(perm[b], xf - 1, yf), n01 = g(perm[a + 1], xf, yf - 1), n11 = g(perm[b + 1], xf - 1, yf - 1);
+  return (n00 + u * (n10 - n00)) * (1 - v) + (n01 + u * (n11 - n01)) * v;
+}
+function fbm(x, y, oct = 5, lac = 2.03, gain = .5) { let s = 0, a = 1, n = 0; for (let i = 0; i < oct; i++) { s += a * noise(x, y); n += a; x = x * lac + 17.3; y = y * lac + 9.1; a *= gain; } return s / n; }
+function ridged(x, y, oct = 5) { let s = 0, a = .5, w = 1; for (let i = 0; i < oct; i++) { let v = 1 - Math.abs(noise(x, y) * 1.4); v *= v; v *= w; w = Math.min(1, v * 1.7); s += v * a; x = x * 2.1 + 5.2; y = y * 2.1 + 1.3; a *= .5; } return s; }
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const sm = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const lerp = (a, b, t) => a + (b - a) * t;
+
+// ---------- Orte (Meter, +x Ost, +z Süd) ----------
+const NG = { x: -120, z: 1450 };          // Ngāuruhoe
+const RU = { x: -1300, z: 3500 };         // Ruapehu
+const TO = { x: 80, z: -1250 };           // Tongariro (Gipfelmassiv)
+const SC = { x: -380, z: -110, r: 430 };  // South Crater (Ebene)
+const CC = { x: 950, z: -430, r: 480 };   // Central Crater (Ebene)
+const EM = { x: 450, z: -235, r: 290 };   // Emerald-Lakes-Terrasse
+const BL = { x: 1450, z: -780, r: 330 };  // Blue-Lake-Krater
+const RIDGE = [[-120, -450], [90, -420], [330, -330]];   // Kamm des Red Crater
+const POOLS = [{ x: 430, z: -240, r: 40, name: 'Emerald Lake' }, { x: 495, z: -188, r: 22, name: 'Emerald Lake' }, { x: 372, z: -212, r: 16, name: 'Emerald Lake' }];
+const PATH = [[-3100, 1150], [-2500, 800], [-1900, 480], [-1500, 260], [-1100, 60], [-740, -70], [-380, -150], [-120, -280], [70, -380], [200, -400], [310, -350],
+[380, -315], [455, -290], [530, -255], [610, -300], [760, -380], [950, -440], [1130, -520], [1250, -640], [1380, -690], [1560, -850], [1800, -1130], [2100, -1400], [2400, -1620]];
+
+// ---------- Grundfeld ----------
+function cone(x, z, cx, cz, R, H, p, t0, crD, seed) {
+  const dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz); if (d >= R) return 0;
+  const t = d / R, tt = Math.max(t, t0);
+  let h = H * Math.pow(1 - tt, p);
+  if (t < t0) h -= crD * (1 - (t / t0) ** 2);
+  return h;
+}
+const dist2seg = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); };
+const distPoly = (x, z, P) => { let d = 1e9; for (let i = 0; i < P.length - 1; i++) d = Math.min(d, dist2seg(x, z, P[i], P[i + 1])); return d; };
+
+const H = new Float32Array(N * N);
+function baseHeight(x, z) {
+  // Domänenverzerrung für natürliche Formen
+  const wx = x + fbm(x / 1400 + 3, z / 1400, 3) * 520, wz = z + fbm(x / 1400, z / 1400 + 8, 3) * 520;
+  let h = 700 + fbm(x / 1700, z / 1700, 4) * 90;
+  // Täler: Mangatepopo im Westen, Ketetahi im Nordosten, Rangipo-Wüste im Süden
+  h -= 520 * sm(-1500, -3900, x);
+  h -= 470 * sm(900, 3500, (x - z) / 1.414);
+  h -= 120 * sm(1200, 3900, -z) + 60 * sm(3000, 4000, Math.abs(x));
+  // Vulkane
+  // Ngāuruhoe: nahezu perfekter Kegel (unverzerrt), ~34 Grad Flankenneigung, Rinnen strahlenförmig
+  const ngAng = Math.atan2(z - NG.z, x - NG.x), ngD = Math.hypot(x - NG.x, z - NG.z);
+  let ng = cone(x, z, NG.x, NG.z, 1500, 800, 1.25, .05, 80, 1);
+  ng *= 1 + .13 * Math.pow(Math.abs(Math.sin(ngAng * 17 + noise(Math.cos(ngAng) * 2.2, Math.sin(ngAng) * 2.2) * 4)), .7) * sm(.06, .45, ngD / 1500) - .06;
+  h += ng;
+  let ru = cone(wx, wz, RU.x, RU.z, 2700, 800, 1.25, .03, 110, 2) + cone(wx, wz, RU.x + 900, RU.z - 700, 2100, 420, 1.3, .03, 0, 3) + cone(wx, wz, RU.x - 1000, RU.z + 400, 2000, 380, 1.3, .03, 0, 4) + cone(wx, wz, RU.x + 300, RU.z + 900, 1600, 250, 1.3, .03, 0, 5);
+  ru *= .82 + .36 * ridged(wx / 900, wz / 900, 5);
+  h += ru;
+  h += (cone(wx, wz, TO.x, TO.z, 2300, 430, 1.25, .1, 70, 6) + cone(wx, wz, TO.x + 850, TO.z + 150, 1300, 230, 1.35, .13, 60, 7) + cone(wx, wz, TO.x - 900, TO.z + 450, 1100, 170, 1.4, .1, 40, 8)) * (.8 + .5 * ridged(wx / 500, wz / 500, 4));
+  // Gebirgsränder rund um das Hochplateau (damit der Horizont in alle Richtungen lebt)
+  h += (ridged(wx / 1900 + 11, wz / 1900, 5) * 330 - 70) * sm(1400, 3200, Math.hypot(x, z)) * (1 - sm(3300, 3950, Math.hypot(x, z)) * .6);
+  // Ebenen (Krater) abflachen
+  const flat = (c, elev, soft, rim) => { const wr = c.r * (1 + .28 * fbm(x / 420 + c.x, z / 420, 3)), d = Math.hypot(x - c.x, z - c.z), k = 1 - sm(wr, wr + soft, d); h = lerp(h, elev + fbm(x / 60, z / 60, 2) * 2.2, k); h += rim * Math.exp(-Math.pow((d - wr - soft * .7) / (soft * .45), 2)) * (.6 + .8 * fbm(x / 250, z / 250, 3)); };
+  flat(SC, 705, 260, 85); flat(CC, 700, 300, 60);
+  // Red-Crater-Kamm und Krater
+  let rd = 1e9; for (let i = 0; i < RIDGE.length - 1; i++) rd = Math.min(rd, dist2seg(x, z, RIDGE[i], RIDGE[i + 1]));
+  h += 255 * Math.pow(Math.cos(clamp(rd / 190, 0, 1) * Math.PI / 2), 1.8) * (.85 + .3 * fbm(x / 300, z / 300, 3));
+  const rcd = Math.hypot(x - 170, z + 225);
+  h -= 190 * Math.pow(1 - sm(0, 150, rcd), 1.5);                    // Krater südlich des Kamms
+  // Emerald-Terrasse und Blue-Lake-Krater
+  { const d = Math.hypot(x - EM.x, z - EM.z), k = 1 - sm(EM.r * .6, EM.r + 160, d); h = lerp(h, 790 + fbm(x / 90, z / 90, 2) * 3, k * .92); }
+  { const d = Math.hypot(x - BL.x, z - BL.z); h += 55 * Math.exp(-Math.pow((d - BL.r) / 70, 2)); h = lerp(h, 676 + fbm(x / 70, z / 70, 2) * 2, 1 - sm(BL.r * .55, BL.r * .85, d)); }
+  // Becken der Emerald Lakes
+  for (const p of POOLS) { const d = Math.hypot(x - p.x, z - p.z), k = 1 - sm(p.r * .4, p.r * 1.25, d); h -= k * (p.r * .24 + 5); }
+  return h;
+}
+for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) H[j * N + i] = baseHeight((i + .5) * CELL - HALF, (j + .5) * CELL - HALF);
+lap('Grundform');
+
+// ---------- Feindetail: zerklüftet an Hängen, glatt in Ebenen ----------
+const slopeAt = (i, j) => { const a = H[j * N + Math.min(N - 1, i + 1)], b = H[j * N + Math.max(0, i - 1)], c = H[Math.min(N - 1, j + 1) * N + i], d = H[Math.max(0, j - 1) * N + i]; return Math.hypot(a - b, c - d) / (2 * CELL); };
+{
+  const S = new Float32Array(N * N); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) S[j * N + i] = slopeAt(i, j);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const x = (i + .5) * CELL - HALF, z = (j + .5) * CELL - HALF, s = S[j * N + i], sa = sm(.12, .75, s);
+    const hi = clamp((H[j * N + i] - 700) / 500, 0, 1);
+    let d = ridged(x / 180, z / 180, 5) * 38 + ridged(x / 60 + 40, z / 60, 4) * 9 + fbm(x / 22, z / 22, 3) * 2.2;
+    d = (d - 18) * (.15 + sa * 1.2) * (.5 + .5 * hi);
+    const flatLow = 1 - sm(.03, .16, s);
+    H[j * N + i] += d + fbm(x / 14, z / 14, 3) * 1.1 * (.5 + flatLow);
+  }
+  lap('Feindetail');
+}
+
+// ---------- Wassererosion (Tropfen) ----------
+function erode(drops) {
+  const inertia = .06, capacityK = 5, minCap = .01, deposit = .25, erodeK = .28, evap = .012, grav = 4, life = 48, R = 2;
+  const brush = []; let ws = 0; for (let dj = -R; dj <= R; dj++) for (let di = -R; di <= R; di++) { const d = Math.hypot(di, dj); if (d <= R) { const w = 1 - d / (R + 1); brush.push([di, dj, w]); ws += w; } } for (const b of brush) b[2] /= ws;
+  for (let n = 0; n < drops; n++) {
+    let px = 6 + rnd() * (N - 12), pz = 6 + rnd() * (N - 12);
+    // bevorzugt an Hängen starten
+    const s0 = slopeAt(px | 0, pz | 0); if (rnd() > Math.min(1, .15 + s0 * 2.5)) { n--; if (rnd() < .5) continue; }
+    let dx = 0, dz = 0, speed = 1, water = 1, sed = 0;
+    for (let l = 0; l < life; l++) {
+      const ix = px | 0, iz = pz | 0; if (ix < 3 || iz < 3 || ix >= N - 4 || iz >= N - 4) break;
+      const fx = px - ix, fz = pz - iz, o = iz * N + ix;
+      const h00 = H[o], h10 = H[o + 1], h01 = H[o + N], h11 = H[o + N + 1];
+      const gx = (h10 - h00) * (1 - fz) + (h11 - h01) * fz, gz = (h01 - h00) * (1 - fx) + (h11 - h10) * fx;
+      dx = dx * inertia - gx * (1 - inertia); dz = dz * inertia - gz * (1 - inertia);
+      const len = Math.hypot(dx, dz) || 1; dx /= len; dz /= len;
+      px += dx; pz += dz; if (px < 3 || pz < 3 || px >= N - 4 || pz >= N - 4) break;
+      const nh = H[(pz | 0) * N + (px | 0)] * 1, hOld = h00 * (1 - fx) * (1 - fz) + h10 * fx * (1 - fz) + h01 * (1 - fx) * fz + h11 * fx * fz;
+      const fx2 = px - (px | 0), fz2 = pz - (pz | 0), o2 = (pz | 0) * N + (px | 0);
+      const hNew = H[o2] * (1 - fx2) * (1 - fz2) + H[o2 + 1] * fx2 * (1 - fz2) + H[o2 + N] * (1 - fx2) * fz2 + H[o2 + N + 1] * fx2 * fz2;
+      const dh = hNew - hOld;
+      const cap = Math.max(-dh * speed * water * capacityK, minCap);
+      if (sed > cap || dh > 0) {
+        const amt = dh > 0 ? Math.min(dh, sed) : (sed - cap) * deposit; sed -= amt;
+        H[o] += amt * (1 - fx) * (1 - fz); H[o + 1] += amt * fx * (1 - fz); H[o + N] += amt * (1 - fx) * fz; H[o + N + 1] += amt * fx * fz;
+      } else {
+        const amt = Math.min((cap - sed) * erodeK, -dh);
+        for (const [di, dj, w] of brush) { const k = (iz + dj) * N + ix + di; const take = Math.min(amt * w, H[k] * .5); H[k] -= take; sed += take; }
+      }
+      speed = Math.sqrt(Math.max(0, speed * speed + dh * grav)); water *= (1 - evap);
+      if (water < .01) break;
+    }
+  }
+}
+erode(520000); lap('Erosion');
+
+// ---------- Thermische Erosion (Schutthalden, Böschungswinkel) ----------
+{
+  const tmax = Math.tan(36 * Math.PI / 180) * CELL;
+  for (let it = 0; it < 14; it++) for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) {
+    const o = j * N + i, h = H[o]; let best = 0, bo = -1, tot = 0;
+    for (const k of [1, -1, N, -N]) { const d = h - H[o + k]; if (d > tmax) { tot += d - tmax; if (d > best) { best = d; bo = o + k; } } }
+    if (bo >= 0) { const m = (best - tmax) * .35; H[o] -= m; H[bo] += m; }
+  }
+  lap('Thermische Erosion');
+}
+// leicht glätten (Rasterartefakte)
+{ const T = new Float32Array(H); for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) { const o = j * N + i; H[o] = T[o] * .5 + (T[o - 1] + T[o + 1] + T[o - N] + T[o + N]) * .125; } }
+
+// ---------- Wege und Seebecken einarbeiten ----------
+const pathPts = [];     // dichte Wegpunkte (Catmull-Rom)
+{
+  const P = PATH, cr = (p0, p1, p2, p3, t) => .5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t);
+  for (let i = 0; i < P.length - 1; i++) for (let t = 0; t < 1; t += .05) { const a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], d = P[Math.min(P.length - 1, i + 2)]; pathPts.push([cr(a[0], b[0], c[0], d[0], t), cr(a[1], b[1], c[1], d[1], t)]); }
+  pathPts.push(P[P.length - 1]);
+}
+// Weg: Gelände entlang des Weges etwas einebnen (Querneigung)
+const hAt = (x, z) => { const fx = (x + HALF) / CELL - .5, fz = (z + HALF) / CELL - .5, i = clamp(Math.floor(fx), 0, N - 2), j = clamp(Math.floor(fz), 0, N - 2), tx = fx - i, tz = fz - j; const o = j * N + i; return (H[o] * (1 - tx) + H[o + 1] * tx) * (1 - tz) + (H[o + N] * (1 - tx) + H[o + N + 1] * tx) * tz; };
+for (let k = 0; k < pathPts.length - 1; k++) {
+  const [x0, z0] = pathPts[k], [x1, z1] = pathPts[k + 1], hc = hAt(x0, z0), dxn = x1 - x0, dzn = z1 - z0, L = Math.hypot(dxn, dzn) || 1, nx = -dzn / L, nz = dxn / L;
+  for (let s = -5; s <= 5; s += CELL * .5) { const x = x0 + nx * s, z = z0 + nz * s, i = Math.round((x + HALF) / CELL - .5), j = Math.round((z + HALF) / CELL - .5); if (i < 0 || j < 0 || i >= N || j >= N) continue; const w = 1 - sm(1.5, 5, Math.abs(s)); H[j * N + i] = lerp(H[j * N + i], hc - .15, w * .8); }
+}
+lap('Wege');
+
+for (const [n, c] of Object.entries({ Ngauruhoe: NG, Ruapehu: RU, Tongariro: TO, 'South Crater': SC, 'Central Crater': CC, 'Emerald-Terrasse': EM })) { let mx = -1e9; for (let dj = -40; dj <= 40; dj++) for (let di = -40; di <= 40; di++) { const i = Math.round((c.x + HALF) / CELL) + di, j = Math.round((c.z + HALF) / CELL) + dj; if (i >= 0 && j >= 0 && i < N && j < N) mx = Math.max(mx, H[j * N + i]); } console.log('  ' + n.padEnd(18), 'max ca.', (mx + 900).toFixed(0), 'm ü. M.'); }
+// ---------- Ausgabe Höhen (16 Bit, Zeilen-Differenzen) ----------
+let hmin = 1e9, hmax = -1e9; for (let i = 0; i < N * N; i++) { hmin = Math.min(hmin, H[i]); hmax = Math.max(hmax, H[i]); }
+console.log('Höhe min/max:', hmin.toFixed(0), hmax.toFixed(0), '(Meter über Bezug 900 m)');
+const U16 = new Uint16Array(N * N); for (let i = 0; i < N * N; i++) U16[i] = clamp(Math.round((H[i] + 100) / (HMAX + 100) * 65535), 0, 65535);
+{
+  const D = new Int16Array(N * N); for (let j = 0; j < N; j++) { let prev = 0; for (let i = 0; i < N; i++) { const v = U16[j * N + i]; D[j * N + i] = v - prev; prev = v; } }
+  fs.writeFileSync(OUT + 'height.bin', Buffer.from(D.buffer));
+  console.log('height.bin', (D.byteLength / 1e6).toFixed(1), 'MB roh,', (zlib.gzipSync(Buffer.from(D.buffer)).length / 1e6).toFixed(1), 'MB gzip');
+}
+
+// ---------- Masken ----------
+const M = new Uint8Array(N * N * 4);
+{
+  const NP = pathPts;
+  // Kandidaten für schnelle Wegdistanz: Raster
+  const GR = 64, grid = new Map(); const key = (a, b) => a * 1000 + b;
+  NP.forEach((p, idx) => { const gi = Math.floor((p[0] + HALF) / (SIZE / GR)), gj = Math.floor((p[1] + HALF) / (SIZE / GR)); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const k = key(gi + a, gj + b); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(idx); } });
+  const trailD = (x, z) => { const gi = Math.floor((x + HALF) / (SIZE / GR)), gj = Math.floor((z + HALF) / (SIZE / GR)); const c = grid.get(key(gi, gj)); if (!c) return 99; let d = 99; for (const idx of c) { if (idx >= NP.length - 1) continue; d = Math.min(d, dist2seg(x, z, NP[idx], NP[idx + 1])); } return d; };
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const o = j * N + i, x = (i + .5) * CELL - HALF, z = (j + .5) * CELL - HALF, h = H[o], s = slopeAt(i, j);
+    // Rot: Schlacke nahe Red Crater / Emerald-Terrasse / Ngāuruhoe-Hänge
+    const dRC = Math.hypot(x - 230, z + 290), dNG = Math.hypot(x - NG.x, z - NG.z), dTO = Math.hypot(x - TO.x, z - TO.z);
+    let red = Math.max(1 - sm(250, 850, dRC), .8 * (1 - sm(500, 1500, dNG)), .6 * (1 - sm(500, 1100, dTO)));
+    red = clamp(red * (.55 + .9 * fbm(x / 140, z / 140, 3) + .6 * fbm(x / 20, z / 20, 2)) + .1, 0, 1);
+    // Vegetation: tiefe Lagen, flaches Gelände, kein Schlacke-Bereich
+    const lowZone = 1 - sm(690, 820, h), steepOK = 1 - sm(.45, .85, s);
+    let veg = lowZone * steepOK * (.55 + .9 * fbm(x / 70 + 9, z / 70, 3)) + (1 - sm(.1, .5, s)) * .22 * (.5 + fbm(x / 50 + 3, z / 50, 2) * 1.5) * (1 - sm(850, 1100, h));
+    veg *= 1 - red * .8; veg = clamp(veg, 0, 1);
+    // Nässe/Ufer um Seen
+    let wet = 0; for (const p of POOLS) wet = Math.max(wet, 1 - sm(p.r * .9, p.r * 1.9, Math.hypot(x - p.x, z - p.z)));
+    wet = Math.max(wet, 1 - sm(BL.r * .5, BL.r * 1.2, Math.hypot(x - BL.x, z - BL.z)));
+    const td = trailD(x, z), trail = 1 - sm(.9, 2.6, td);
+    M[o * 4] = red * 255; M[o * 4 + 1] = veg * 255; M[o * 4 + 2] = wet * 255; M[o * 4 + 3] = trail * 255;
+  }
+}
+lap('Masken');
+
+// ---------- PNG schreiben ----------
+function crc32(b) { return zlib.crc32 ? zlib.crc32(b) : (() => { let c, crc = 0xFFFFFFFF; for (let n = 0; n < b.length; n++) { c = (crc ^ b[n]) & 0xFF; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; crc = (crc >>> 8) ^ c; } return (crc ^ 0xFFFFFFFF) >>> 0; })(); }
+function writePNG(file, w, h, channels, data) {
+  const raw = Buffer.alloc((w * channels + 1) * h); for (let y = 0; y < h; y++) { raw[y * (w * channels + 1)] = 0; Buffer.from(data.buffer, data.byteOffset + y * w * channels, w * channels).copy(raw, y * (w * channels + 1) + 1); }
+  const chunk = (t, d) => { const len = Buffer.alloc(4); len.writeUInt32BE(d.length); const td = Buffer.concat([Buffer.from(t), d]); const c = Buffer.alloc(4); c.writeUInt32BE(crc32(td) >>> 0); return Buffer.concat([len, td, c]); };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = channels === 4 ? 6 : channels === 3 ? 2 : 0;
+  fs.writeFileSync(file, Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))]));
+}
+writePNG(OUT + 'mask.png', N, N, 4, M);
+console.log('mask.png', (fs.statSync(OUT + 'mask.png').size / 1e6).toFixed(1), 'MB');
+
+// ---------- world.json ----------
+const world = { size: SIZE, n: N, hmax: HMAX, hoff: -100, datum: 900,
+  pools: POOLS.map(p => ({ ...p, y: hAt(p.x, p.z) + p.r * .24 + 5 - 3.2 })),
+  blueLake: { x: BL.x, z: BL.z, r: BL.r * .62, y: 676 + 3.2 },
+  path: pathPts.filter((_, i) => i % 2 === 0).map(p => [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10]),
+  places: { ngauruhoe: NG, ruapehu: RU, tongariro: TO, emerald: EM, southCrater: SC, centralCrater: CC, blueLake: BL, redCrater: { x: 170, z: -225 } } };
+// Seehöhen: Wasserspiegel knapp unter dem Beckenrand
+for (const p of world.pools) p.y = Math.round((hAt(p.x + p.r * 1.35, p.z) - 1.2) * 10) / 10;
+world.blueLake.y = Math.round((hAt(BL.x + BL.r * .9, BL.z) - 3.5) * 10) / 10;
+fs.writeFileSync(OUT + 'world.json', JSON.stringify(world));
+lap('world.json');
+
+// ---------- Vorschau: Schummerung ----------
+if (process.argv.includes('--preview')) {
+  const W = 1024, P = new Uint8Array(W * W * 3), sun = [-.62, .5, .6], sl = Math.hypot(...sun);
+  for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
+    const ii = i * 2, jj = j * 2, o = jj * N + ii;
+    const gx = (H[o + 1] - H[o - 1 < 0 ? o : o - 1]) / (2 * CELL), gz = (H[o + N] - H[o - N < 0 ? o : o - N]) / (2 * CELL);
+    const nx = -gx, ny = 1, nz = -gz, nl = Math.hypot(nx, ny, nz), lit = clamp((nx * sun[0] + ny * sun[1] + nz * sun[2]) / (nl * sl), 0, 1);
+    const h = H[o], r = M[o * 4] / 255, v = M[o * 4 + 1] / 255, wt = M[o * 4 + 2] / 255, tr = M[o * 4 + 3] / 255;
+    let R = lerp(.5, .66, r) * (1 - v * .3), G = lerp(.46, .28, r) + v * .1, B = lerp(.4, .22, r);
+    const sn = sm(1550, 1750, h - 0); if (h > 1000) { R = lerp(R, .95, sn); G = lerp(G, .95, sn); B = lerp(B, .97, sn); }
+    if (wt > .5) { R = .1; G = .7; B = .75; }
+    if (tr > .3) { R = 1; G = .45; B = 0; }
+    const sh = .25 + .9 * lit, k = (i + j * W) * 3; P[k] = clamp(R * sh) * 255; P[k + 1] = clamp(G * sh) * 255; P[k + 2] = clamp(B * sh) * 255;
+  }
+  writePNG('/tmp/claude-0/gpu/preview.png', W, W, 3, P); console.log('Vorschau: /tmp/claude-0/gpu/preview.png');
+}

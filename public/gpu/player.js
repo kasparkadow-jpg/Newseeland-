@@ -1,0 +1,58 @@
+// Spielersteuerung: gehen/rennen auf dem Höhenfeld, Maus-/Touch-Blick, Seen sind gesperrt
+import { heightAt, slopeAt, inLake, inWorld, W } from './world.js';
+
+export class Player {
+  constructor(dom, hudHint) {
+    this.x = 300; this.z = -330; this.yaw = 0; this.pitch = 0; this.y = 0; this.eye = 1.7; this.bob = 0; this.speed = 0;
+    this.keys = {}; this.joy = { id: null, x0: 0, y0: 0, dx: 0, dy: 0 }; this.look = { id: null, x: 0, y: 0 };
+    this.dom = dom; this.locked = false; this.moving = false; this.runFlag = false; this.stepAcc = 0; this.onStep = null;
+    this.touch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+    addEventListener('keydown', e => { this.keys[e.code] = true; if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); });
+    addEventListener('keyup', e => { this.keys[e.code] = false; });
+    addEventListener('blur', () => { this.keys = {}; });
+    document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === dom; });
+    document.addEventListener('mousemove', e => { if (this.locked) this.turn(e.movementX * .0022, e.movementY * .0022); });
+    dom.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'touch') {
+        if (e.clientX < innerWidth * .45 && this.joy.id === null) { this.joy = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0 }; this.showJoy(true, e.clientX, e.clientY); }
+        else if (this.look.id === null) this.look = { id: e.pointerId, x: e.clientX, y: e.clientY };
+        try { dom.setPointerCapture(e.pointerId); } catch (_) { }
+      } else if (!this.locked) { try { dom.requestPointerLock(); } catch (_) { } this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; }
+    });
+    dom.addEventListener('pointermove', e => {
+      if (e.pointerType !== 'touch') { if (!this.locked && this.drag && this.drag.id === e.pointerId && e.buttons) { this.turn((e.clientX - this.drag.x) * .004, (e.clientY - this.drag.y) * .004); this.drag.x = e.clientX; this.drag.y = e.clientY; } return; }
+      if (e.pointerId === this.joy.id) { let dx = (e.clientX - this.joy.x0) / 55, dy = (e.clientY - this.joy.y0) / 55; const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; } this.joy.dx = dx; this.joy.dy = dy; this.moveKnob(dx, dy); }
+      else if (e.pointerId === this.look.id) { this.turn((e.clientX - this.look.x) * .0058, (e.clientY - this.look.y) * .0058); this.look.x = e.clientX; this.look.y = e.clientY; }
+    });
+    const up = e => { if (e.pointerId === this.joy.id) { this.joy = { id: null, x0: 0, y0: 0, dx: 0, dy: 0 }; this.showJoy(false); } if (e.pointerId === this.look.id) this.look.id = null; if (this.drag && this.drag.id === e.pointerId) this.drag = null; };
+    dom.addEventListener('pointerup', up); dom.addEventListener('pointercancel', up);
+  }
+  showJoy(on, x = 0, y = 0) { const j = document.getElementById('joy'); if (!j) return; j.style.display = on ? 'block' : 'none'; if (on) { j.style.left = x + 'px'; j.style.top = y + 'px'; this.moveKnob(0, 0); } }
+  moveKnob(dx, dy) { const k = document.getElementById('knob'); if (k) k.style.transform = `translate(${dx * 38}px,${dy * 38}px)`; }
+  turn(dx, dy) { this.yaw -= dx; this.pitch = Math.max(-1.35, Math.min(1.35, this.pitch - dy)); }
+  spawn(x, z, yaw = 0) { this.x = x; this.z = z; this.yaw = yaw; this.pitch = 0; this.y = heightAt(x, z) + this.eye; }
+  update(dt) {
+    const k = this.keys;
+    let ix = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + this.joy.dx, iz = (k.KeyS || k.ArrowDown ? 1 : 0) - (k.KeyW || k.ArrowUp ? 1 : 0) + this.joy.dy;
+    const l = Math.hypot(ix, iz); if (l > 1) { ix /= l; iz /= l; }
+    const run = k.ShiftLeft || k.ShiftRight || Math.hypot(this.joy.dx, this.joy.dy) > .93;
+    const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
+    const mx = cy * ix + sy * iz, mz = -sy * ix + cy * iz;     // Welt-Richtung
+    const here = slopeAt(this.x, this.z);
+    let sp = (run ? 6.4 : 3.1) * (1 - Math.min(.55, here * .55));
+    this.moving = l > .05;
+    if (this.moving) {
+      const step = sp * dt;
+      const tx = this.x + mx * step, tz = this.z + mz * step;
+      const ok = (x, z) => inWorld(x, z, 40) && !inLake(x, z, 1.2) && slopeAt(x, z) < 1.55;
+      if (ok(tx, tz)) { this.x = tx; this.z = tz; }
+      else if (ok(tx, this.z)) this.x = tx; else if (ok(this.x, tz)) this.z = tz;
+      this.bob += step * (run ? 2.3 : 2.0); this.stepAcc += step;
+      const stride = run ? 2.6 : 1.55; if (this.stepAcc > stride) { this.stepAcc = 0; this.onStep && this.onStep(run); }
+    }
+    this.speed = this.moving ? sp : 0; this.runFlag = run;
+    const gy = heightAt(this.x, this.z) + this.eye;
+    this.y += (gy - this.y) * Math.min(1, dt * 14);
+    this.camY = this.y + (this.moving ? Math.sin(this.bob * 3.1) * .035 * (run ? 1.4 : 1) : 0);
+  }
+}

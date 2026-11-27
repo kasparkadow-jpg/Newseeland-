@@ -4,13 +4,16 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import zlib from 'node:zlib';
 import { WebSocketServer } from 'ws';
 
 const PORT = +process.env.PORT || 3000;
 const MAX = 4;
 const TICK_MS = 100;            // 10 Snapshots pro Sekunde
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
-const MIME = { '.html': 'text/html; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.js': 'text/javascript', '.json': 'application/json', '.ico': 'image/x-icon' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.bin': 'application/octet-stream', '.ico': 'image/x-icon', '.svg': 'image/svg+xml', '.wasm': 'application/wasm' };
+const GZ = new Set(['.html', '.js', '.json', '.bin', '.svg']);
+const gzCache = new Map();   // Pfad -> {mtime, buf}
 const COLORS = ['#e4572e', '#2e86e4', '#f2c230', '#b04fd1'];
 
 const server = http.createServer((req, res) => {
@@ -22,7 +25,17 @@ const server = http.createServer((req, res) => {
   fs.readFile(file, (err, data) => {
     if (err) { res.writeHead(404); return res.end('Nicht gefunden'); }
     const ext = path.extname(file);
-    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=86400' });
+    // ETag + Revalidierung: neue Versionen kommen sofort an, unveränderte Dateien kosten nur eine 304-Antwort
+    const st = fs.statSync(file), etag = 'W/"' + st.size.toString(36) + '-' + Math.round(st.mtimeMs).toString(36) + '"';
+    if (req.headers['if-none-match'] === etag) { res.writeHead(304, { ETag: etag, 'Cache-Control': 'no-cache' }); return res.end(); }
+    const headers = { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': 'no-cache', ETag: etag };
+    if (GZ.has(ext) && /\bgzip\b/.test(req.headers['accept-encoding'] || '') && data.length > 1024) {
+      let c = gzCache.get(file); const mt = fs.statSync(file).mtimeMs;
+      if (!c || c.mtime !== mt) { c = { mtime: mt, buf: zlib.gzipSync(data, { level: 9 }) }; gzCache.set(file, c); }
+      headers['Content-Encoding'] = 'gzip'; headers['Vary'] = 'Accept-Encoding';
+      res.writeHead(200, headers); return res.end(c.buf);
+    }
+    res.writeHead(200, headers);
     res.end(data);
   });
 });
