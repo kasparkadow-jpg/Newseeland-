@@ -46,6 +46,7 @@ async function boot() {
     d.style.cssText = 'position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);z-index:20;background:#000d;padding:20px 24px;border-radius:14px;text-align:center;max-width:80vw';
     d.innerHTML = 'Die neue Grafik läuft auf diesem Gerät nicht richtig.<br><a href="/classic.html" style="color:#f0a860;font-weight:650;font-size:18px;display:inline-block;margin-top:10px">Klassische Version starten</a>'; document.body.appendChild(d);
   };
+  try { renderer.backend.device.lost.then(info => { say('GPU-Gerät verloren: ' + info.reason + ' – ' + String(info.message).slice(0, 300)); showFallback(); }); } catch (_) { }
   try { renderer.backend.device.addEventListener('uncapturederror', e => { say('GPU-Fehler: ' + String((e.error && e.error.message) || e).slice(0, 400)); showFallback(); }); } catch (_) { }
 
   const scene = new THREE.Scene();
