@@ -8,4 +8,4 @@ Eine kleine, so realistisch wie mögliche Welt im Tongariro-Nationalpark (Neusee
 - **Welt-Generator:** `tools/gen-world.mjs` erzeugt `public/data/` (Höhenfeld mit Erosion, Masken, Orte). Nur neu ausführen, wenn sich die Landschaft ändern soll.
 - **Serverbetrieb:** siehe `DEPLOY.md`.
 
-Lokal starten: `npm install && npm start` → http://localhost:3000
+Lokal starten: `npm install && npm start` → http://localhost:3000 (Passwort: GMF)

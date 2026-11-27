@@ -5,9 +5,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
+import crypto from 'node:crypto';
 import { WebSocketServer } from 'ws';
 
 const PORT = +process.env.PORT || 3000;
+// Passwort-Tor: ohne gültiges Cookie liefert der Server nur die Anmeldeseite aus (GAME_PASSWORD leer = kein Passwort)
+const PASSWORD = process.env.GAME_PASSWORD ?? 'GMF';
+const TOKEN = crypto.createHash('sha256').update('newseeland:' + PASSWORD).digest('hex');
+const cookies = h => Object.fromEntries((h || '').split(';').map(c => c.trim()).filter(Boolean).map(c => { const i = c.indexOf('='); return [c.slice(0, i), c.slice(i + 1)]; }));
+const authed = req => !PASSWORD || cookies(req.headers.cookie).rt === TOKEN;
+const PUBLIC = new Set(['/', '/index.html', '/health', '/favicon.ico', '/auth', '/auth/check']);
+const tries = new Map();   // IP -> {n, t}  (einfache Bremse gegen Raten)
 const MAX = 4;
 const TICK_MS = 100;            // 10 Snapshots pro Sekunde
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
@@ -19,6 +27,23 @@ const COLORS = ['#e4572e', '#2e86e4', '#f2c230', '#b04fd1'];
 const server = http.createServer((req, res) => {
   const url = decodeURIComponent((req.url || '/').split('?')[0]);
   if (url === '/health') { res.writeHead(200); return res.end('ok'); }
+  if (url === '/auth/check') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ ok: authed(req) })); }
+  if (url === '/auth' && req.method === 'POST') {
+    const ip = req.socket.remoteAddress || '?', now = Date.now(); let t = tries.get(ip); if (!t || now - t.t > 60000) t = { n: 0, t: now }; t.n++; tries.set(ip, t);
+    let body = ''; req.on('data', d => { body += d; if (body.length > 400) req.destroy(); });
+    req.on('end', () => {
+      let pw = ''; try { pw = String(JSON.parse(body).pw || ''); } catch (_) { }
+      const ok = !PASSWORD || (t.n <= 12 && pw.trim().toUpperCase() === PASSWORD.toUpperCase());
+      const h = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };
+      if (ok) h['Set-Cookie'] = `rt=${TOKEN}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000` + ((req.headers['x-forwarded-proto'] === 'https' || req.socket.encrypted) ? '; Secure' : '');
+      res.writeHead(ok ? 200 : 401, h); res.end(JSON.stringify({ ok }));
+    });
+    return;
+  }
+  if (!PUBLIC.has(url) && !authed(req)) {
+    if ((req.headers.accept || '').includes('text/html')) { res.writeHead(302, { Location: '/' }); return res.end(); }
+    res.writeHead(401); return res.end('Passwort erforderlich');
+  }
   const rel = path.normalize(url === '/' ? '/index.html' : url).replace(/^(\.\.[/\\])+/, '');
   const file = path.join(ROOT, rel);
   if (!file.startsWith(ROOT)) { res.writeHead(403); return res.end(); }
@@ -47,7 +72,8 @@ const send = (ws, o) => ws.readyState === 1 && ws.send(JSON.stringify(o));
 const num = (v, lim = 1e5) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(-lim, Math.min(lim, v)) : 0);
 const cleanName = n => String(n || '').replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 16);
 
-wss.on('connection', ws => {
+wss.on('connection', (ws, req) => {
+  if (!authed(req)) { ws.close(4401, 'Passwort erforderlich'); return; }
   const slot = slots.findIndex(s => !s);
   if (slot < 0) { send(ws, { t: 'full' }); return ws.close(); }
   const me = { ws, name: 'Ranger ' + (slot + 1), st: null, alive: true };

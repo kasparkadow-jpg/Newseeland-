@@ -23,6 +23,15 @@ Logs: `journalctl -u newseeland -f` · Updates: `journalctl -t newseeland`
 - Die Weltdaten liegen in `public/data/` (ca. 13 MB). Der Server liefert sie komprimiert und mit ETag aus; Änderungen kommen sofort an.
 - WebGPU funktioniert nur über **HTTPS** oder `localhost`. Mit der reinen IP (`http://31.70.73.13`) startet automatisch die klassische Version. Für die neue Grafik also eine Domain mit HTTPS einrichten (siehe oben, `DOMAIN=...`).
 
+## Passwort
+Die Welt ist durch ein Passwort geschützt (Standard: **GMF**, Groß-/Kleinschreibung egal). Ohne Passwort liefert der Server nur die Anmeldeseite aus – Spiel, Weltdaten und Mehrspieler-Kanal bleiben gesperrt.
+Anderes Passwort setzen: `systemctl edit newseeland` und eintragen:
+```
+[Service]
+Environment=GAME_PASSWORD=NeuesPasswort
+```
+dann `systemctl restart newseeland`. (`GAME_PASSWORD=` leer lassen = kein Passwort.) Lokal: `GAME_PASSWORD=abc npm start`.
+
 ## Lokal testen
 ```bash
 npm install && npm start      # http://localhost:3000, in 2–4 Tabs öffnen

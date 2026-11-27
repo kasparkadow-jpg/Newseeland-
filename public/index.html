@@ -3,49 +3,31 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Tongariro Ranger Track</title>
 <style>
-html,body{margin:0;height:100%;background:#0a0d14;overflow:hidden;touch-action:none;font:16px/1.4 system-ui,-apple-system,sans-serif;color:#f2ece4;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-canvas{display:block;width:100vw;height:100vh;touch-action:none}
-#start{position:fixed;inset:0;display:flex;overflow:auto;background:radial-gradient(circle at 50% 32%,#3a2540,#0a0d14 72%);z-index:5;text-align:center;padding:16px;box-sizing:border-box;transition:opacity 1.4s;-webkit-overflow-scrolling:touch}
-#start>div{margin:auto}
-@media (max-height:560px){#start svg{display:none}#start h1{font-size:32px;margin-bottom:4px}#start p{margin:2px 0;font-size:14px}#name{margin-top:10px}#go{margin-top:10px;padding:10px 24px}#bar{margin-top:8px}}
-#start h1{font-size:clamp(34px,8vw,58px);line-height:1.05;margin:0 0 10px;font-weight:650;letter-spacing:.01em}
-#start p{margin:4px 0;opacity:.8}
-#bar{width:min(260px,60vw);height:4px;border-radius:2px;background:#ffffff22;margin:18px auto 0;overflow:hidden}#bar i{display:block;height:100%;width:0;background:#f0a860;transition:width .3s}
-#name{display:block;margin:20px auto 0;padding:10px 16px;border-radius:999px;border:1px solid #ffffff55;background:#0007;color:#fff;font:inherit;text-align:center;width:min(240px,60vw);-webkit-user-select:text;user-select:text}
-#go{display:inline-block;margin-top:18px;padding:13px 28px;border-radius:999px;background:#f0a860;color:#2a1408;font-weight:650;visibility:hidden;cursor:pointer}
-.ui{position:fixed;z-index:3}
-#qual{top:max(12px,env(safe-area-inset-top));right:12px;padding:10px 16px;min-height:44px;border-radius:999px;border:1px solid #ffffff55;background:#0007;color:#fff;font:inherit;font-size:15px}
-#roster{left:12px;top:max(14px,env(safe-area-inset-top));font-size:13px;line-height:1.5;text-shadow:0 1px 3px #000;pointer-events:none;opacity:.92}
-#place{left:50%;top:max(16px,env(safe-area-inset-top));transform:translateX(-50%);font-size:17px;letter-spacing:.04em;text-shadow:0 1px 6px #000;pointer-events:none;opacity:0;transition:opacity 1.2s;text-align:center}
-#hint{left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);font-size:13px;opacity:.78;pointer-events:none;white-space:nowrap;text-shadow:0 1px 3px #000;transition:opacity 2s}
-#joy{left:0;top:0;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px solid #ffffff55;background:#ffffff14;display:none;pointer-events:none}
-#knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:#ffffffaa}
-#diag{position:fixed;left:8px;bottom:8px;right:8px;max-height:30vh;overflow:auto;pointer-events:none;z-index:7;font:12px/1.35 ui-monospace,monospace;color:#ffd9a0;background:#000c;padding:8px 10px;border-radius:8px;white-space:pre-wrap;display:none}
-</style>
+html,body{margin:0;height:100%;background:#0a0d14;color:#f2ece4;font:16px/1.4 system-ui,-apple-system,sans-serif;overflow:hidden}
+body{display:flex;background:radial-gradient(circle at 50% 32%,#3a2540,#0a0d14 72%)}
+main{margin:auto;text-align:center;padding:20px;box-sizing:border-box;width:min(360px,92vw)}
+h1{font-size:clamp(32px,8vw,52px);line-height:1.05;margin:8px 0 6px;font-weight:650}
+p{margin:4px 0;opacity:.75}
+input{display:block;width:100%;margin:22px 0 0;padding:13px 16px;border-radius:999px;border:1px solid #ffffff55;background:#0007;color:#fff;font:inherit;font-size:18px;text-align:center;letter-spacing:.2em;box-sizing:border-box;-webkit-user-select:text;user-select:text}
+button{margin-top:14px;padding:13px 32px;border-radius:999px;border:0;background:#f0a860;color:#2a1408;font:inherit;font-weight:650;cursor:pointer}
+#err{height:20px;margin-top:10px;font-size:14px;color:#ff9a8a;opacity:0;transition:opacity .3s}
+@media (max-height:520px){svg{display:none}h1{font-size:30px}input{margin-top:10px}}
+</style></head><body>
+<main>
+<svg width="72" height="72" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 92C20 92 12 62 24 42C36 22 66 22 74 42C82 62 62 74 52 62C44 52 54 44 58 50" stroke="#f0a860" stroke-width="7" fill="none" stroke-linecap="round"/></svg>
+<p style="letter-spacing:.35em;font-size:15px;margin-top:6px">KIA ORA</p>
+<h1>Tongariro</h1><p>Bitte gib das Passwort ein</p>
+<form id="f" autocomplete="off"><input id="pw" type="password" placeholder="Passwort" autocapitalize="characters" autocorrect="off" spellcheck="false" autofocus><button type="submit">Weiter</button></form>
+<div id="err">Falsches Passwort</div>
+</main>
 <script>
-/* Kein Zoomen (Pinch, Doppeltipp) */
-for(const ev of ['gesturestart','gesturechange','gestureend'])document.addEventListener(ev,e=>e.preventDefault(),{passive:false});
-document.addEventListener('touchmove',e=>{if(e.touches.length>1||(e.scale&&e.scale!==1))e.preventDefault()},{passive:false});
-{let last=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-last<350&&!(e.target&&e.target.tagName==='INPUT'))e.preventDefault();last=n},{passive:false})}
-document.addEventListener('dblclick',e=>e.preventDefault());
-/* Ohne WebGPU: bisherige WebGL-Version */
-if(!navigator.gpu&&!/[?&]gpu=1/.test(location.search)&&!/[?&]test=1/.test(location.search)){location.replace('/classic.html')}
+const go=()=>location.replace('/game.html');
+fetch('/auth/check').then(r=>r.json()).then(j=>{if(j.ok)go()}).catch(()=>{});
+document.getElementById('f').addEventListener('submit',async e=>{
+  e.preventDefault();const pw=document.getElementById('pw').value,err=document.getElementById('err');err.style.opacity=0;
+  try{const r=await fetch('/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pw})});
+    if(r.ok)go();else{err.style.opacity=1;document.getElementById('pw').select()}}
+  catch(_){err.textContent='Keine Verbindung';err.style.opacity=1}
+});
 </script>
-<script type="importmap">{"imports":{"three":"/vendor/three/three.webgpu.js","three/webgpu":"/vendor/three/three.webgpu.js","three/tsl":"/vendor/three/three.tsl.js","three/addons/":"/vendor/three/addons/"}}</script>
-</head><body>
-<div id="start"><div>
-<svg width="76" height="76" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 92C20 92 12 62 24 42C36 22 66 22 74 42C82 62 62 74 52 62C44 52 54 44 58 50" stroke="#f0a860" stroke-width="7" fill="none" stroke-linecap="round"/></svg>
-<p style="letter-spacing:.35em;opacity:.7;font-size:15px;margin:6px 0 2px">KIA ORA</p>
-<h1>Tongariro</h1><p>Ranger Track · Der älteste Nationalpark Neuseelands</p>
-<p style="opacity:.55;font-size:14px">Am schönsten mit Kopfhörern</p>
-<p id="status" style="opacity:.6">Wird aufgebaut …</p><div id="bar"><i></i></div>
-<input id="name" placeholder="Dein Name (optional)" maxlength="16" autocomplete="off"><b id="go">Eintreten</b>
-<p style="margin-top:22px;font-size:12px;opacity:.45"><a href="/classic.html" style="color:inherit">Probleme? Klassische Version starten</a></p>
-</div></div>
-<button id="qual" class="ui">Qualität</button>
-<div id="roster" class="ui"></div><div id="place" class="ui"></div>
-<div id="hint" class="ui"></div>
-<div id="joy" class="ui"><div id="knob"></div></div>
-<div id="diag"></div>
-<script type="module" src="/gpu/main.js"></script>
 </body></html>
