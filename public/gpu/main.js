@@ -1,6 +1,6 @@
 // Tongariro Ranger Track — WebGPU
 import * as THREE from 'three/webgpu';
-import { pass } from 'three/tsl';
+import { pass, uv, vec2, vec3, float, uniform, max, length, smoothstep, luminance, interleavedGradientNoise, screenCoordinate } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { loadWorld, W, heightAt, inLake } from './world.js';
 import { makeSky, updateSun, timeU, sun, setSkyQuality } from './sky.js';
@@ -27,9 +27,9 @@ const touch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
 const setBar = (f, txt) => { const b = document.querySelector('#bar i'); if (b) b.style.width = Math.round(f * 100) + '%'; if (txt) $('status').textContent = txt; };
 
 const TIERS = [
-  { name: 'Schnell', pr: .7, steps: 10, grow: 1.9, oct: 3, dens: .3, far: .55, bloom: false },
-  { name: 'Mittel', pr: 1.0, steps: 16, grow: 1.5, oct: 4, dens: .6, far: .8, bloom: true },
-  { name: 'Hoch', pr: Math.min(devicePixelRatio || 1, 1.75), steps: 24, grow: 1.3, oct: 5, dens: 1, far: 1, bloom: true },
+  { name: 'Schnell', pr: .7, steps: 10, grow: 1.9, oct: 3, dens: .3, far: .55, bloom: false, rays: 0 },
+  { name: 'Mittel', pr: 1.0, steps: 16, grow: 1.5, oct: 4, dens: .6, far: .8, bloom: true, rays: 10 },
+  { name: 'Hoch', pr: Math.min(devicePixelRatio || 1, 1.75), steps: 24, grow: 1.3, oct: 5, dens: 1, far: 1, bloom: true, rays: 18 },
 ];
 
 async function boot() {
@@ -92,23 +92,42 @@ async function boot() {
     if (net.id >= 0 && !spawnDone && !params.has('at')) { spawnDone = true; player.x += Math.cos(SPAWN.yaw) * net.id * 2.2; player.z += -Math.sin(SPAWN.yaw) * net.id * 2.2; }
   };
 
+  const _sv = new THREE.Vector3(), _fw = new THREE.Vector3();
+  function updateSunUV() {
+    camera.updateMatrixWorld(); camera.getWorldDirection(_fw); const facing = _fw.dot(sun.dir);
+    _sv.copy(camera.position).addScaledVector(sun.dir, 20000).project(camera);
+    sunUV.value.set(_sv.x * .5 + .5, _sv.y * .5 + .5); sunW.value = Math.max(0, Math.min(1, (facing - .05) / .45));
+  }
   // ---------- Qualität ----------
   const post = new THREE.RenderPipeline(renderer);
   const scenePass = pass(scene, camera);
   const scenePassColor = scenePass.getTextureNode('output');
-  function buildPost(withBloom) {
-    post.outputNode = withBloom ? scenePassColor.add(bloom(scenePassColor, .28, .65, .9)) : scenePassColor;
-    post.needsUpdate = true;
+  // Lichtstrahlen: helle Bildpunkte (Sonne, Wolkenränder) werden radial zur Sonne verschmiert -> Strahlen durch Wolkenlücken
+  const sunUV = uniform(new THREE.Vector2(.5, .5)), sunW = uniform(0);
+  function raysNode(N) {
+    const toSun = sunUV.sub(uv()), jit = interleavedGradientNoise(screenCoordinate);
+    let acc = vec3(0, 0, 0);
+    for (let i = 0; i < N; i++) {
+      const t = float(i).add(jit).div(N), smp = scenePassColor.sample(uv().add(toSun.mul(t.mul(.94)))).rgb;
+      acc = acc.add(smp.mul(max(luminance(smp).sub(1.9), 0.0)).mul(float(1).sub(t).mul(.8).add(.2)));
+    }
+    return acc.div(N).mul(vec3(1.0, .74, .46)).mul(sunW).mul(float(1).sub(smoothstep(.0, 1.3, length(toSun))).mul(.85).add(.15)).mul(.75);
+  }
+  function buildPost(withBloom, rayN = 0) {
+    let o = scenePassColor;
+    if (withBloom) o = o.add(bloom(scenePassColor, .3, .7, .9));
+    if (rayN > 0) o = o.add(raysNode(rayN));
+    post.outputNode = o; post.needsUpdate = true;
   }
   const applyTier = (l) => {
     QL = l; const T = TIERS[l];
     terrainQ.shadowSteps = T.steps; terrainQ.shadowGrow = T.grow; floraQ.density = T.dens; floraQ.far = T.far; setSkyQuality(l);
     renderer.setPixelRatio(T.pr); renderer.setSize(innerWidth, innerHeight);
-    terrain.rebuild(); sky.rebuild(T.oct); flora.clear(); buildPost(T.bloom);
+    terrain.rebuild(); sky.rebuild(T.oct); flora.clear(); buildPost(T.bloom, T.rays);
     $('qual').textContent = 'Qualität: ' + T.name + fpsTxt;
   };
   let fpsTxt = '';
-  renderer.setPixelRatio(T0.pr); renderer.setSize(innerWidth, innerHeight); buildPost(T0.bloom);
+  renderer.setPixelRatio(T0.pr); renderer.setSize(innerWidth, innerHeight); buildPost(T0.bloom, T0.rays);
   $('qual').textContent = 'Qualität: ' + T0.name;
   $('qual').addEventListener('click', e => { e.stopPropagation(); qLocked = true; applyTier((QL + 2) % 3); });
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
@@ -132,6 +151,7 @@ async function boot() {
     if (started || TEST) player.update(dt);
     camera.position.set(player.x, player.camY || player.y, player.z); camera.rotation.set(player.pitch, player.yaw, 0);
     sky.dome.position.copy(camera.position); terrain.update(camera.position); flora.update(camera.position, 2);
+    updateSunUV();
     birds.update(now / 1000, dt);
     sunLight.position.copy(camera.position).addScaledVector(sun.dir, 300); sunLight.target.position.copy(camera.position);
     net.update(dt, { x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch });
@@ -164,7 +184,7 @@ async function boot() {
   window.__view = (x, z, yaw, pitch, up) => { player.x = x; player.z = z; player.yaw = yaw; player.pitch = pitch || 0; player.y = (up > 0 ? up : heightAt(x, z) + 1.7); player.camY = player.y; camera.position.set(x, player.y, z); camera.rotation.set(player.pitch, yaw, 0); sky.dome.position.copy(camera.position); terrain.update(camera.position); for (let k = 0; k < 60; k++) flora.update(camera.position, 40); };
   window.__shot = async (w = 800, h = 450) => {
     const rt = new THREE.RenderTarget(w, h, { type: THREE.UnsignedByteType, depthBuffer: true });
-    camera.aspect = w / h; camera.updateProjectionMatrix();
+    camera.aspect = w / h; camera.updateProjectionMatrix(); updateSunUV();
     renderer.setRenderTarget(rt); post.render(); renderer.setRenderTarget(null);
     const buf = await renderer.readRenderTargetPixelsAsync(rt, 0, 0, w, h);
     camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();

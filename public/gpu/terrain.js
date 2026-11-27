@@ -78,7 +78,7 @@ export function createTerrain(scene, data) {
   const uvOf = (xz) => clamp(xz.add(half).div(size), 0.0, 1.0);
   const sunDir = sun.dirU;
   const levels = [];
-  const lakesList = [...data.info.pools.map(p => ({ x: p.x, z: p.z, y: p.y, r: p.r, deep: 3.2, shallow: vec3(.28, .62, .55), deepC: vec3(.0, .18, .22) })), { x: data.info.blueLake.x, z: data.info.blueLake.z, y: data.info.blueLake.y, r: data.info.blueLake.r * 1.2, deep: 10.0, shallow: vec3(.1, .22, .3), deepC: vec3(.005, .04, .1) }];
+  const lakesList = [].concat(data.info.pools.map(p => ({ x: p.x, z: p.z, y: p.y, r: p.r, deep: 3.2, shallow: vec3(.28, .62, .55), deepC: vec3(.0, .18, .22) }))).slice(0, 0);   // Wasser ist jetzt deckend
 
   // ---- Fragment-Shader-Funktion (gemeinsam) ----
   const shade = Fn(([wp]) => {
@@ -116,13 +116,13 @@ export function createTerrain(scene, data) {
       const aA = texture(gravelAlb, uA), aB = texture(gravelAlb, uB), aC = texture(gravelAlb, uC);
       const nA = texture(gravelNrm, uA).xy.mul(2.0).sub(1.0), nB = texture(gravelNrm, uB).xy.mul(2.0).sub(1.0), nC2 = texture(gravelNrm, uC).xy.mul(2.0).sub(1.0);
       const flatW = float(1).sub(smoothstep(.45, .85, float(1).sub(Nv.y)));
-      const kA = float(1).sub(smoothstep(60.0, 300.0, dist)).mul(.75), kB = f2.mul(1.0), kC = f3.mul(.9);
+      const kA = float(1).sub(smoothstep(60.0, 300.0, dist)).mul(.42), kB = f2.mul(.85), kC = f3.mul(.9);
       Nv.assign(normalize(Nv.add(vec3(nA.x.mul(kA).add(nB.x.mul(kB)).add(nC2.x.mul(kC)).mul(.55).mul(flatW), 0.0, nA.y.mul(kA).add(nB.y.mul(kB)).add(nC2.y.mul(kC)).mul(.55).mul(flatW)))));
       const la = aA.r, lb = aB.r, lc = aC.r;
       stoneH.assign(aA.a.mul(.55).add(aB.a.mul(.3).mul(f2)).add(aC.a.mul(.15).mul(f3)));
       cellVar.assign(clamp(la.mul(.9).add(lb.sub(.5).mul(.55).mul(f2)).add(lc.sub(.5).mul(.35).mul(f3)), 0.0, 1.5));
       inS1.assign(smoothstep(.12, .5, la));
-      crevice.assign(float(1).sub(smoothstep(.1, .5, la.mul(lb.mul(.5).add(.55)))).mul(.4).mul(f1));
+      crevice.assign(float(1).sub(smoothstep(.1, .5, la.mul(lb.mul(.5).add(.55)))).mul(.26).mul(f1));
       microV.assign(lc);
     });
     const N = Nv, strata = strataV, micro = microV;
@@ -152,7 +152,13 @@ export function createTerrain(scene, data) {
     const snow = smoothstep(snowLine, snowLine.add(160.0), h).mul(smoothstep(.62, .35, slope.add(nC.sub(.5).mul(.12)))).add(smoothstep(snowLine.add(300), snowLine.add(500), h).mul(.6));
     col = mix(col, vec3(.86, .88, .95).mul(nC.mul(.15).add(.9)), clamp(snow, 0.0, 1.0));
     // nasser Boden, Weg
-    col = mix(col, col.mul(.55), wet.mul(.8));
+    // heller Sinter (Kieselsäure) um die Emerald Lakes: Creme, Ocker, rostige Schlieren
+    const sinterC = mix(vec3(.40, .35, .26), vec3(.66, .60, .44), nB.mul(.6).add(nC.mul(.4))).mul(nC.mul(.3).add(.8));
+    const sinterR = mix(sinterC, vec3(.62, .34, .12), smoothstep(.62, .85, nz(wp.mul(.28).add(vec3(3.0, 1.0, 5.0)))).mul(.5));
+    col = mix(col, sinterR, smoothstep(.05, .7, wet).mul(.92));
+    // dunkles Vulkanufer am Blue Lake
+    const blc = vec2(data.info.blueLake.x, data.info.blueLake.z), blr = data.info.blueLake.r;
+    col = mix(col, vec3(.05, .045, .04).mul(nC.mul(.5).add(.7)), float(1).sub(smoothstep(blr * 1.0, blr * 1.7, length(wp.xz.sub(blc)))).mul(.75));
     col = mix(col, mix(vec3(.30, .25, .19), vec3(.44, .37, .28), cellVar).mul(.9), trail.mul(.8));
     col = col.mul(float(1).sub(crevice)).mul(micro.mul(f3).mul(.38).add(float(1).sub(f3.mul(.19)))).mul(reliefMul);
     // Seen: Grund unter Wasser türkis-sandig und mit der Tiefe dunkler

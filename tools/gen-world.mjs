@@ -40,9 +40,15 @@ const CC = { x: 950, z: -430, r: 480 };   // Central Crater (Ebene)
 const EM = { x: 450, z: -235, r: 290 };   // Emerald-Lakes-Terrasse
 const BL = { x: 1450, z: -780, r: 330 };  // Blue-Lake-Krater
 const RIDGE = [[-120, -450], [90, -420], [330, -330]];   // Kamm des Red Crater
-const POOLS = [{ x: 430, z: -240, r: 40, name: 'Emerald Lake' }, { x: 495, z: -188, r: 22, name: 'Emerald Lake' }, { x: 372, z: -212, r: 16, name: 'Emerald Lake' }];
+// Emerald Lakes: unregelmäßige, längliche Becken auf einer flachen Sinterterrasse (wie auf den Fotos)
+const POOLS = [{ x: 430, z: -240, a: 62, b: 40, rot: -.5, color: 'emerald', name: 'Emerald Lake' }, { x: 506, z: -176, a: 27, b: 20, rot: .3, color: 'pale', name: 'Emerald Lake' }, { x: 350, z: -186, a: 21, b: 15, rot: -.2, color: 'teal', name: 'Emerald Lake' }];
+for (const p of POOLS) p.r = (p.a + p.b) / 2;
+function poolQ(p, x, z) {   // normierte, verzerrte Ellipsen-Distanz (1 = Uferlinie)
+  const dx = x - p.x, dz = z - p.z, c = Math.cos(p.rot), s = Math.sin(p.rot), u = (dx * c + dz * s) / p.a, v = (-dx * s + dz * c) / p.b;
+  return Math.hypot(u, v) * (1 + .2 * fbm(x / 38 + p.x * .01, z / 38, 3) + .08 * noise(x / 13, z / 13));
+}
 const PATH = [[-3100, 1150], [-2500, 800], [-1900, 480], [-1500, 260], [-1100, 60], [-740, -70], [-380, -150], [-120, -280], [70, -380], [200, -400], [310, -350],
-[380, -315], [455, -290], [530, -255], [610, -300], [760, -380], [950, -440], [1130, -520], [1250, -640], [1380, -690], [1560, -850], [1800, -1130], [2100, -1400], [2400, -1620]];
+[380, -328], [455, -318], [535, -285], [610, -300], [760, -380], [950, -440], [1130, -520], [1250, -640], [1380, -690], [1560, -850], [1800, -1130], [2100, -1400], [2400, -1620]];
 
 // ---------- Grundfeld ----------
 function cone(x, z, cx, cz, R, H, p, t0, crD, seed) {
@@ -88,7 +94,12 @@ function baseHeight(x, z) {
   { const d = Math.hypot(x - EM.x, z - EM.z), k = 1 - sm(EM.r * .6, EM.r + 160, d); h = lerp(h, 790 + fbm(x / 90, z / 90, 2) * 3, k * .92); }
   { const d = Math.hypot(x - BL.x, z - BL.z); h += 55 * Math.exp(-Math.pow((d - BL.r) / 70, 2)); h = lerp(h, 676 + fbm(x / 70, z / 70, 2) * 2, 1 - sm(BL.r * .55, BL.r * .85, d)); }
   // Becken der Emerald Lakes
-  for (const p of POOLS) { const d = Math.hypot(x - p.x, z - p.z), k = 1 - sm(p.r * .4, p.r * 1.25, d); h -= k * (p.r * .24 + 5); }
+  for (const p of POOLS) {
+    const q = poolQ(p, x, z);
+    h = lerp(h, 790.6 + fbm(x / 30, z / 30, 2) * .22, 1 - sm(1.25, 2.1, q));          // flache Terrasse
+    h -= (3.2 + .05 * p.a) * (1 - sm(.3, 1.0, q));                                       // sanft abfallendes Becken
+    h += .5 * Math.exp(-Math.pow((q - 1.08) / .1, 2));                                    // heller Sinterrand
+  }
   return h;
 }
 for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) H[j * N + i] = baseHeight((i + .5) * CELL - HALF, (j + .5) * CELL - HALF);
@@ -203,8 +214,7 @@ const M = new Uint8Array(N * N * 4);
     let veg = lowZone * steepOK * (.55 + .9 * fbm(x / 70 + 9, z / 70, 3)) + (1 - sm(.1, .5, s)) * .22 * (.5 + fbm(x / 50 + 3, z / 50, 2) * 1.5) * (1 - sm(850, 1100, h));
     veg *= 1 - red * .8; veg = clamp(veg, 0, 1);
     // Nässe/Ufer um Seen
-    let wet = 0; for (const p of POOLS) wet = Math.max(wet, 1 - sm(p.r * .9, p.r * 1.9, Math.hypot(x - p.x, z - p.z)));
-    wet = Math.max(wet, 1 - sm(BL.r * .5, BL.r * 1.2, Math.hypot(x - BL.x, z - BL.z)));
+    let wet = 0; for (const p of POOLS) wet = Math.max(wet, 1 - sm(1.0, 2.0, poolQ(p, x, z)));      // Sinterzone um die Seen
     const td = trailD(x, z), trail = 1 - sm(.9, 2.6, td);
     M[o * 4] = red * 255; M[o * 4 + 1] = veg * 255; M[o * 4 + 2] = wet * 255; M[o * 4 + 3] = trail * 255;
   }
@@ -224,12 +234,16 @@ console.log('mask.png', (fs.statSync(OUT + 'mask.png').size / 1e6).toFixed(1), '
 
 // ---------- world.json ----------
 const world = { size: SIZE, n: N, hmax: HMAX, hoff: -100, datum: 900,
-  pools: POOLS.map(p => ({ ...p, y: hAt(p.x, p.z) + p.r * .24 + 5 - 3.2 })),
+  pools: POOLS.map(p => ({ ...p, y: 0 })),
   blueLake: { x: BL.x, z: BL.z, r: BL.r * .62, y: 676 + 3.2 },
   path: pathPts.filter((_, i) => i % 2 === 0).map(p => [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10]),
   places: { ngauruhoe: NG, ruapehu: RU, tongariro: TO, emerald: EM, southCrater: SC, centralCrater: CC, blueLake: BL, redCrater: { x: 170, z: -225 } } };
 // Seehöhen: Wasserspiegel knapp unter dem Beckenrand
-for (const p of world.pools) p.y = Math.round((hAt(p.x + p.r * 1.35, p.z) - 1.2) * 10) / 10;
+for (const p of world.pools) {   // Wasserspiegel knapp unter der Terrasse (Rand 1,3-fach)
+  const c = Math.cos(p.rot), s = Math.sin(p.rot); let m = 1e9;
+  for (let t = 0; t < 6.28; t += .3) { const ex = p.a * 1.3 * Math.cos(t), ez = p.b * 1.3 * Math.sin(t); m = Math.min(m, hAt(p.x + c * ex - s * ez, p.z + s * ex + c * ez)); }
+  p.y = Math.round((m - .35) * 10) / 10;
+}
 world.blueLake.y = Math.round((hAt(BL.x + BL.r * .9, BL.z) - 3.5) * 10) / 10;
 fs.writeFileSync(OUT + 'world.json', JSON.stringify(world));
 lap('world.json');

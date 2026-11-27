@@ -31,7 +31,7 @@ const fbm3 = (p, oct) => {
 };
 
 export const timeU = uniform(0);
-export const cloudCover = uniform(.0);
+export const cloudCover = uniform(.1);
 
 // Farbe des Himmels in Blickrichtung d (linear, HDR)
 export function buildSkyFn(oct = 5, withClouds = true) {
@@ -47,8 +47,8 @@ export function buildSkyFn(oct = 5, withClouds = true) {
     const mid = mix(vec3(.34, .34, .66), vec3(.07, .13, .38), smoothstep(.1, .85, pow(t, .6)));
     let col = mix(horizon2, mid, smoothstep(.0, .42, pow(t, .55)));
     // Mie-Streuung um die Sonne + Scheibe
-    col = col.add(vec3(1.0, .6, .28).mul(pow(sdot, 14.0).mul(.9).add(pow(sdot, 4.0).mul(.3))));
-    col = col.add(vec3(1.0, .88, .66).mul(smoothstep(.99935, .9998, sdot)).mul(14.0));
+    col = col.add(vec3(1.0, .62, .26).mul(pow(sdot, 9.0).mul(1.7).add(pow(sdot, 3.0).mul(.4)).add(pow(sdot, 60.0).mul(2.5))));
+    col = col.add(vec3(1.0, .9, .7).mul(smoothstep(.9992, .99985, sdot)).mul(26.0));
     // unterhalb des Horizonts: dunstiger Boden
     const below = smoothstep(.0, -.25, e);
     col = mix(col, vec3(.30, .22, .30), below);
@@ -57,15 +57,18 @@ export function buildSkyFn(oct = 5, withClouds = true) {
       const wind = vec3(timeU.mul(.0035), 0.0, timeU.mul(.002));
       const base = vec3(p.x.mul(.55), p.y.mul(.55), 0.0).add(wind);
       const n0 = fbm3(base, oct);
-      const cov = smoothstep(float(.5).sub(cloudCover), float(.74).sub(cloudCover), n0.add(fbm3(base.mul(.37).add(vec3(7, 3, 1)), 2).mul(.25))).mul(smoothstep(.0, .09, e));
+      const hole = mix(float(.28), float(1.0), smoothstep(.012, .17, float(1).sub(sdot)));   // Wolkenlücke an der Sonne
+      const dens0 = n0.add(fbm3(base.mul(.37).add(vec3(7, 3, 1)), 2).mul(.25));
+      const cov = smoothstep(float(.46).sub(cloudCover), float(.7).sub(cloudCover), dens0).mul(smoothstep(.0, .09, e)).mul(hole);
+      const heavy = smoothstep(.62, .95, dens0);
       // Beleuchtung: Dichteunterschied in Richtung Sonne
       const so = vec3(sxz.x, sxz.z, 0.0).mul(.07);
       const n1 = fbm3(base.add(so), cloudQuality.light ? Math.max(3, oct - 1) : 3);
       const lit = clamp(n0.sub(n1).mul(8.0).add(.5), 0.0, 1.0);
-      const dark = mix(vec3(.26, .20, .36), vec3(.45, .30, .40), side);
-      const bright = mix(vec3(.9, .7, .6), vec3(1.0, .68, .34), side);
-      let cc = mix(dark, bright, lit);
-      cc = mix(cc, vec3(1.0, .93, .78), pow(lit, 3.0).mul(side.mul(.7).add(.3)));
+      const dark = mix(vec3(.16, .12, .17), vec3(.34, .22, .26), side);
+      const bright = mix(vec3(.85, .62, .52), vec3(1.0, .66, .3), side);
+      let cc = mix(dark, bright, lit.mul(float(1).sub(heavy.mul(.55))));
+      cc = mix(cc, vec3(1.0, .86, .55), pow(lit, 2.5).mul(side.mul(.8).add(.15)).mul(float(1).sub(heavy.mul(.4))));
       col = mix(col, cc.mul(mix(vec3(.5), vec3(1.0), smoothstep(.0, .25, e))), cov.mul(.94));
       // hoher Schleierwolken-Streifen (Cirrus)
       const cp = vec3(p.x.mul(.28), p.y.mul(1.5), 3.0).add(wind.mul(.5));

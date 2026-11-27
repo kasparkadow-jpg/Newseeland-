@@ -76,7 +76,7 @@ export const inWorld = (x, z, m = 60) => Math.abs(x) < W.half - m && Math.abs(z)
 // Seen: liefert true, wenn (x,z) im verbotenen Wasser liegt (Emerald Lakes sind sauer, Blue Lake ist tapu)
 export function inLake(x, z, margin = 0) {
   if (!info) return false;
-  for (const p of info.pools) if (Math.hypot(x - p.x, z - p.z) < p.r * 1.0 + margin) return true;
+  for (const p of info.pools) { const dx = x - p.x, dz = z - p.z, c = Math.cos(p.rot), s = Math.sin(p.rot), u = (dx * c + dz * s) / p.a, v = (-dx * s + dz * c) / p.b; if (Math.hypot(u, v) < 1.02 + margin / Math.min(p.a, p.b)) return true; }
   const b = info.blueLake; return Math.hypot(x - b.x, z - b.z) < b.r + margin;
 }
 export function distToPath(x, z) {
