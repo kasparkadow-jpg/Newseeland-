@@ -41,6 +41,7 @@ if [ ! -d "$APP/src/.git" ]; then
   runuser -u newseeland -- git clone -b "$BRANCH" "$REMOTE" "$APP/src"
 fi
 # Klon liegt in $APP/src, damit .ssh daneben liegen kann
+git config --system --add safe.directory "$APP/src"   # root darf das Repo des Benutzers newseeland lesen
 cd "$APP/src"
 runuser -u newseeland -- npm ci --omit=dev --silent
 
