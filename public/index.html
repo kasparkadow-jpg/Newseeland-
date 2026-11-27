@@ -644,7 +644,7 @@ async function build(){
         col=mix(col,rC,rk*(1.-th));col.rgb*=1.-.5*(1.-smoothstep(1.,9.,vMix.w))*(.35+.65*rk)*(1.-th);
         float spl=1.-smoothstep(2.,6.,vMix.w);col.rgb*=1.-spl*.35;
         col.rgb*=(.78+.45*m1)*(.9+.2*m2);
-        {float cs=smoothstep(.46,.68,vn(wuv*.012+uTime*vec2(.9,.6)*.02)*.6+vn(wuv*.03+uTime*vec2(.9,.6)*.03)*.4);col.rgb*=1.-.4*cs;}
+        {float cs=smoothstep(.46,.68,vn(wuv*.012+uTime*vec2(.9,.6)*.02)*.6+vn(wuv*.03+uTime*vec2(.9,.6)*.03)*.4);col.rgb*=1.-.2*cs;}
         {float dp=clamp(-vWP.y*2.5,0.,1.);vec3 silt=vec3(.56,.6,.55)*(.72+.5*vn(wuv*.8))*(.85+.3*vn(wuv*4.));col.rgb=mix(col.rgb,silt,dp*.8*(1.-smoothstep(1.5,3.,-vWP.y)*.6));col.rgb*=mix(vec3(1.),vec3(.72,.97,.93),dp);col.rgb=mix(col.rgb,vec3(.03,.1,.1),smoothstep(1.2,4.,-vWP.y)*.7);}
         mossW=(1.-vAw.x)*(1.-rk)*(1.-vMix.y)*(1.-vMix.z*.8)*(1.-vZw.x)*(1.-th)*(1.-vZw.z);diffuseColor*=col;}`)
       .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
@@ -658,7 +658,7 @@ async function build(){
   await step('Berge …',22);
   {const RA=360,RN=96,R0=74,R1=7000,mp=[],mi=[];
    for(let j=0;j<=RN;j++){const r=R0*Math.pow(R1/R0,j/RN);for(let i=0;i<=RA;i++){const a=i/RA*6.2832,x=Math.cos(a)*r,z=Math.sin(a)*r;mp.push(x,Math.max(Math.abs(x),Math.abs(z))<79?heightAt(x,z)-1.2:mountainH(x,z),z)}}
-   for(let j=0;j<RN;j++)for(let i=0;i<RA;i++){const a=j*(RA+1)+i,b=a+RA+1;mi.push(a,b,a+1,a+1,b,b+1)}
+   for(let j=0;j<RN;j++)for(let i=0;i<RA;i++){const a=j*(RA+1)+i,b=a+RA+1;mi.push(a,a+1,b,a+1,b+1,b)}
    const mg=new THREE.BufferGeometry();mg.setAttribute('position',new THREE.Float32BufferAttribute(mp,3));mg.setIndex(mi);mg.computeVertexNormals();
    mountMat=new THREE.MeshStandardMaterial({roughness:.92,envMapIntensity:.6,fog:false});
    mountMat.onBeforeCompile=s=>{s.uniforms.uTime=uTime;s.uniforms.uVis={value:0};s.uniforms.uHaze={value:new THREE.Color()};mountMat.userData.s=s;
@@ -670,7 +670,7 @@ async function build(){
        float tuss=smoothstep(.85,.45,slope)*(1.-bush)*smoothstep(bushTop+420.,bushTop+60.,vWP.y);
        vec3 rockC=vec3(.15,.147,.142)*(.7+.55*vn(vWP.xz*.03+vWP.y*.02))*(.85+.15*sin(vWP.y*.09+n*7.));vec3 scorC=mix(vec3(.045,.04,.04),vec3(.44,.17,.08),smoothstep(.45,.8,vn(vWP.xz*.012+vWP.y*.03)))*(.7+.6*vn(vWP.xz*.05));rockC=mix(rockC,scorC,scor);
        vec3 tussC=vec3(.42,.3,.12)*(.75+.45*vn(vWP.xz*.06));float crw=vn(vWP.xz*.32)*.6+vn(vWP.xz*.85)*.4;vec3 bushC=vec3(.17,.16,.06)*(.55+1.0*crw)*(.8+.4*vn(vWP.xz*.09))*(1.+.4*vn(vWP.xz*.5));bushC=mix(bushC,vec3(.11,.1,.05),smoothstep(.72,.95,crw)*.45*step(vWP.y,70.));
-       vec3 c=mix(rockC,tussC,tuss);c=mix(c,bushC,bush);c=mix(c,vec3(.92,.94,.98),snow);c*=.84+.32*vn(vWP.xz*.018+vWP.y*.012);c*=1.-.4*smoothstep(.5,.72,vn(vWP.xz*.0011+uTime*vec2(.012,.008))*.65+vn(vWP.xz*.004+uTime*vec2(.02,.012))*.35);diffuseColor.rgb=c;`)
+       vec3 c=mix(rockC,tussC,tuss);c=mix(c,bushC,bush);c=mix(c,vec3(.92,.94,.98),snow);c*=.84+.32*vn(vWP.xz*.018+vWP.y*.012);c*=1.-.22*smoothstep(.5,.72,vn(vWP.xz*.0011+uTime*vec2(.012,.008))*.65+vn(vWP.xz*.004+uTime*vec2(.02,.012))*.35);diffuseColor.rgb=c;`)
        .replace('#include <dithering_fragment>','#include <dithering_fragment>\ngl_FragColor.rgb=mix(gl_FragColor.rgb,uHaze,clamp(1.-exp(-vDM*.00005),0.,.32));gl_FragColor.rgb=mix(gl_FragColor.rgb,uHaze,(1.-uVis)*.1);')};
    const mm=new THREE.Mesh(mg,mountMat);scene.add(mm)}
   // ---- Fiordland-Fernsicht: Wolkenbänder, Wolkendecke und Wasserfälle an den Felswänden (in try/catch: Fehler hier dürfen die Welt nicht blockieren)
@@ -1015,7 +1015,7 @@ async function build(){
      for(let i=0;i<q.count;i++){const v=q.getY(i)+.5;q.setXYZ(i,q.getX(i)*(1-.7*v),L*(Math.cos(t0)*v-bd*v*v*.5),L*(Math.sin(t0)*v+bd*v*v*.5))}g.rotateY(R()*6.283);vColor(g,()=>[col[0]*j,col[1]*j,col[2]*j]);parts.push(g)}return merge(parts)};
    const tusM=veg(new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.55}),{amp:.065,flut:.035}),bushM=veg(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.7}),{amp:.02,flut:.012});
    const tusG=[mkTus([.38,.2,.035],26,.5,1.0),mkTus([.3,.15,.03],26,.4,.85),mkTus([.22,.19,.06],26,.45,.9)];
-   const mkBush=(col)=>{const g=new THREE.IcosahedronGeometry(.6,2),q=g.attributes.position;for(let i=0;i<q.count;i++){const k=1+(hash(Math.round(q.getX(i)*9),Math.round(q.getZ(i)*9),Math.round(q.getY(i)*9))-.5)*.22;q.setXYZ(i,q.getX(i)*k*1.2,q.getY(i)*k*.8+.28,q.getZ(i)*k*1.2)}g.computeVertexNormals();const j=rr(.85,1.15);vColor(g,()=>[col[0]*j,col[1]*j,col[2]*j]);return g};
+   const mkBush=(col)=>{const g=new THREE.IcosahedronGeometry(.6,2),q=g.attributes.position,nm=g.attributes.normal;for(let i=0;i<q.count;i++){{const l=Math.hypot(q.getX(i),q.getY(i),q.getZ(i))||1;nm.setXYZ(i,q.getX(i)/l,q.getY(i)/l,q.getZ(i)/l)}const k=1+(hash(Math.round(q.getX(i)*9),Math.round(q.getZ(i)*9),Math.round(q.getY(i)*9))-.5)*.22;q.setXYZ(i,q.getX(i)*k*1.2,q.getY(i)*k*.8+.28,q.getZ(i)*k*1.2)}const j=rr(.85,1.15);vColor(g,(x,y)=>{const u=.7+.55*Math.max(0,Math.min(1,(y+.3)/.9));return [col[0]*j*u,col[1]*j*u,col[2]*j*u]});return g};
    const bushG=[mkBush([.05,.11,.015]),mkBush([.03,.08,.012]),mkBush([.16,.18,.03]),mkBush([.18,.04,.02])];
    const openOk=(x,z,h)=>h>.25&&forestF(x,z)<.35&&slopeAt(x,z)<.45&&pathD(x,z)>.9&&!inHot(x,z,2.2)&&nearWater(x,z)>.5&&Math.hypot(x-POOL.x,z-POOL.z)>POOL.r+1&&Math.hypot(x-6.1,z+46.6)>3.8;
    for(const [x,z] of scatter(Math.round(3400*Q),openOk,90000)){const k=R()*3|0,h=heightAt(x,z);put(bucket('tus'+k,tusG[k],tusM),[M4(new V3(x,h,z),qY(R()*6.3),new V3().setScalar(rr(.9,1.7))),0,0],x,z)}
@@ -1107,7 +1107,7 @@ async function build(){
   {const sm2=new THREE.ShaderMaterial({uniforms:{uTime,uCol:{value:SUNC.clone().multiplyScalar(.5)},uBase:{value:new V3()},uDir:{value:sunDir.clone().negate()},uLen:{value:22},uW:{value:1.6}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,
      vertexShader:`uniform vec3 uBase,uDir;uniform float uLen,uW;varying vec2 vUv;varying float vD;void main(){float v=position.y+.5;vec3 c=uBase+uDir*uLen*v;vec3 side=normalize(cross(uDir,cameraPosition-c));vec3 wp=c+side*position.x*uW*(1.+v*.5);vUv=vec2(position.x+.5,v);vec4 mv=viewMatrix*vec4(wp,1.);vD=-mv.z;gl_Position=projectionMatrix*mv;}`,
      fragmentShader:`uniform float uTime;uniform vec3 uCol;varying vec2 vUv;varying float vD;${GLN}void main(){float a=pow(sin(vUv.x*3.1416),2.)*smoothstep(0.,.25,vUv.y)*smoothstep(1.,.55,vUv.y)*(.55+.45*vn(vec2(vUv.x*5.+uTime*.05,vUv.y*3.)));a*=smoothstep(.5,3.,vD)*(1.-smoothstep(35.,60.,vD));gl_FragColor=vec4(uCol*a*.18,1.);}`});
-   for(const [tx,tz,w] of [[-1.5,-47.5,1.8],[3.5,-41.5,1.2],[-4.5,-41,1.4],[1.2,-52,1.1],[KAURI.x+5,KAURI.z+2,2],[KAURI.x-3,KAURI.z+8,1.6],[KAURI.x+8,KAURI.z-6,1.3],[-6,-14,1.5],[14,-2,1.4]]){const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1,1,12),sm2.clone());m.material.uniforms.uTime=uTime;
+   for(const [tx,tz,w] of [[-1.5,-47.5,1.8],[3.5,-41.5,1.2],[-4.5,-41,1.4],[1.2,-52,1.1]]){const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1,1,12),sm2.clone());m.material.uniforms.uTime=uTime;
      m.material.uniforms.uBase.value.set(tx,heightAt(tx,tz),tz).addScaledVector(sunDir,22);m.material.uniforms.uW.value=w;m.frustumCulled=false;m.renderOrder=5;scene.add(m)}}
   {const N=500,pp=new Float32Array(N*3);for(let i=0;i<N;i++){pp[i*3]=rr(-10,10);pp[i*3+1]=rr(-1,6);pp[i*3+2]=rr(-10,10)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pp,3));
    motes=new THREE.Points(g,new THREE.PointsMaterial({size:.025,map:softTex,transparent:true,opacity:.9,depthWrite:false,color:0xfff0d0,blending:THREE.AdditiveBlending}));motes.frustumCulled=false;scene.add(motes)}
