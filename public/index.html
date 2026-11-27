@@ -1326,7 +1326,7 @@ function loop(){
 camera.position.set(4,6,-30);camera.lookAt(0,4,-56);
 requestAnimationFrame(loop);
 window.__rp=P;
-window.__shot=()=>{composer.render();return renderer.domElement.toDataURL('image/jpeg',.88)};   // Test-Hilfe: sauberes Einzelbild
+window.__shot=()=>{renderer.setRenderTarget(null);renderer.render(scene,camera);return renderer.domElement.toDataURL('image/jpeg',.88)};   // Test-Hilfe: sauberes Einzelbild
 build().then(()=>{{const at=new URLSearchParams(location.search).get('at');if(at){const [ax,az,ay]=at.split(',').map(Number);if(isFinite(ax)&&isFinite(az)){P.x=ax;P.z=az}}}P.y=effH(P.x,P.z)+1.65;P.yaw=Math.atan2(6.6,13);P.pitch=.1;try{renderer.compile(scene,camera)}catch(e){say('Fehler beim Kompilieren: '+e.message)}
   rng=Math.random;ready=true;status.textContent='';document.querySelector('#bar').style.display='none';$('go').style.visibility='visible'})
   .catch(e=>{status.textContent='Fehler: '+e.message;say('Fehler: '+e.message+'\n'+(e.stack||'').slice(0,400));console.error(e)});
