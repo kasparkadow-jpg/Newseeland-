@@ -666,7 +666,7 @@ async function build(){
      const a=R()*6.283,r=rr(1200,2800);let x=Math.cos(a)*r,z=Math.sin(a)*r;const h0=mountainH(x,z);if(h0<700)continue;
      const pts=[];let ok=true;for(let i=0;i<46;i++){const h=mountainH(x,z);pts.push([x,h+3,z]);const [gx,gz]=gradH(x,z),l=Math.hypot(gx,gz);if(l<.3){break}x-=gx/l*26;z-=gz/l*26;if(h<h0*.22)break}
      if(pts.length<14||pts[0][1]-pts[pts.length-1][1]<380)continue;
-     const w=rr(26,46),base=FPp.length/3;
+     const w=rr(44,78),base=FPp.length/3;
      for(let i=0;i<pts.length;i++){const p0=pts[Math.max(0,i-1)],p1=pts[Math.min(pts.length-1,i+1)];let dx=p1[0]-p0[0],dz=p1[2]-p0[2];const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;const sx=-dz*w/2,sz=dx*w/2,v=i/(pts.length-1);
        FPp.push(pts[i][0]-sx,pts[i][1],pts[i][2]-sz,pts[i][0]+sx,pts[i][1],pts[i][2]+sz);FUu.push(0,v,1,v)}
      for(let i=0;i<pts.length-1;i++){const k=base+i*2;FIi.push(k,k+1,k+2,k+1,k+3,k+2)}
@@ -675,8 +675,8 @@ async function build(){
      const fm=new THREE.ShaderMaterial({uniforms:{uTime,uVis:{value:0},uHaze:{value:new THREE.Color()}},transparent:true,depthWrite:false,fog:false,side:THREE.DoubleSide,
        vertexShader:'varying vec2 vUv;varying float vD;void main(){vUv=uv;vec4 mv=modelViewMatrix*vec4(position,1.);vD=-mv.z;gl_Position=projectionMatrix*mv;}',
        fragmentShader:`uniform float uTime,uVis;uniform vec3 uHaze;varying vec2 vUv;varying float vD;${GLN}void main(){float edge=smoothstep(0.,.3,vUv.x)*smoothstep(1.,.7,vUv.x),fall=smoothstep(0.,.04,vUv.y)*smoothstep(1.,.88,vUv.y);
-         float n=vn(vec2(vUv.x*5.,vUv.y*60.-uTime*2.5))*.6+vn(vec2(vUv.x*11.+3.,vUv.y*140.-uTime*4.))*.4;float a=edge*fall*(.5+.5*n)*.9;vec3 col=mix(vec3(.8,.9,.94),vec3(1.),n);
-         float h=clamp(1.-exp(-vD*.00024),0.,.8);col=mix(col,uHaze,h*.6);a*=1.-(1.-uVis)*.9;gl_FragColor=vec4(col,a);}`});
+         float n=vn(vec2(vUv.x*5.,vUv.y*60.-uTime*2.5))*.6+vn(vec2(vUv.x*11.+3.,vUv.y*140.-uTime*4.))*.4;float a=min(1.,edge*fall*(.6+.5*n)*1.25);vec3 col=mix(vec3(.88,.94,.97),vec3(1.),n);
+         float h=clamp(1.-exp(-vD*.00024),0.,.8);col=mix(col,uHaze,h*.3);a*=1.-(1.-uVis)*.9;gl_FragColor=vec4(col,a);}`});
      FALLM.push(fm);const mesh=new THREE.Mesh(fgm,fm);mesh.frustumCulled=false;mesh.renderOrder=2;scene.add(mesh)}
   }catch(e){say('Fernsicht: '+e.message)}
   // Fernufer: dunkler Wald aus schmalen Baumkronen am gegenüberliegenden Seeufer
@@ -768,7 +768,7 @@ async function build(){
    mistP=new THREE.Points(mg,new THREE.PointsMaterial({size:2.2,map:softTex,transparent:true,opacity:.075,depthWrite:false,color:0xf2f6f2}));mistP.frustumCulled=false;scene.add(mistP)}
 
   await step('Thermalgebiet …',34);
-  {const hotM=new THREE.MeshStandardMaterial({map:white,roughness:.05,envMapIntensity:1.1,transparent:true,opacity:.95});
+  {const hotM=new THREE.MeshStandardMaterial({map:white,roughness:.14,envMapIntensity:.25,transparent:true,opacity:1});
    hotM.onBeforeCompile=s=>{s.uniforms.uTime=uTime;s.fragmentShader='uniform float uTime;\n'+GLN+'\n'+s.fragmentShader.replace('#include <map_fragment>',`{vec2 c=vMapUv-.5;float r=length(c)*2.;
      diffuseColor.rgb=mix(vec3(.004,.03,.045),vec3(.05,.17,.17),smoothstep(.05,.95,r)*.8+.1*vn(vMapUv*7.+uTime*.06));}`)};
    const rimM=new THREE.MeshStandardMaterial({map:white,roughness:.4,envMapIntensity:.6});
