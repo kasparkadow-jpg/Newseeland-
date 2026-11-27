@@ -7,7 +7,7 @@
 <style>
 /* VOICE: quiet, damp, close. IDEA: a fern gully in the New Zealand bush. PICTURE: the full-screen 3D scene.
    COLOUR: moss green, fern green, warm sun gold, misty grey-green. TYPE: system sans. LAYOUT: scene fills the screen. */
-html,body{margin:0;height:100%;background:#0b130f;overflow:hidden;font:16px/1.4 system-ui,-apple-system,sans-serif;color:#eef3ec;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{touch-action:none;margin:0;height:100%;background:#0b130f;overflow:hidden;font:16px/1.4 system-ui,-apple-system,sans-serif;color:#eef3ec;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 canvas{display:block;touch-action:none}
 #start{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(circle at 50% 35%,#20372c,#050a07);z-index:5;text-align:center;padding:24px;transition:opacity 1.4s;cursor:pointer}
 #start h1{font-size:clamp(34px,8vw,56px);line-height:1.05;margin:0 0 10px;font-weight:650}
@@ -23,10 +23,18 @@ canvas{display:block;touch-action:none}
 #hint{left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);font-size:13px;opacity:.75;pointer-events:none;white-space:nowrap;text-shadow:0 1px 3px #000;transition:opacity 2s}
 #err{position:fixed;inset:0;display:none;place-items:center;padding:24px;text-align:center;z-index:6;background:#0b130f}
 </style>
+<script>
+/* Kein Zoomen: Pinch, Doppeltipp und Doppelklick sperren (iOS ignoriert user-scalable=no) */
+for(const ev of ['gesturestart','gesturechange','gestureend'])document.addEventListener(ev,e=>e.preventDefault(),{passive:false});
+document.addEventListener('touchmove',e=>{if(e.touches.length>1||(e.scale&&e.scale!==1))e.preventDefault()},{passive:false});
+{let last=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-last<350&&!(e.target&&e.target.tagName==='INPUT'))e.preventDefault();last=n},{passive:false})}
+document.addEventListener('dblclick',e=>e.preventDefault());
+document.addEventListener('wheel',e=>{if(e.ctrlKey)e.preventDefault()},{passive:false});
+</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
-<div id="start"><div><h1>Fiordland</h1><p>Ranger Track · Fünf Orte im Regenwald von Te Wāhipounamu</p><p style="opacity:.55;font-size:14px">Am schönsten mit Kopfhörern</p><p id="status" style="opacity:.6">Wird aufgebaut …</p><div id="bar"><i></i></div><b id="go">Eintreten</b></div></div>
+<div id="start"><div><svg width="76" height="76" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 92C20 92 12 62 24 42C36 22 66 22 74 42C82 62 62 74 52 62C44 52 54 44 58 50" stroke="#9fd49a" stroke-width="7" fill="none" stroke-linecap="round"/></svg><p style="letter-spacing:.35em;opacity:.7;font-size:15px;margin:6px 0 2px">KIA ORA</p><h1>Fiordland</h1><p>Ranger Track · Fünf Orte im Regenwald von Te Wāhipounamu</p><p style="opacity:.55;font-size:14px">Am schönsten mit Kopfhörern</p><p id="status" style="opacity:.6">Wird aufgebaut …</p><div id="bar"><i></i></div><b id="go">Eintreten</b></div></div>
 <button id="qual" class="ui">Qualität: Hoch</button>
 <button id="dive" class="ui sw">Tauchen</button><button id="rise" class="ui sw">Hoch</button>
 <div id="joy" class="ui"><div id="knob"></div></div>
@@ -445,7 +453,7 @@ function scatter(n,test,tries,area=72){const out=[];let t=0;while(out.length<n&&
 // ================= Aufbau =================
 const status=$('status'),bar=document.querySelector('#bar i');
 const step=async(t,p)=>{status.textContent=t;bar.style.width=p+'%';await tick()};
-const FAUNA={};let water,FALLS={},spray,sprayD,mistP,mistPD,leaves,leafD,motes,mountMat,farMat,steamMat;
+const FAUNA={},FLAGS=[];let water,FALLS={},spray,sprayD,mistP,mistPD,leaves,leafD,motes,mountMat,farMat,steamMat;
 const STONES=[];
 const TEXD={"moss": {"c": "textures/moss_c.jpg", "n": "textures/moss_n.jpg"}, "litter": {"c": "textures/litter_c.jpg", "n": "textures/litter_n.jpg"}, "rockC": {"c": "textures/rockC_c.jpg", "n": "textures/rockC_n.jpg"}, "rockB": {"c": "textures/rockB_c.jpg", "n": "textures/rockB_n.jpg"}, "gravel": {"c": "textures/gravel_c.jpg", "n": "textures/gravel_n.jpg"}, "path": {"c": "textures/path_c.jpg", "n": "textures/path_n.jpg"}, "bark": {"c": "textures/bark_c.jpg", "n": "textures/bark_n.jpg"}, "pale": {"c": "textures/pale_c.jpg", "n": "textures/pale_n.jpg"}, "kauri": {"c": "textures/kauri_c.jpg", "n": "textures/kauri_n.jpg"}, "fern": {"c": "textures/fern_c.jpg", "n": "textures/fern_n.jpg"}, "mamaku": {"c": "textures/mamaku_c.jpg", "n": "textures/mamaku_n.jpg"}, "mossB": {"c": "textures/mossB_c.jpg", "n": "textures/mossB_n.jpg"}};
 const TIMG=[];
@@ -976,6 +984,30 @@ async function build(){
   sign(-29.6,-10.2,1.4,'Beech Forest',['Red and silver beech trees.','Stay on the boardwalk.']);
   sign(31,-16,1.1,'Alpine Tarns',['Cold water. Do not swim.','Weather can change fast.']);
   sign(36.6,37.8,-.6,'Lake Te Anau',['Jetty  ·  1 min','Sandflies! Use repellent.']);
+  // Willkommensschild im DOC-Stil und Neuseeland-Flagge am Startpunkt
+  try{
+   const board=canvasTex(1024,544,(s,W,H)=>{
+    s.fillStyle='#1d4a2e';s.fillRect(0,0,W,H);s.strokeStyle='#e9c22a';s.lineWidth=14;s.strokeRect(20,20,W-40,H-40);
+    s.strokeStyle='#e9c22a';s.lineWidth=16;s.lineCap='round';s.beginPath();s.moveTo(150,420);s.bezierCurveTo(70,420,48,340,80,290);s.bezierCurveTo(112,240,190,240,212,292);s.bezierCurveTo(232,342,180,368,152,340);s.bezierCurveTo(130,318,150,292,166,308);s.stroke();   // Koru
+    s.fillStyle='#e9c22a';s.textAlign='left';s.font='bold 58px system-ui,sans-serif';s.fillText('FIORDLAND',270,120);s.fillText('NATIONAL PARK',270,190);
+    s.font='34px system-ui,sans-serif';s.fillText('Te Wāhipounamu · World Heritage Area',270,246);
+    s.fillStyle='#fff';s.font='bold 64px system-ui,sans-serif';s.fillText('Haere mai · Welcome',270,340);
+    s.fillStyle='#e9c22a';s.font='30px system-ui,sans-serif';s.fillText('Tiaki: care for Aotearoa New Zealand',270,420);s.fillText('Leave nothing but footprints.',270,462)});
+   const bx=4.6,bz=-46.2,g=new THREE.Group(),bd=new THREE.Mesh(new THREE.BoxGeometry(3.2,1.7,.08),[0,1,2,3,4,5].map(i=>new THREE.MeshStandardMaterial(i===4?{map:board,roughness:.6}:{color:0x1d4a2e,roughness:.7})));bd.position.y=2.1;
+   for(const dx of [-1.45,1.45]){const po=new THREE.Mesh(new THREE.BoxGeometry(.16,2.9,.16),woodDark);po.position.set(dx,1.45,-.1);g.add(po)}
+   g.add(bd);g.position.set(bx,heightAt(bx,bz)-.1,bz);g.rotation.y=.64;g.traverse(o=>{o.castShadow=o.receiveShadow=true});addAt(g,bx,bz);
+   const flagTex=canvasTex(512,256,(s,W,H)=>{
+    s.fillStyle='#00247d';s.fillRect(0,0,W,H);const w=W/2,h=H/2;s.save();s.beginPath();s.rect(0,0,w,h);s.clip();
+    s.strokeStyle='#fff';s.lineWidth=h*.2;s.beginPath();s.moveTo(0,0);s.lineTo(w,h);s.moveTo(w,0);s.lineTo(0,h);s.stroke();
+    s.strokeStyle='#cf142b';s.lineWidth=h*.07;s.stroke();
+    s.fillStyle='#fff';s.fillRect(w*.4,0,w*.2,h);s.fillRect(0,h*.4,w,h*.2);s.fillStyle='#cf142b';s.fillRect(w*.44,0,w*.12,h);s.fillRect(0,h*.44,w,h*.12);s.restore();
+    const star=(cx,cy,r)=>{s.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,q=i%2?r*.4:r;s.lineTo(cx+Math.cos(a)*q,cy+Math.sin(a)*q)}s.closePath();s.fillStyle='#cf142b';s.fill();s.lineWidth=r*.2;s.strokeStyle='#fff';s.stroke()};
+    star(W*.745,H*.17,H*.075);star(W*.865,H*.43,H*.075);star(W*.745,H*.83,H*.075);star(W*.64,H*.5,H*.06)});
+   const fx=7.6,fz=-47,FW=1.9,fg=new THREE.PlaneGeometry(FW,FW/2,12,6),fh=heightAt(fx,fz),
+     mast=new THREE.Mesh(new THREE.CylinderGeometry(.035,.06,6.6,8),steel),fm=new THREE.Mesh(fg,new THREE.MeshStandardMaterial({map:flagTex,side:THREE.DoubleSide,roughness:.8}));
+   mast.position.set(fx,fh+3.3,fz);fm.position.set(fx+FW/2+.04,fh+5.65,fz);mast.castShadow=fm.castShadow=true;addAt(mast,fx,fz);addAt(fm,fx,fz);
+   FLAGS.push({geo:fg,base:Float32Array.from(fg.attributes.position.array),w:FW,x:fx,z:fz});
+  }catch(e){say('Willkommensschild: '+e.message)}
   // Hinweis-Pfosten für die Schatzsuche
   {const pm=new THREE.MeshStandardMaterial({color:0xb08a3a,metalness:.8,roughness:.3});
    for(const [x,z] of [[5.2,-47.5],[-12.8,-19],[-37.5,-15.5],[6,8.6],[33.5,-26],[33,36.6]]){const g=new THREE.Group(),p=new THREE.Mesh(new THREE.CylinderGeometry(.11,.13,1.1,10),woodDark);p.position.y=.55;
@@ -1271,6 +1303,7 @@ function loop(){
       tmpP.set(f.x,f.y,f.z);tmpQ.setFromEuler(eu.set(Math.sin(f.ph*1.3)*.08,f.h,0));tmpM.compose(tmpP,tmpQ,tmpS.setScalar(f.s));FAUNA.fish.setMatrixAt(i,tmpM)}FAUNA.fish.instanceMatrix.needsUpdate=true}
     // Pīwakawaka
     updateBirds(dt);
+    try{for(const f of FLAGS){const a=f.geo.attributes.position,b=f.base,t=uTime.value,g=.5+.5*gustJS(f.x,f.z,t);for(let i=0;i<a.count;i++){const u=b[i*3]/f.w+.5;a.setZ(i,Math.sin(u*7-t*4.2)*.13*u*g+Math.sin(u*3-t*2.1+b[i*3+1]*2)*.05*u);a.setY(i,b[i*3+1]-Math.sin(u*7-t*4.2)*.02*u)}a.needsUpdate=true;f.geo.computeVertexNormals()}}catch(_){FLAGS.length=0}
     const s=spray.geometry.attributes.position.array,v=sprayD.v,l=sprayD.l;
     for(let i=0;i<l.length;i++){s[i*3]+=v[i*3]*dt;s[i*3+1]+=v[i*3+1]*dt;s[i*3+2]+=v[i*3+2]*dt;v[i*3+1]-=9.8*dt;l[i]-=dt;if(l[i]<0||s[i*3+1]<0)sprayD.reset(i)}
     spray.geometry.attributes.position.needsUpdate=true;
