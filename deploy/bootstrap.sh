@@ -24,7 +24,7 @@ id newseeland >/dev/null 2>&1 || useradd --system --create-home --home-dir "$APP
 mkdir -p "$APP"; chown newseeland: "$APP"
 
 echo "== Code holen =="
-if [ ! -d "$APP/.git" ]; then
+if [ ! -d "$APP/src/.git" ]; then
   if git ls-remote "$REPO_HTTPS" >/dev/null 2>&1; then
     REMOTE="$REPO_HTTPS"
   else
