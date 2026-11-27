@@ -120,6 +120,7 @@ async function boot() {
   setBar(1); $('status').textContent = '';
 
   // ---------- Schleife ----------
+  const offscreenRT = params.has('offscreen') ? new THREE.RenderTarget(innerWidth, innerHeight, { type: THREE.UnsignedByteType, depthBuffer: true }) : null;   // nur für Tests ohne Bildschirm
   let last = performance.now(), fc = 0, ft = 0;
   function frame(now) {
     const dt = Math.min((now - last) / 1000, .05); last = now; timeU.value = now / 1000;
@@ -134,7 +135,7 @@ async function boot() {
     let best = null, bd = 1e9; for (const [n, x, z, r] of PLACES) { const d = Math.hypot(player.x - x, player.z - z); if (d < r && d < bd) { bd = d; best = n; } }
     if (best && best !== lastPlace) { lastPlace = best; $('place').textContent = best; $('place').style.opacity = 1; placeT = now; } else if (!best) lastPlace = '';
     if ($('place').style.opacity === '1' && now - placeT > 4500) $('place').style.opacity = 0;
-    post.render();
+    if (offscreenRT) { renderer.setRenderTarget(offscreenRT); post.render(); renderer.setRenderTarget(null); } else post.render();
     // FPS / Auto-Qualität
     fc++; if (now - ft > 2500) { const fps = fc * 1000 / (now - ft); fc = 0; ft = now; fpsTxt = ' · ' + Math.round(fps) + ' fps'; $('qual').textContent = 'Qualität: ' + TIERS[QL].name + fpsTxt; window.__fps = fps; if (started && !qLocked && fps < 24 && QL > 0) applyTier(QL - 1); }
     if (!TEST || params.get('loop') !== '0') requestAnimationFrame(frame);
