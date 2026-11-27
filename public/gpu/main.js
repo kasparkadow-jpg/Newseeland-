@@ -33,12 +33,10 @@ const TIERS = [
 async function boot() {
   setBar(.03, 'WebGPU wird gestartet …');
   if (!navigator.gpu) throw new Error('NO_WEBGPU');
-  const adapter = await navigator.gpu.requestAdapter().catch(() => null);
-  if (!adapter) throw new Error('NO_WEBGPU');
   const renderer = new THREE.WebGPURenderer({ antialias: false, powerPreference: 'high-performance', reversedDepthBuffer: true });
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = +(params.get('exp') || 1.0);
   document.body.prepend(renderer.domElement);
-  await renderer.init();
+  try { await renderer.init(); } catch (e) { throw new Error('NO_WEBGPU'); }   // kein Adapter -> klassische Version
   if (!renderer.backend.isWebGPUBackend) throw new Error('NO_WEBGPU');
   // Sicherung: meldet die GPU Fehler (z. B. Shader), den Rückfall deutlich anbieten
   const showFallback = () => {
