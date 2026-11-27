@@ -171,6 +171,7 @@ erode(520000); lap('Erosion');
 
 // ---------- Wege und Seebecken einarbeiten ----------
 const pathPts = [];     // dichte Wegpunkte (Catmull-Rom)
+const pathPts2 = [];    // Stichweg zum Wasserfall
 {
   const P = PATH, cr = (p0, p1, p2, p3, t) => .5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t);
   for (let i = 0; i < P.length - 1; i++) for (let t = 0; t < 1; t += .05) { const a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], d = P[Math.min(P.length - 1, i + 2)]; pathPts.push([cr(a[0], b[0], c[0], d[0], t), cr(a[1], b[1], c[1], d[1], t)]); }
@@ -183,6 +184,47 @@ for (let k = 0; k < pathPts.length - 1; k++) {
   for (let s = -5; s <= 5; s += CELL * .5) { const x = x0 + nx * s, z = z0 + nz * s, i = Math.round((x + HALF) / CELL - .5), j = Math.round((z + HALF) / CELL - .5); if (i < 0 || j < 0 || i >= N || j >= N) continue; const w = 1 - sm(1.5, 5, Math.abs(s)); H[j * N + i] = lerp(H[j * N + i], hc - .15, w * .8); }
 }
 lap('Wege');
+
+// ---------- Taranaki Falls: Lavastrom-Rand (Felskante), Bach über die Ebene, Plunge-Pool ----------
+const FALLS = { x: -1870, z: 330, drop: 27 };
+const CREEK = [[-1150, 140], [-1330, 205], [-1500, 262], [-1680, 308], [-1790, 326], [-1868, 330], [-1940, 340], [-2020, 356], [-2130, 390], [-2270, 436], [-2430, 506], [-2610, 596], [-2810, 726], [-3010, 886]];
+const PATH2 = [[-1900, 480], [-1936, 430], [-1952, 388]];
+const frontX = (z) => FALLS.x - 46 * Math.max(0, 1 - Math.pow((z - FALLS.z) / 96, 2)) + (fbm(z / 24 + 5, 2.5, 3) - .0) * 16;
+for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+  const x = (i + .5) * CELL - HALF, z = (j + .5) * CELL - HALF; if (x > -1500 || x < -2400 || Math.abs(z - FALLS.z) > 130) continue;
+  const xf = frontX(z), west = xf - x; if (west <= -2) continue;
+  const dz = Math.abs(z - FALLS.z) + (fbm(z / 40 + 9, 2.5, 3) - .5) * 60, lat = Math.pow(1 - sm(20, 135, dz), 1.3);
+  const talus = sm(0, 11, west) * .8 + sm(0, 3, west) * .2 + (fbm(x / 14, z / 14, 3) - .5) * .06 * sm(0, 6, west);
+  H[j * N + i] -= FALLS.drop * Math.min(1, talus) * lat * (1 - sm(80, 240, west));
+}
+// Bachverlauf (Catmull-Rom, dicht) und Sohle: monoton fallend, folgt der Oberfläche (springt an der Kante)
+const creekPts = [];
+{ const P = CREEK, cr = (a, b, c, d, t) => .5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t * t * t);
+  for (let i = 0; i < P.length - 1; i++) { const L = Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]), n = Math.max(2, Math.round(L / 5)); for (let k = 0; k < n; k++) { const t = k / n, a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], d = P[Math.min(P.length - 1, i + 2)]; creekPts.push([cr(a[0], b[0], c[0], d[0], t), cr(a[1], b[1], c[1], d[1], t), 0]); } }
+  creekPts.push([...P[P.length - 1], 0]);
+}
+{
+  let prev = 1e9;
+  for (const q of creekPts) { let m = 0, c = 0; for (let a = -1; a <= 1; a++) { m += hAt(q[0] + a * 2, q[1]); c++; } const h0 = m / c - .95; q[2] = Math.min(h0, prev - .04); prev = q[2]; }
+}
+const creekD = (x, z) => { let d = 1e9, bi = 0, bt = 0; for (let k = 0; k < creekPts.length - 1; k++) { const a = creekPts[k], b = creekPts[k + 1], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)), dd = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); if (dd < d) { d = dd; bi = k; bt = t; } } return [d, creekPts[bi][2] * (1 - bt) + creekPts[bi + 1][2] * bt]; };
+for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+  const x = (i + .5) * CELL - HALF, z = (j + .5) * CELL - HALF; if (x > -1100 || x < -3050 || z < 100 || z > 940) continue;
+  const [d, bed] = creekD(x, z); if (d > 26) continue;
+  const bank = bed + .35 + Math.max(0, d - 2.6) * .9, k = H[j * N + i];
+  if (bank < k) H[j * N + i] = bank;
+}
+// Plunge-Pool am Fuß der Kante und Wasserfall-Maße
+const lipI = creekPts.findIndex(q => q[2] < creekPts[0][2] - 1 && Math.hypot(q[0] - FALLS.x, q[1] - FALLS.z) < 110 && q[0] < frontX(q[1]) + 6);
+let lipK = 0; { let best = 0; for (let k = 1; k < creekPts.length; k++) { const dd = creekPts[k - 1][2] - creekPts[k][2]; if (dd > best && Math.abs(creekPts[k][0] - FALLS.x) < 120) { best = dd; lipK = k; } } }
+const lip = creekPts[lipK - 1], foot = creekPts[Math.min(creekPts.length - 1, lipK + 3)];
+const poolC = [foot[0] - 7, foot[1] + 2], poolBed = foot[2] - 3.4;
+for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+  const x = (i + .5) * CELL - HALF, z = (j + .5) * CELL - HALF, d = Math.hypot(x - poolC[0], z - poolC[1]); if (d > 20) continue;
+  const v = poolBed + Math.pow(d / 17, 2) * 3.4 + (d > 17 ? (d - 17) * .9 : 0); if (v < H[j * N + i]) H[j * N + i] = v;
+}
+console.log('Wasserfall: Kante bei', lip.map(v => v.toFixed(0)).join(','), ' Fuß', foot.map(v => v.toFixed(0)).join(','), ' Fallhöhe', (lip[2] - foot[2]).toFixed(1), 'm; Pool', poolC.map(v => v.toFixed(0)).join(','), poolBed.toFixed(1));
+lap('Wasserfall');
 
 for (const [n, c] of Object.entries({ Ngauruhoe: NG, Ruapehu: RU, Tongariro: TO, 'South Crater': SC, 'Central Crater': CC, 'Emerald-Terrasse': EM })) { let mx = -1e9; for (let dj = -40; dj <= 40; dj++) for (let di = -40; di <= 40; di++) { const i = Math.round((c.x + HALF) / CELL) + di, j = Math.round((c.z + HALF) / CELL) + dj; if (i >= 0 && j >= 0 && i < N && j < N) mx = Math.max(mx, H[j * N + i]); } console.log('  ' + n.padEnd(18), 'max ca.', (mx + 900).toFixed(0), 'm ü. M.'); }
 // ---------- Ausgabe Höhen (16 Bit, Zeilen-Differenzen) ----------
@@ -199,6 +241,8 @@ const U16 = new Uint16Array(N * N); for (let i = 0; i < N * N; i++) U16[i] = cla
 const M = new Uint8Array(N * N * 4);
 {
   const NP = pathPts;
+  for (let i = 0; i < PATH2.length - 1; i++) { const [ax, az] = PATH2[i], [bx, bz] = PATH2[i + 1], L = Math.hypot(bx - ax, bz - az), n = Math.ceil(L / 4); for (let k = 0; k <= n; k++) pathPts2.push([ax + (bx - ax) * k / n, az + (bz - az) * k / n]); }
+  const trailD2 = (x, z) => { let d = 99; for (let k = 0; k < pathPts2.length - 1; k++) { const a = pathPts2[k], b = pathPts2[k + 1], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)); d = Math.min(d, Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t)); } return d; };
   // Kandidaten für schnelle Wegdistanz: Raster
   const GR = 64, grid = new Map(); const key = (a, b) => a * 1000 + b;
   NP.forEach((p, idx) => { const gi = Math.floor((p[0] + HALF) / (SIZE / GR)), gj = Math.floor((p[1] + HALF) / (SIZE / GR)); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const k = key(gi + a, gj + b); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(idx); } });
@@ -212,10 +256,15 @@ const M = new Uint8Array(N * N * 4);
     // Vegetation: tiefe Lagen, flaches Gelände, kein Schlacke-Bereich
     const lowZone = 1 - sm(690, 820, h), steepOK = 1 - sm(.45, .85, s);
     let veg = lowZone * steepOK * (.55 + .9 * fbm(x / 70 + 9, z / 70, 3)) + (1 - sm(.1, .5, s)) * .22 * (.5 + fbm(x / 50 + 3, z / 50, 2) * 1.5) * (1 - sm(850, 1100, h));
-    veg *= 1 - red * .8; veg = clamp(veg, 0, 1);
+    // Bachtal und Wasserfall: üppiger Bewuchs (Büsche, Tussock, Bäume), kaum Schlacke
+    let dC = 99; if (x < -1050 && x > -3100 && z > 80 && z < 960) dC = creekD(x, z)[0];
+    const dF = Math.hypot(x - FALLS.x, z - FALLS.z), greenZ = Math.max((1 - sm(230, 560, dF)) * .95, (1 - sm(30, 140, dC)) * .85) * (1 - sm(.5, .9, s));
+    veg *= 1 - red * .8; veg = clamp(Math.max(veg, greenZ * (.7 + .6 * fbm(x / 55 + 4, z / 55, 3))), 0, 1);
+    if (greenZ > .2) red = red * (1 - greenZ * .9);
     // Nässe/Ufer um Seen
     let wet = 0; for (const p of POOLS) wet = Math.max(wet, 1 - sm(1.0, 2.0, poolQ(p, x, z)));      // Sinterzone um die Seen
-    const td = trailD(x, z), trail = 1 - sm(.9, 2.6, td);
+    const td = Math.min(trailD(x, z), trailD2(x, z)), trail = 1 - sm(.9, 2.6, td);
+    wet = Math.max(wet, (1 - sm(2.5, 13, dC)) * .85);   // feuchter Boden am Bach (im Westen als Moos/Nässe gedeutet)
     M[o * 4] = red * 255; M[o * 4 + 1] = veg * 255; M[o * 4 + 2] = wet * 255; M[o * 4 + 3] = trail * 255;
   }
 }
@@ -237,7 +286,10 @@ const world = { size: SIZE, n: N, hmax: HMAX, hoff: -100, datum: 900,
   pools: POOLS.map(p => ({ ...p, y: 0 })),
   blueLake: { x: BL.x, z: BL.z, r: BL.r * .62, y: 676 + 3.2 },
   path: pathPts.filter((_, i) => i % 2 === 0).map(p => [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10]),
-  places: { ngauruhoe: NG, ruapehu: RU, tongariro: TO, emerald: EM, southCrater: SC, centralCrater: CC, blueLake: BL, redCrater: { x: 170, z: -225 } } };
+  path2: PATH2,
+  creek: creekPts.map(q => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10, Math.round(q[2] * 100) / 100]),
+  falls: { x: Math.round(lip[0] * 10) / 10, z: Math.round(lip[1] * 10) / 10, lipY: Math.round(lip[2] * 100) / 100, footY: Math.round(foot[2] * 100) / 100, pool: { x: Math.round(poolC[0] * 10) / 10, z: Math.round(poolC[1] * 10) / 10, bed: Math.round(poolBed * 100) / 100 }, nx: -1, nz: 0 },
+  places: { fallsArea: { x: FALLS.x, z: FALLS.z }, ngauruhoe: NG, ruapehu: RU, tongariro: TO, emerald: EM, southCrater: SC, centralCrater: CC, blueLake: BL, redCrater: { x: 170, z: -225 } } };
 // Seehöhen: Wasserspiegel knapp unter dem Beckenrand
 for (const p of world.pools) {   // Wasserspiegel knapp unter der Terrasse (Rand 1,3-fach)
   const c = Math.cos(p.rot), s = Math.sin(p.rot); let m = 1e9;

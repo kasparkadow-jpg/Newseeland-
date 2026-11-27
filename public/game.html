@@ -39,7 +39,7 @@ if(!navigator.gpu&&!/[?&]gpu=1/.test(location.search)&&!/[?&]test=1/.test(locati
 <h1>Tongariro</h1><p>Ranger Track · Der älteste Nationalpark Neuseelands</p>
 <p style="opacity:.55;font-size:14px">Am schönsten mit Kopfhörern</p>
 <p id="status" style="opacity:.6">Wird aufgebaut …</p><div id="bar"><i></i></div>
-<input id="name" placeholder="Dein Name (optional)" maxlength="16" autocomplete="off"><b id="go">Eintreten</b>
+<select id="spot" style="margin:0 0 8px;padding:8px;border-radius:8px;font:inherit"><option value="lakes">Start: Emerald Lakes</option><option value="falls">Start: Taranaki Falls (Wasserfall)</option></select><br><input id="name" placeholder="Dein Name (optional)" maxlength="16" autocomplete="off"><b id="go">Eintreten</b>
 <p style="margin-top:22px;font-size:12px;opacity:.45"><a href="/classic.html" style="color:inherit">Probleme? Klassische Version starten</a></p>
 </div></div>
 <button id="qual" class="ui">Qualität</button>

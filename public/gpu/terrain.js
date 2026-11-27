@@ -139,13 +139,19 @@ export function createTerrain(scene, data) {
     const rockC = mix(vec3(.07, .062, .058), vec3(.24, .17, .13), strata.mul(.9).add(nC.mul(.2))).mul(nC.mul(.4).add(.65));
     const orange = smoothstep(.66, .82, nz(wp.mul(.09).add(vec3(1.3, 2.2, 3.1)))).mul(.55);
     const rockCol = mix(rockC, vec3(.42, .15, .05).mul(cellVar.mul(.5).add(.55)), orange.mul(red.mul(.7).add(.3)));
+    // Taranaki-Falls: dunkle rotbraune Lava-Klippe mit senkrechten Rissen und orangem Flechtenbewuchs
+    const fz = float(1).sub(smoothstep(95.0, 170.0, length(wp.xz.sub(vec2(-1905.0, 336.0)))));
+    const col2 = nz(vec3(wp.x.add(wp.z).mul(.9), wp.y.mul(.03), 3.0)), col3 = nz(vec3(wp.x.add(wp.z).mul(1.9), wp.y.mul(.16), 7.0));
+    const lavaC = mix(vec3(.05, .036, .032), vec3(.15, .07, .045), smoothstep(.3, .9, col2).mul(.35).add(col3.mul(.25)));
+    const lichen = smoothstep(.62, .8, nz(wp.mul(vec3(.6, .35, .6)).add(vec3(9.0, 2.0, 4.0)))).mul(.6);
+    const lavaCol = mix(lavaC, vec3(.42, .17, .06), lichen.mul(.45)).mul(col3.mul(.35).add(.8));
     // Gewichte
     const flat = smoothstep(.12, .03, slope);
     const rockW = smoothstep(.2, .42, slope.add(nB.sub(.5).mul(.1)));
     let col = mix(ash, sand, flat.mul(float(1).sub(veg)).mul(.6));
     col = mix(col, scor, smoothstep(.15, .65, red).mul(float(1).sub(rockW.mul(.6))));
     col = mix(col, tus, veg.mul(float(1).sub(rockW)).mul(smoothstep(.2, .5, veg.add(nB.sub(.5).mul(.5)))));
-    col = mix(col, rockCol, rockW);
+    col = mix(col, mix(rockCol, lavaCol, fz), rockW);
     // Schnee (Ruapehu, hohe Lagen)
     const ngc = vec2(data.info.places.ngauruhoe.x, data.info.places.ngauruhoe.z), noSnow = float(1).sub(smoothstep(900.0, 1700.0, length(wp.xz.sub(ngc)))).mul(900.0);
     const snowLine = float(1300.0).add(nA.sub(.5).mul(260.0)).add(nB.sub(.5).mul(90.0)).add(noSnow);

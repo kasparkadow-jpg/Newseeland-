@@ -6,6 +6,7 @@ import { loadWorld, W, heightAt, inLake } from './world.js';
 import { makeSky, updateSun, timeU, sun, setSkyQuality } from './sky.js';
 import { createTerrain, terrainQ } from './terrain.js';
 import { createWater } from './water.js';
+import { createFalls } from './falls.js';
 import { Flora, floraQ } from './flora.js';
 import { createProps } from './props.js';
 import { createSteam } from './steam.js';
@@ -65,6 +66,7 @@ async function boot() {
   const sky = makeSky(scene, T0.oct);
   const terrain = createTerrain(scene, data);
   createWater(scene, data.info, data.heightTex);
+  createFalls(scene, data.info, data.heightTex);
   const flora = new Flora(scene);
   // Lichter für normale Materialien (Schilder, Figuren)
   const sunLight = new THREE.DirectionalLight(0xffffff, 3.2); scene.add(sunLight, sunLight.target);
@@ -173,6 +175,7 @@ async function boot() {
   $('go').style.visibility = 'visible';
   const start = () => {
     if (started) return; started = true; net.setName(nameIn.value.trim().slice(0, 16)); sound.start();
+    if ($('spot') && $('spot').value === 'falls' && !params.has('at')) { spawnDone = true; player.spawn(-1968 + net.id * 2, 372, -1.2); player.pitch = .08; }
     $('start').style.opacity = 0; setTimeout(() => $('start').remove(), 1400); setTimeout(() => { $('hint').style.opacity = 0; }, 9000);
     try { if (!touch) renderer.domElement.requestPointerLock(); } catch (_) { }
     last = performance.now(); ft = last; fc = 0;
