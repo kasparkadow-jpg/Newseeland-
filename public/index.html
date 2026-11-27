@@ -859,11 +859,11 @@ async function build(){
   const HERO=[[-7.2,-45.2,.42],[-6.5,-56.6,.36],[5.8,-57.2,.36],[-14,-30,.36],[14,-36,.36],[-30,8,.36],[-55,-18,.36],[8,22,.36],[-20,30,.36]];HERO.forEach(h=>TP.push([h[0],h[1],1.6,h[2]]));
   const KTP=[[KAURI.x,KAURI.z,1.15],[KAURI.x-6.2,KAURI.z+3.4,.75],[KAURI.x+3.8,KAURI.z-6,.8],[KAURI.x-18,KAURI.z-6,.9],[KAURI.x-11,KAURI.z+15,.85],[KAURI.x+4,KAURI.z+19,.9],[KAURI.x-9,KAURI.z-17,1.3]];KTP.forEach(k=>TP.push([k[0],k[1],k[2]+1.2,k[2]]));
   const RING=[];{const nR=Math.round(200*Q);for(let i=0;i<nR;i++){const a=i/nR*6.283+rr(-.08,.08),r=rr(58,70),x=Math.cos(a)*r,z=Math.sin(a)*r;if(lakeD(x,z)<12&&z>40)continue;if(forestF(x,z)<.3)continue;if(tpOk(x,z,1.2,.4))RING.push([x,z])}}
-  const TREE_A=scatter(38,(x,z,h)=>h>.5&&okSpot(x,z,2.2)&&slopeAt(x,z)<.9&&forestF(x,z)>.5&&Math.max(Math.abs(x),Math.abs(z))<72&&tpOk(x,z,1.1,.38),300000);
-  const TREE_B=scatter(26,(x,z,h)=>h>.3&&okSpot(x,z,1.4)&&slopeAt(x,z)<1&&forestF(x,z)>.45&&tpOk(x,z,.8,.1),150000);
+  const TREE_A=scatter(12,(x,z,h)=>h>.5&&okSpot(x,z,2.2)&&slopeAt(x,z)<.9&&forestF(x,z)>.5&&Math.max(Math.abs(x),Math.abs(z))<72&&tpOk(x,z,1.1,.38),300000);
+  const TREE_B=scatter(8,(x,z,h)=>h>.3&&okSpot(x,z,1.4)&&slopeAt(x,z)<1&&forestF(x,z)>.45&&tpOk(x,z,.8,.1),150000);
   for(const [x,z0,k,H] of [[-4.6,-3,'p',3.2],[5,-2.6,'p',2.6],[-6.6,1.6,'m',4.6],[-3.2,5.4,'p',2.2],[5.2,-8.8,'p',2.4],[-5,-9,'m',3.4],[8.2,-5.4,'m',5.2],[-8.4,-5.6,'p',4.2],[-2.2,10.4,'p',3],[-10,8.5,'p',3.6],[11,-1,'p',3],[9.6,6,'m',4.4]]){const z=z0-44;if(okSpot(x,z,1.3)&&trunkFree(x,z,.5))placeFern(x,z,k,H,true)}
-  for(const [x,z] of scatter(Math.round(90*Q),(x,z,h)=>h>.2&&okSpot(x,z)&&trunkFree(x,z,.55)&&slopeAt(x,z)<.9&&forestF(x,z)>.5&&(nearWater(x,z)<22||R()<.4),20000))placeFern(x,z,R()<.7?'p':'m',rr(2,5.5),false);
-  for(const [x,z] of scatter(Math.round(90*Q),(x,z,h)=>h>.12&&okSpot(x,z,1.2)&&trunkFree(x,z,.25)&&slopeAt(x,z)<1.2&&forestF(x,z)>.45,20000)){const F={pin:[],dead:[],rach:[]};
+  for(const [x,z] of scatter(Math.round(36*Q),(x,z,h)=>h>.2&&okSpot(x,z)&&trunkFree(x,z,.55)&&slopeAt(x,z)<.9&&forestF(x,z)>.5&&(nearWater(x,z)<22||R()<.4),20000))placeFern(x,z,R()<.7?'p':'m',rr(2,5.5),false);
+  for(const [x,z] of scatter(Math.round(40*Q),(x,z,h)=>h>.12&&okSpot(x,z,1.2)&&trunkFree(x,z,.25)&&slopeAt(x,z)<1.2&&forestF(x,z)>.45,20000)){const F={pin:[],dead:[],rach:[]};
     fernFronds(F,new V3(x,heightAt(x,z)-.03,z),{n:8+(R()*4|0),len:[.6,1.25],elev:[.75,1.2],droop:1.25,pinMax:.17,npin:11,thick:.006});
     F.pin.forEach(it=>put(bucket('gfern',pinnaLo,gM,true,1),it,x,z));F.rach.forEach(it=>put(bucket('rachP',rachisGeo,rachM),it,x,z))}
 
@@ -915,7 +915,7 @@ async function build(){
    for(const [x,z] of scatter(0,(x,z,h)=>Math.hypot(x-KAURI.x,z-KAURI.z)<24&&boardD(x,z)>2&&KT.every(k=>Math.hypot(x-k[0],z-k[1])>4)&&okSpot(x,z,2)&&tpOk(x,z,.8,.12),5000))
      plant(x,z,{trunkLen:rr(3,5),trunkR:.12,depth:2,main:5,sub:3,gravity:.15,upBias:.5,lean:[0,0]},'beech',5,.9)}
   // Mānuka rund um das Thermalgebiet
-  for(const [x,z] of scatter(Math.round(5*Q),(x,z,h)=>{const d=Math.hypot(x-THERM.x,z-THERM.z);return d>12.5&&d<19&&okSpot(x,z,1.8)&&tpOk(x,z,.7,.09)},6000))plant(x,z,{trunkLen:rr(1,1.8),trunkR:.09,depth:3,main:3,sub:3,gravity:.2,upBias:.35,lean:[rr(-.2,.2),rr(-.2,.2)]},'manuka',4,.75);
+  for(const [x,z] of scatter(0,(x,z,h)=>{const d=Math.hypot(x-THERM.x,z-THERM.z);return d>12.5&&d<19&&okSpot(x,z,1.8)&&tpOk(x,z,.7,.09)},6000))plant(x,z,{trunkLen:rr(1,1.8),trunkR:.09,depth:3,main:3,sub:3,gravity:.2,upBias:.35,lean:[rr(-.2,.2),rr(-.2,.2)]},'manuka',4,.75);
   for(const [k,pts] of EPI){for(const P of pts){if(R()<.7)PERCH.push(P.clone());if(R()<.3)put(bucket('astelia',asteliaG,asteliaM),[M4(P.clone().add(new V3(0,.04,0)),qY(R()*6.3),new V3().setScalar(rr(.7,1.3))),0,R()*6],P.x,P.z);
       if(R()<.12){const F={pin:[],dead:[],rach:[]};fernFronds(F,P.clone().add(new V3(0,.05,0)),{n:4,len:[.4,.75],elev:[.5,1.1],droop:1,pinMax:.11,npin:7,thick:.004});F.pin.forEach(it=>put(bucket('gfern',pinnaLo,gM,true,1),it,P.x,P.z));F.rach.forEach(it=>put(bucket('rachP',rachisGeo,rachM),it,P.x,P.z))}}
     const eg=epiphyteGeo(pts);if(eg){const m=new THREE.Mesh(eg,epiM);m.castShadow=true;cellGroup(k).add(m)}}
@@ -968,7 +968,7 @@ async function build(){
    for(let i=0;i<Math.round(500*Q);i++){const a=R()*6.283,d=rr(3,6),x=Math.cos(a)*d,z=POOL.z+Math.sin(a)*d,h=heightAt(x,z);if(h<.3)put(b,[M4(new V3(x,h-.02,z),qY(R()*6.3),new V3().setScalar(rr(.05,.16))),0,0,rr(.55,1.15)],x,z)}}
   {const mg=new THREE.SphereGeometry(1,18,10,0,6.283,0,Math.PI/2),q=mg.attributes.position,v=new V3();for(let i=0;i<q.count;i++){v.fromBufferAttribute(q,i);const k=.8+.4*vnoise(v.x*3,v.z*3+v.y*2,0,0,77);q.setXYZ(i,v.x*k,v.y*k*.55,v.z*k)}mg.computeVertexNormals();
    const mm=new THREE.MeshPhysicalMaterial({map:mossB.map,normalMap:mossB.nor,color:0xc8d0b8,roughness:.95,sheen:1,sheenColor:new THREE.Color(0x5a7a30),sheenRoughness:.4,envMapIntensity:.4}),b=bucket('mossm',mg,mm,false);
-   for(const [x,z] of scatter(Math.round(150*Q),(x,z,h)=>forestF(x,z)>.45&&okSpot(x,z,1.1)&&slopeAt(x,z)<1.3&&trunkFree(x,z,.75),20000))put(b,[M4(new V3(x,heightAt(x,z)-.05,z),qY(R()*6.3),new V3(rr(.2,.7),rr(.15,.5),rr(.2,.7))),0,0],x,z)}
+   for(const [x,z] of scatter(Math.round(60*Q),(x,z,h)=>forestF(x,z)>.45&&okSpot(x,z,1.1)&&slopeAt(x,z)<1.3&&trunkFree(x,z,.75),20000))put(b,[M4(new V3(x,heightAt(x,z)-.05,z),qY(R()*6.3),new V3(rr(.2,.7),rr(.15,.5),rr(.2,.7))),0,0],x,z)}
   {const logG=new THREE.CylinderGeometry(.32,.4,1,10,6);logG.rotateZ(Math.PI/2);
    const logM=new THREE.MeshStandardMaterial({map:bark.map,normalMap:bark.nor,roughness:.95,envMapIntensity:.3});
    logM.onBeforeCompile=s=>{s.vertexShader='varying vec3 vUpN;\n'+s.vertexShader.replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\nvUpN=(instanceMatrix*vec4(objectNormal,0.)).xyz;');
@@ -1010,12 +1010,12 @@ async function build(){
    // Schneetussock (Chionochloa) um die Tarns: goldgrüne Horste statt kahlem Boden
    for(const [x,z] of scatter(Math.round(150*Q),(x,z,h)=>Math.hypot(x-THERM.x,z-THERM.z)<30&&Math.hypot(x-THERM.x,z-THERM.z)>9&&!inHot(x,z,1.4)&&pathD(x,z)>1.4&&h>.2,8000)){const h=heightAt(x,z);put(bucket('toetoe',ttG,ttM),[M4(new V3(x,h,z),qY(R()*6.3),new V3().setScalar(rr(.55,.95))),0,0],x,z)}
    // Goldener Tussock und niedrige Büsche: die offene Vulkanlandschaft
-   const mkTus=(col,n,L0,L1)=>{const parts=[];for(let l=0;l<n;l++){const L=rr(L0,L1),t0=rr(.1,.55),bd=rr(.7,1.5),j=rr(.8,1.25),g=new THREE.PlaneGeometry(.05,1,1,4),q=g.attributes.position;
+   const mkTus=(col,n,L0,L1)=>{const parts=[];for(let l=0;l<n;l++){const L=rr(L0,L1),t0=rr(.1,.55),bd=rr(.7,1.5),j=rr(.8,1.25),g=new THREE.PlaneGeometry(.07,1,1,4),q=g.attributes.position;
      for(let i=0;i<q.count;i++){const v=q.getY(i)+.5;q.setXYZ(i,q.getX(i)*(1-.7*v),L*(Math.cos(t0)*v-bd*v*v*.5),L*(Math.sin(t0)*v+bd*v*v*.5))}g.rotateY(R()*6.283);vColor(g,()=>[col[0]*j,col[1]*j,col[2]*j]);parts.push(g)}return merge(parts)};
-   const tusG=[mkTus([.38,.2,.035],16,.5,.95),mkTus([.3,.15,.03],16,.4,.8),mkTus([.22,.19,.06],16,.45,.85)];
-   const mkBush=(col)=>{const g=new THREE.IcosahedronGeometry(.6,1),q=g.attributes.position;for(let i=0;i<q.count;i++){const k=1+(hash(i,3,7)-.5)*.35;q.setXYZ(i,q.getX(i)*k*1.2,q.getY(i)*k*.75+.3,q.getZ(i)*k*1.2)}g.computeVertexNormals();const j=rr(.85,1.15);vColor(g,()=>[col[0]*j,col[1]*j,col[2]*j]);return g};
-   const bushG=[mkBush([.07,.15,.02]),mkBush([.04,.1,.015]),mkBush([.2,.23,.04]),mkBush([.22,.05,.025])];
-   const openOk=(x,z,h)=>h>.25&&forestF(x,z)<.35&&slopeAt(x,z)<1.1&&pathD(x,z)>.9&&!inHot(x,z,2.2)&&nearWater(x,z)>.5&&Math.hypot(x-POOL.x,z-POOL.z)>POOL.r+1&&Math.hypot(x-6.1,z+46.6)>3.8;
+   const tusG=[mkTus([.38,.2,.035],26,.5,1.0),mkTus([.3,.15,.03],26,.4,.85),mkTus([.22,.19,.06],26,.45,.9)];
+   const mkBush=(col)=>{const g=new THREE.IcosahedronGeometry(.6,2),q=g.attributes.position;for(let i=0;i<q.count;i++){const k=1+(hash(Math.round(q.getX(i)*9),Math.round(q.getZ(i)*9),Math.round(q.getY(i)*9))-.5)*.22;q.setXYZ(i,q.getX(i)*k*1.2,q.getY(i)*k*.8+.28,q.getZ(i)*k*1.2)}g.computeVertexNormals();const j=rr(.85,1.15);vColor(g,()=>[col[0]*j,col[1]*j,col[2]*j]);return g};
+   const bushG=[mkBush([.05,.11,.015]),mkBush([.03,.08,.012]),mkBush([.16,.18,.03]),mkBush([.18,.04,.02])];
+   const openOk=(x,z,h)=>h>.25&&forestF(x,z)<.35&&slopeAt(x,z)<.45&&pathD(x,z)>.9&&!inHot(x,z,2.2)&&nearWater(x,z)>.5&&Math.hypot(x-POOL.x,z-POOL.z)>POOL.r+1&&Math.hypot(x-6.1,z+46.6)>3.8;
    for(const [x,z] of scatter(Math.round(3400*Q),openOk,90000)){const k=R()*3|0,h=heightAt(x,z);put(bucket('tus'+k,tusG[k],ttM),[M4(new V3(x,h,z),qY(R()*6.3),new V3().setScalar(rr(.9,1.7))),0,0],x,z)}
    for(const [x,z] of scatter(Math.round(480*Q),openOk,40000)){const k=R()*4|0,h=heightAt(x,z);put(bucket('bush'+k,bushG[k],ttM),[M4(new V3(x,h-.05,z),qY(R()*6.3),new V3(rr(.7,1.8),rr(.7,1.5),rr(.7,1.8))),0,0],x,z)}
    // Raupō im flachen Wasser
