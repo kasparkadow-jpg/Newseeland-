@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Aotearoa Ranger Track</title>
+<title>Fiordland Ranger Track</title>
 <style>
 /* VOICE: quiet, damp, close. IDEA: a fern gully in the New Zealand bush. PICTURE: the full-screen 3D scene.
    COLOUR: moss green, fern green, warm sun gold, misty grey-green. TYPE: system sans. LAYOUT: scene fills the screen. */
@@ -26,7 +26,7 @@ canvas{display:block;touch-action:none}
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
-<div id="start"><div><h1>Aotearoa</h1><p>Ranger Track · Fünf Orte im neuseeländischen Busch</p><p style="opacity:.55;font-size:14px">Am schönsten mit Kopfhörern</p><p id="status" style="opacity:.6">Wird aufgebaut …</p><div id="bar"><i></i></div><b id="go">Eintreten</b></div></div>
+<div id="start"><div><h1>Fiordland</h1><p>Ranger Track · Fünf Orte im Regenwald von Te Wāhipounamu</p><p style="opacity:.55;font-size:14px">Am schönsten mit Kopfhörern</p><p id="status" style="opacity:.6">Wird aufgebaut …</p><div id="bar"><i></i></div><b id="go">Eintreten</b></div></div>
 <button id="qual" class="ui">Qualität: Hoch</button>
 <button id="dive" class="ui sw">Tauchen</button><button id="rise" class="ui sw">Hoch</button>
 <div id="joy" class="ui"><div id="knob"></div></div>
@@ -207,12 +207,12 @@ const leafTex=canvasTex(256,256,(x)=>{x.strokeStyle='#3a2e20';x.lineWidth=3;for(
 const kauriFn=(u,v)=>{const a=fbm(u*6,v*3,5,6,3,81),c=vnoise(u*28,v*14,28,14,83),d=vnoise(u*28+.5,v*14+.5,28,14,84),flake=c>.62,lich=vnoise(u*40,v*20,40,20,85)>.8;
   const k=128+40*a-(flake?(c-.62)*140:0)+(d>.7?12:0);let r=k*.92,g=k*.9,b=k*.84;if(lich){r+=18;g+=24;b+=12}return [r,g,b,a*.5+(flake?.4-(c-.62):0)]};
 // ================= Welt: fünf Orte =================
-// 1 Farnschlucht mit Wasserfall · 2 Hängebrücke · 3 Kauri-Hain · 4 Thermalgebiet · 5 Seeufer
+// Fiordland: 1 Farnschlucht mit Wasserfall · 2 Hängebrücke · 3 Buchenwald mit Steg · 4 Alpine Tarns (Key-Summit-Stil) · 5 Seeufer (Lake Te Anau)
 const POOL={x:0,z:-50,r:5};
 const RIVER=[[0,-50],[-.8,-43],[1.5,-32],[-2,-21],[-5,-11],[0,0],[7,12],[14,27],[20,40],[24,50]];
 const LAKE={x:28,z:60,rx:28,rz:19};
 const KAURI={x:-44,z:-6,r:13},THERM={x:44,z:-24,r:11};
-const HOT=[[40,-27,2.6],[47.5,-20,1.8],[45.5,-30.5,1.5],[38.6,-19.5,1.2]],MUD=[[50,-26.5,1.6],[42,-15.5,1.1]],VENTS=[[51,-21],[36.5,-25.5],[46,-34],[48,-15]];
+const HOT=[[40,-27,2.6],[47.5,-20,1.8],[45.5,-30.5,1.5],[38.6,-19.5,1.2]],MUD=[],VENTS=[[9999,9999]];
 const BR=(()=>{const a=RIVER[3],b=RIVER[4],c=[(a[0]+b[0])/2,(a[1]+b[1])/2],L=Math.hypot(b[0]-a[0],b[1]-a[1]),d=[(b[0]-a[0])/L,(b[1]-a[1])/L],n=[d[1],-d[0]];return {c,d,n,HL:8}})();
 const FORD=[3.5,6];
 const segD=(x,z,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz)));return Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t)};
@@ -253,7 +253,7 @@ function heightRaw(x,z,noBasin){
   const db=Math.hypot(x-BR.c[0],z-BR.c[1]);h+=sm01((12-db)/6)*sm01((dR-2.5)/2)*2.2;
   const dk=Math.hypot(x-KAURI.x,z-KAURI.z),kf=(1-sm01((dk-17)/8))*.85;h=h*(1-kf)+(3+fbm(x*.1,z*.1,2,0,0,8)*.8)*kf;
   const dt=Math.hypot(x-THERM.x,z-THERM.z),tf=(1-sm01((dt-14)/8))*.88;
-  if(tf>0){const v=fbm(x*.07,z*.07,2,0,0,9)*6,st=Math.floor(v)+sm01((v-Math.floor(v)-.82)/.18);h=h*(1-tf)+(1.8+st*.35)*tf}
+  if(tf>0){const v=fbm(x*.07,z*.07,2,0,0,9)*6,st=v;h=h*(1-tf)+(1.8+st*.3)*tf}
   const ph=pathD(x,z);h-=(1-sm01((ph-.6)/1.4))*.12;
   let k=sm01((dR-1.4)/2.6);h=(-.45+fbm(x*.3,z*.3,2,0,0,10)*.2-(z<-28?.35:0))*(1-k)+h*k;
   k=sm01((dP-POOL.r+1.5)/2.2);h=(-2.9+fbm(x*.5,z*.5,2,0,0,11)*.6)*(1-k)+h*k;
@@ -604,7 +604,7 @@ async function build(){
         float rk=vMix.x*smoothstep(.3,.7,vMix.x+(vn(wuv*.9+vWP.y*.5)-.5)*.6);
         vec3 pathC=texture2D(pathMap,wuv*.55).rgb*vec3(.72,.66,.58)*(.85+.25*vn(wuv*3.));col.rgb=mix(col.rgb,pathC,vZw.x*.92);
         col=mix(col,sC*vec4(1.05,1.02,.97,1.),max(vMix.y,vZw.z*.9));
-        float th=vZw.y,on=vn(wuv*.35),on2=vn(wuv*2.1);vec3 sinter=mix(vec3(.8,.78,.72),vec3(.74,.42,.17),smoothstep(.5,.78,on)*.85);sinter=mix(sinter,vec3(.82,.72,.28),(1.-smoothstep(.8,3.5,vZw.w))*.8);
+        float th=vZw.y,on=vn(wuv*.35),on2=vn(wuv*2.1);vec3 sinter=mix(vec3(.4,.39,.36),vec3(.42,.36,.2),smoothstep(.5,.78,on)*.85);sinter=mix(sinter,vec3(.82,.72,.28),(1.-smoothstep(.8,3.5,vZw.w))*.8);
         sinter*=(.85+.25*on2)*(.8+.4*rC.g);col.rgb=mix(col.rgb,sinter,th*(1.-vZw.x*.5));
         col=mix(col,rC,rk*(1.-th));col.rgb*=1.-.5*(1.-smoothstep(1.,9.,vMix.w))*(.35+.65*rk)*(1.-th);
         float spl=1.-smoothstep(2.,6.,vMix.w);col.rgb*=1.-spl*.35;
@@ -728,9 +728,9 @@ async function build(){
   await step('Thermalgebiet …',34);
   {const hotM=new THREE.MeshStandardMaterial({map:white,roughness:.05,envMapIntensity:1.1,transparent:true,opacity:.95});
    hotM.onBeforeCompile=s=>{s.uniforms.uTime=uTime;s.fragmentShader='uniform float uTime;\n'+GLN+'\n'+s.fragmentShader.replace('#include <map_fragment>',`{vec2 c=vMapUv-.5;float r=length(c)*2.;
-     diffuseColor.rgb=mix(vec3(.01,.2,.3),vec3(.45,.8,.78),smoothstep(.05,.95,r)*.85+.12*vn(vMapUv*7.+uTime*.06));}`)};
+     diffuseColor.rgb=mix(vec3(.004,.03,.045),vec3(.05,.17,.17),smoothstep(.05,.95,r)*.8+.1*vn(vMapUv*7.+uTime*.06));}`)};
    const rimM=new THREE.MeshStandardMaterial({map:white,roughness:.4,envMapIntensity:.6});
-   rimM.onBeforeCompile=s=>{s.fragmentShader=GLN+'\n'+s.fragmentShader.replace('#include <map_fragment>',`{float n=vn(vMapUv*18.)*.6+vn(vMapUv*60.)*.4;diffuseColor.rgb=mix(vec3(.62,.3,.08),vec3(.86,.8,.66),smoothstep(.3,.75,n));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.7,.25),smoothstep(.75,.95,n));}`)};
+   rimM.onBeforeCompile=s=>{s.fragmentShader=GLN+'\n'+s.fragmentShader.replace('#include <map_fragment>',`{float n=vn(vMapUv*18.)*.6+vn(vMapUv*60.)*.4;diffuseColor.rgb=mix(vec3(.3,.3,.28),vec3(.46,.44,.4),smoothstep(.3,.75,n));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.22,.32,.16),smoothstep(.65,.95,n)*.7);}`)};
    for(const [x,z,r] of HOT){const y=heightRaw(x,z,true)-.14,d=new THREE.Mesh(new THREE.CircleGeometry(r,48),hotM);d.rotation.x=-Math.PI/2;d.position.set(x,y,z);scene.add(d);
      const rg=new THREE.Mesh(new THREE.RingGeometry(r-.05,r+.55,48,2),rimM);rg.rotation.x=-Math.PI/2;rg.position.set(x,y+.015,z);rg.receiveShadow=true;scene.add(rg)}
    const mudM=new THREE.ShaderMaterial({uniforms:THREE.UniformsUtils.merge([THREE.UniformsLib.fog,{uTime:{value:0},uSunC:{value:SUNC}}]),fog:true,
@@ -746,7 +746,7 @@ async function build(){
      }`});mudM.uniforms.uTime=uTime;
    for(const [x,z,r] of MUD){const d=new THREE.Mesh(new THREE.CircleGeometry(r+.3,40),mudM);d.rotation.x=-Math.PI/2;d.position.set(x,heightRaw(x,z,true)-.12,z);scene.add(d)}
    // Dampf aus Becken und Fumarolen
-   const src=[];for(const [x,z,r] of HOT)for(let k=0;k<Math.round(r*(touch?18:28));k++){const a=R()*6.28,d=Math.sqrt(R())*r;src.push([x+Math.cos(a)*d,z+Math.sin(a)*d,heightRaw(x,z,true)-.1,rr(.6,1.1)])}
+   const src=[];for(const [x,z,r] of [])for(let k=0;k<Math.round(r*(touch?18:28));k++){const a=R()*6.28,d=Math.sqrt(R())*r;src.push([x+Math.cos(a)*d,z+Math.sin(a)*d,heightRaw(x,z,true)-.1,rr(.6,1.1)])}
    for(const [x,z] of VENTS)for(let k=0;k<(touch?40:70);k++)src.push([x+rr(-.2,.2),z+rr(-.2,.2),heightAt(x,z)+.2,rr(.7,1.4)]);
    const N=src.length,aS=new Float32Array(N*4),aB=new Float32Array(N*2);src.forEach((s,i)=>{aS.set([s[0],s[1],R(),rr(.4,1)],i*4);aB.set([s[2],s[3]],i*2)});
    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(N*3),3));g.setAttribute('aS',new THREE.BufferAttribute(aS,4));g.setAttribute('aB',new THREE.BufferAttribute(aB,2));
@@ -788,7 +788,7 @@ async function build(){
   const TP=[],tpOk=(x,z,cl,tr)=>{for(const p of TP)if((p[0]-x)**2+(p[1]-z)**2<(cl+p[2]+.4)**2)return false;TP.push([x,z,cl,tr]);return true};
   const trunkFree=(x,z,r)=>{for(const p of TP)if((p[0]-x)**2+(p[1]-z)**2<(p[3]+r)**2)return false;return true};
   const HERO=[[-7.2,-45.2,.42],[-6.5,-56.6,.36],[5.8,-57.2,.36],[-14,-30,.36],[14,-36,.36],[-30,8,.36],[-55,-18,.36],[8,22,.36],[-20,30,.36]];HERO.forEach(h=>TP.push([h[0],h[1],1.6,h[2]]));
-  const KTP=[[KAURI.x,KAURI.z,2.1],[KAURI.x-6.2,KAURI.z+3.4,1.2],[KAURI.x+3.8,KAURI.z-6,1.3],[KAURI.x-18,KAURI.z-6,1.6],[KAURI.x-11,KAURI.z+15,1.4],[KAURI.x+4,KAURI.z+19,1.5],[KAURI.x-9,KAURI.z-17,1.3]];KTP.forEach(k=>TP.push([k[0],k[1],k[2]+1.2,k[2]]));
+  const KTP=[[KAURI.x,KAURI.z,1.15],[KAURI.x-6.2,KAURI.z+3.4,.75],[KAURI.x+3.8,KAURI.z-6,.8],[KAURI.x-18,KAURI.z-6,.9],[KAURI.x-11,KAURI.z+15,.85],[KAURI.x+4,KAURI.z+19,.9],[KAURI.x-9,KAURI.z-17,1.3]];KTP.forEach(k=>TP.push([k[0],k[1],k[2]+1.2,k[2]]));
   const RING=[];{const nR=Math.round(200*Q);for(let i=0;i<nR;i++){const a=i/nR*6.283+rr(-.08,.08),r=rr(58,70),x=Math.cos(a)*r,z=Math.sin(a)*r;if(lakeD(x,z)<12&&z>40)continue;if(tpOk(x,z,1.2,.4))RING.push([x,z])}}
   const TREE_A=scatter(Math.round(750*Q),(x,z,h)=>h>.5&&okSpot(x,z,2.2)&&slopeAt(x,z)<.9&&forestF(x,z)>.5&&Math.max(Math.abs(x),Math.abs(z))<72&&tpOk(x,z,1.1,.38),300000);
   const TREE_B=scatter(Math.round(600*Q),(x,z,h)=>h>.3&&okSpot(x,z,1.4)&&slopeAt(x,z)<1&&forestF(x,z)>.45&&tpOk(x,z,.8,.1),150000);
@@ -801,8 +801,8 @@ async function build(){
   await step('Bäume …',54);
   const barkM=veg(new THREE.MeshStandardMaterial({map:bark.map,normalMap:bark.nor,normalScale:new THREE.Vector2(1.5,1.5),color:0xc4c2b8,roughness:.95,envMapIntensity:.3}),{fx:1,moss:.95,mossH:'.01'});
   const paleM=veg(new THREE.MeshStandardMaterial({map:barkPale.map,normalMap:barkPale.nor,normalScale:new THREE.Vector2(1.4,1.4),color:0xd8d4cc,roughness:.9,envMapIntensity:.35}),{fx:1,moss:.55,mossH:'.01'});
-  const kauriM=veg(new THREE.MeshStandardMaterial({map:kauriBark.map,normalMap:kauriBark.nor,color:0xb4aca4,roughness:.8,envMapIntensity:.4}),{fx:1,moss:.25,mossH:'.01'});
-  const kauriTM=veg(new THREE.MeshStandardMaterial({map:kauriTrunk.map,normalMap:kauriTrunk.nor,normalScale:new THREE.Vector2(1.4,1.4),color:0xb4aca4,roughness:.8,envMapIntensity:.4}),{fx:1,moss:.25,mossH:'.01'});
+  const kauriM=veg(new THREE.MeshStandardMaterial({map:kauriBark.map,normalMap:kauriBark.nor,color:0x7d776c,roughness:.85,envMapIntensity:.35}),{fx:1,moss:.55,mossH:'.01'});
+  const kauriTM=veg(new THREE.MeshStandardMaterial({map:kauriTrunk.map,normalMap:kauriTrunk.nor,normalScale:new THREE.Vector2(1.6,1.6),color:0x7d776c,roughness:.85,envMapIntensity:.35}),{fx:1,moss:.55,mossH:'.01'});
   const sprayM={};for(const k of ['kamahi','mahoe','rimu','kauri','manuka','beech'])sprayM[k]=veg(new THREE.MeshStandardMaterial({map:sprayTex(k),alphaTest:.4,alphaToCoverage:true,side:THREE.DoubleSide,roughness:k==='rimu'?.75:.5,envMapIntensity:.55}),{fx:1,cc:1,softN:1,flut:.025,trans:1.15});
   const vineM=new THREE.MeshStandardMaterial({color:0x3a3224,roughness:.9,envMapIntensity:.3}),vineHM=veg(new THREE.MeshStandardMaterial({color:0x2e2a1c,roughness:.9,envMapIntensity:.3}),{fx:1,amp:.004}),
     docM=new THREE.MeshStandardMaterial({color:0xff6a00,emissive:0x2a0e00,roughness:.45,side:THREE.DoubleSide}),mclM=new THREE.MeshStandardMaterial({map:mossB.map,normalMap:mossB.nor,color:0xa8bc90,roughness:1,envMapIntensity:.4}),
@@ -838,13 +838,13 @@ async function build(){
     plant(x,z,{trunkLen:rr(5,8),trunkR:rr(.3,.45),depth:3,main:4,sub:3,gravity:.4,upBias:.2,lean:[0,0]},['kamahi','mahoe','beech'][R()*3|0],3,1.5,false,undefined,R()<.4?paleM:undefined)}
   plant(-7.2,-45.2,{trunkLen:5.2,trunkR:.42,depth:4,main:4,sub:3,gravity:.5,upBias:.15,lean:[.32,-.22]},'kamahi',8,1);
   for(const [x,z,L] of [[-6.5,-56.6,8],[5.8,-57.2,6.5],[-14,-30,9],[14,-36,8],[-30,8,8.5],[-55,-18,9],[8,22,7.5],[-20,30,8]])if(okSpot(x,z,2))plant(x,z,{trunkLen:L,trunkR:.36,depth:3,main:5,sub:3,gravity:.9,upBias:.05,lean:[.04,0]},'rimu',12,1.2,true);
-  // Kauri-Hain: Riesen mit glattem, schuppigem Stamm; der größte steht in der Mitte des Stegs
+  // Buchenwald (Roter/Silber-Südbuchen-Wald): hohe, dunkle, dicht bemooste Stämme; der größte steht in der Mitte des Stegs
   {const kg=(r,H)=>{const g=new THREE.CylinderGeometry(r*.84,r,H,36,18),q=g.attributes.position;for(let i=0;i<q.count;i++){const x=q.getX(i),y=q.getY(i)+H/2,z=q.getZ(i),a=Math.atan2(z,x),k=1+(vnoise(a*4,y*.6,0,0,95)-.5)*.07+Math.max(0,1.6-y)*.22+(vnoise(a*14,y*2,0,0,96)-.5)*.02;q.setXYZ(i,x*k,y,z*k)}g.computeVertexNormals();return g};
-   const KT=[[KAURI.x,KAURI.z,2.1,16],[KAURI.x-6.2,KAURI.z+3.4,1.2,13],[KAURI.x+3.8,KAURI.z-6,1.3,13.5],[KAURI.x-18,KAURI.z-6,1.6,15],[KAURI.x-11,KAURI.z+15,1.4,14],[KAURI.x+4,KAURI.z+19,1.5,15],[KAURI.x-9,KAURI.z-17,1.3,13]];
+   const KT=[[KAURI.x,KAURI.z,1.15,22],[KAURI.x-6.2,KAURI.z+3.4,.75,19],[KAURI.x+3.8,KAURI.z-6,.8,20],[KAURI.x-18,KAURI.z-6,.9,21],[KAURI.x-11,KAURI.z+15,.85,20],[KAURI.x+4,KAURI.z+19,.9,21],[KAURI.x-9,KAURI.z-17,.8,19]];
    for(const [x,z,r,H] of KT){const h=heightAt(x,z),m=new THREE.Mesh(kg(r,H),kauriTM);m.position.set(x,h-.3,z);m.castShadow=m.receiveShadow=true;addAt(m,x,z);
-     plant(x,z,{trunkLen:2.6,trunkR:r*.42,depth:3,main:5,sub:3,gravity:.25,upBias:.32,lean:[0,0]},'kauri',8,1.45,false,h+H-.6,kauriM)}
+     plant(x,z,{trunkLen:2.6,trunkR:r*.42,depth:3,main:5,sub:3,gravity:.3,upBias:.3,lean:[0,0]},'beech',8,1.6,false,h+H-.6,kauriM)}
    for(const [x,z] of scatter(Math.round(14*Q),(x,z,h)=>Math.hypot(x-KAURI.x,z-KAURI.z)<24&&boardD(x,z)>2&&KT.every(k=>Math.hypot(x-k[0],z-k[1])>4)&&okSpot(x,z,2)&&tpOk(x,z,.8,.12),5000))
-     plant(x,z,{trunkLen:rr(3,5),trunkR:.12,depth:2,main:5,sub:3,gravity:.15,upBias:.5,lean:[0,0]},'kauri',5,.9)}
+     plant(x,z,{trunkLen:rr(3,5),trunkR:.12,depth:2,main:5,sub:3,gravity:.15,upBias:.5,lean:[0,0]},'beech',5,.9)}
   // Mānuka rund um das Thermalgebiet
   for(const [x,z] of scatter(Math.round(20*Q),(x,z,h)=>{const d=Math.hypot(x-THERM.x,z-THERM.z);return d>12.5&&d<19&&okSpot(x,z,1.8)&&tpOk(x,z,.7,.09)},6000))plant(x,z,{trunkLen:rr(1,1.8),trunkR:.09,depth:3,main:3,sub:3,gravity:.2,upBias:.35,lean:[rr(-.2,.2),rr(-.2,.2)]},'manuka',4,.75);
   for(const [k,pts] of EPI){for(const P of pts){if(R()<.7)PERCH.push(P.clone());if(R()<.3)put(bucket('astelia',asteliaG,asteliaM),[M4(P.clone().add(new V3(0,.04,0)),qY(R()*6.3),new V3().setScalar(rr(.7,1.3))),0,R()*6],P.x,P.z);
@@ -943,7 +943,7 @@ async function build(){
 
   await step('Steg, Brücke, Schilder …',84);
   const wood=new THREE.MeshStandardMaterial({map:bark.map,color:0xb48c62,roughness:.85}),woodDark=new THREE.MeshStandardMaterial({map:bark.map,color:0x8a6a4a,roughness:.9}),steel=new THREE.MeshStandardMaterial({color:0x9aa0a4,metalness:.85,roughness:.35});
-  // Holzsteg um den Kauri
+  // Holzsteg um die große Südbuche
   {const Rb=KAURI.r,NP=Math.floor(6.283*Rb/.16),pl=new THREE.InstancedMesh(new THREE.BoxGeometry(1.35,.045,.135),wood,NP);
    for(let i=0;i<NP;i++){const a=i/NP*6.283;pl.setMatrixAt(i,M4(new V3(KAURI.x+Math.cos(a)*Rb,BOARD_Y-.02,KAURI.z+Math.sin(a)*Rb),qY(-a+rr(-.01,.01)),new V3(1,1,1)))}pl.castShadow=pl.receiveShadow=true;pl.computeBoundingSphere();addAt(pl,KAURI.x,KAURI.z);
    const posts=[],piles=[];for(let i=0;i<Math.floor(6.283*Rb/1.6);i++){const a=i/Math.floor(6.283*Rb/1.6)*6.283;for(const s of [-.66,.66]){const x=KAURI.x+Math.cos(a)*(Rb+s),z=KAURI.z+Math.sin(a)*(Rb+s);posts.push([x,z]);piles.push([x,z])}}
@@ -972,10 +972,10 @@ async function build(){
     const g=new THREE.Group(),b=new THREE.Mesh(new THREE.BoxGeometry(1.5,.75,.06),[0,1,2,3,4,5].map(i=>new THREE.MeshStandardMaterial(i===4?{map:st,roughness:.6}:{color:0x1d4a2e,roughness:.7})));b.position.y=1.5;
     const po=new THREE.Mesh(new THREE.BoxGeometry(.12,1.9,.12),woodDark);po.position.set(0,.95,-.1);g.add(b,po);g.position.set(x,heightAt(x,z)-.1,z);g.rotation.y=ry;g.traverse(o=>{o.castShadow=o.receiveShadow=true});addAt(g,x,z)}
   sign(6.6,-40.5,-.3,'Waterfall Track',['Falls  ·  1 min  ↑','Swing Bridge  ·  6 min  ↓']);
-  sign(6.6,-12.2,.9,'Swing Bridge',['Max. 5 people at a time','Kauri Grove  ·  8 min  →']);
-  sign(-29.6,-10.2,1.4,'Kauri Grove',['Stay on the boardwalk.','Protect our kauri.']);
-  sign(31,-16,1.1,'Geothermal Area',['DANGER: Boiling water!','Stay on the track.']);
-  sign(36.6,37.8,-.6,'Lake Shore',['Jetty  ·  1 min','Please keep the lake clean.']);
+  sign(6.6,-12.2,.9,'Swing Bridge',['Max. 5 people at a time','Beech Forest  ·  8 min  →']);
+  sign(-29.6,-10.2,1.4,'Beech Forest',['Red and silver beech trees.','Stay on the boardwalk.']);
+  sign(31,-16,1.1,'Alpine Tarns',['Cold water. Do not swim.','Weather can change fast.']);
+  sign(36.6,37.8,-.6,'Lake Te Anau',['Jetty  ·  1 min','Sandflies! Use repellent.']);
   // Hinweis-Pfosten für die Schatzsuche
   {const pm=new THREE.MeshStandardMaterial({color:0xb08a3a,metalness:.8,roughness:.3});
    for(const [x,z] of [[5.2,-47.5],[-12.8,-19],[-37.5,-15.5],[6,8.6],[33.5,-26],[33,36.6]]){const g=new THREE.Group(),p=new THREE.Mesh(new THREE.CylinderGeometry(.11,.13,1.1,10),woodDark);p.position.y=.55;
@@ -1155,7 +1155,7 @@ function updateAudio(dt){
   let best=RIVER[0],bd=1e9;for(let i=0;i<RIVER.length-1;i++){const a=RIVER[i],b=RIVER[i+1];for(let k=0;k<=6;k++){const x=a[0]+(b[0]-a[0])*k/6,z=a[1]+(b[1]-a[1])*k/6,dd=Math.hypot(x-P.x,z-P.z);if(dd<bd){bd=dd;best=[x,z]}}}
   const rd=Math.max(.5,bd-1.2);A.rivG.gain.setTargetAtTime(Math.min(.3,1.2/rd),t,.3);A.rivPan.pan.setTargetAtTime(panFor(best[0],best[1])*.7,t,.2);
   if(R()<dt*Math.min(35,45/rd))bubble(t+R()*.02,panFor(best[0],best[1])*.7+rr(-.3,.3),Math.min(.045,.13/rd));
-  const td=Math.hypot(P.x-THERM.x,P.z-THERM.z);A.hissG.gain.setTargetAtTime(Math.min(.08,1.2/Math.max(1,td))*(.7+.3*Math.sin(uTime.value*.7)),t,.3);A.hissPan.pan.setTargetAtTime(panFor(THERM.x,THERM.z)*.7,t,.2);
+  const td=Math.hypot(P.x-THERM.x,P.z-THERM.z);A.hissG.gain.setTargetAtTime(0,t,.3);A.hissPan.pan.setTargetAtTime(panFor(THERM.x,THERM.z)*.7,t,.2);
   for(const [x,z] of MUD){const md=Math.hypot(P.x-x,P.z-z);if(md<25&&R()<dt*2.5)bubble(t,panFor(x,z)*.8,Math.min(.09,.5/Math.max(1,md)),70,240)}
   const ld=Math.max(0,lakeD(P.x,P.z));A.lapG.gain.setTargetAtTime(Math.min(.1,.6/Math.max(1,ld))*(.6+.4*Math.sin(uTime.value*.9)),t,.4);
   const g=gustJS(P.x,P.z,uTime.value),fo=forestF(P.x,P.z);A.windG.gain.setTargetAtTime(.012+.05*g*g*(1.3-fo*.6),t,.4);A.windF.frequency.setTargetAtTime(280+420*g,t,.5);A.rustG.gain.setTargetAtTime((.01+.06*g*g)*fo,t,.3);
@@ -1292,7 +1292,8 @@ function loop(){
 }
 camera.position.set(4,6,-30);camera.lookAt(0,4,-56);
 requestAnimationFrame(loop);
-build().then(()=>{P.y=effH(P.x,P.z)+1.65;P.yaw=Math.atan2(6.6,13);P.pitch=.1;try{renderer.compile(scene,camera)}catch(e){say('Fehler beim Kompilieren: '+e.message)}
+window.__rp=P;
+build().then(()=>{{const at=new URLSearchParams(location.search).get('at');if(at){const [ax,az,ay]=at.split(',').map(Number);if(isFinite(ax)&&isFinite(az)){P.x=ax;P.z=az}}}P.y=effH(P.x,P.z)+1.65;P.yaw=Math.atan2(6.6,13);P.pitch=.1;try{renderer.compile(scene,camera)}catch(e){say('Fehler beim Kompilieren: '+e.message)}
   rng=Math.random;ready=true;status.textContent='';document.querySelector('#bar').style.display='none';$('go').style.visibility='visible'})
   .catch(e=>{status.textContent='Fehler: '+e.message;say('Fehler: '+e.message+'\n'+(e.stack||'').slice(0,400));console.error(e)});
 }
