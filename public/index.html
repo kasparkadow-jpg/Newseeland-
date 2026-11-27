@@ -81,7 +81,7 @@ let renderer;
 try{renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'})}catch(e){$('err').style.display='grid';throw e}
 let PR=Math.min(devicePixelRatio,touch?1.3:1.6);
 renderer.setPixelRatio(PR);renderer.setSize(innerWidth,innerHeight);
-renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.02;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 document.body.prepend(renderer.domElement);
 const ANISO=Math.min(8,renderer.capabilities.getMaxAnisotropy());
@@ -93,14 +93,14 @@ THREE.ShaderChunk.fog_vertex='#ifdef USE_FOG\nvFogDepth=-mvPosition.z;\nvFogWY=(
 THREE.ShaderChunk.fog_pars_fragment='#ifdef USE_FOG\nuniform vec3 fogColor;\nvarying float vFogDepth;\nvarying float vFogWY;\n#ifdef FOG_EXP2\nuniform float fogDensity;\n#else\nuniform float fogNear;\nuniform float fogFar;\n#endif\n#endif';
 THREE.ShaderChunk.fog_fragment='#ifdef USE_FOG\n#ifdef FOG_EXP2\nfloat fogFactor=1.0-exp(-fogDensity*fogDensity*vFogDepth*vFogDepth);\nfloat mistY=.5*(cameraPosition.y+vFogWY);\nfloat mistF=1.0-exp(-fogDensity*3.2*vFogDepth*exp(-max(mistY,0.)/2.7));\nfogFactor=1.0-(1.0-fogFactor)*(1.0-mistF*.8);\n#else\nfloat fogFactor=smoothstep(fogNear,fogFar,vFogDepth);\n#endif\ngl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,fogFactor);\n#endif';
 const scene=new THREE.Scene();
-const FOG=new THREE.Color(0xb4cce4);
+const FOG=new THREE.Color(0xb08aa0);
 scene.fog=new THREE.FogExp2(FOG,.01);
 const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.08,9000);
 camera.rotation.order='YXZ';camera.layers.enable(1);
 const uTime={value:0};
 // Sonne: warm, schräg von oben, im Nordwesten hinter dem Wasserfall (Südhalbkugel)
-const sunDir=new V3().setFromSphericalCoords(1,THREE.MathUtils.degToRad(63),THREE.MathUtils.degToRad(205));
-const SUNC=new THREE.Color(0xffc88f);
+const sunDir=new V3().setFromSphericalCoords(1,THREE.MathUtils.degToRad(79),THREE.MathUtils.degToRad(300));
+const SUNC=new THREE.Color(1.0,.6,.3);
 
 // ================= Nachbearbeitung =================
 const rt=new THREE.WebGLRenderTarget(innerWidth*PR,innerHeight*PR,{type:THREE.HalfFloatType,samples:touch?2:4});
@@ -246,7 +246,7 @@ function cone(x,z,cx,cz,R,H,p,t0,crD,seed){
   const dx=x-cx,dz=z-cz,d=Math.hypot(dx,dz);if(d>=R)return 0;
   const t=d/R,a=Math.atan2(dz,dx),u=a/6.2832+.5,tt=Math.max(t,t0);
   let h=H*Math.pow(1-tt,p);
-  h*=1+.05*Math.sin(a*29+vnoise(u*3,t*6,3,0,seed)*6)*sm01((t-.12)/.3)+(vnoise(u*8,t*10,8,0,seed+3)-.5)*.08*sm01((t-.1)/.3);
+  h*=1+.09*Math.sin(a*29+vnoise(u*3,t*6,3,0,seed)*6)*sm01((t-.12)/.3)+(vnoise(u*8,t*10,8,0,seed+3)-.5)*.08*sm01((t-.1)/.3);
   if(t<t0)h-=crD*(1-(t/t0)**2);
   return h;
 }
@@ -260,7 +260,7 @@ function mountainH(x,z){
   const r=Math.hypot(x,z)+1e-3,m=Math.pow(sm01((r-650)/2600),1.1),foot=sm01((r-80)/350)*(1-m*.6);
   const wx=x+(fbm(x*.0005,z*.0005,3,0,0,301)-.5)*1400,wz=z+(fbm(x*.0005+9,z*.0005,3,0,0,302)-.5)*1400;
   const boost=.45+.75*sm01((z/r)*.9+.25);
-  let h=15+(fbm(x*.02,z*.02,3,0,0,303)-.5)*10+foot*fbm(x*.006,z*.006,4,0,0,305)*70+m*(ridged(wx*.00085,wz*.00085,6,310)*620*boost+fbm(x*.003,z*.003,4,0,0,304)*120)+volcanoes(x,z);
+  let h=15+(fbm(x*.02,z*.02,3,0,0,303)-.5)*10+foot*fbm(x*.006,z*.006,4,0,0,305)*70+m*(ridged(wx*.00085,wz*.00085,6,310)*620*boost+fbm(x*.003,z*.003,4,0,0,304)*120)+volcanoes(x,z)+ridged(x*.012+3,z*.012,5,320)*45*sm01((r-90)/200)*(1-sm01((r-900)/700));
   const d=Math.min(ellD(x,z),bigD(x,z));
   if(d<0)h=-3.5+4*sm01((d+16)/16);else if(d<24)h=.5+(h-.5)*sm01(d/24);
   return h;
@@ -303,20 +303,36 @@ const effH=(x,z)=>Math.max(heightAt(x,z),bridgeY(x,z),boardY(x,z),jettyY(x,z));
 const onDeck=(x,z)=>bridgeY(x,z)>-1e8||boardY(x,z)>-1e8||jettyY(x,z)>-1e8;
 
 // ================= Licht =================
-const makeSky=()=>{const s=new Sky();s.scale.setScalar(8000);const u=s.material.uniforms;u.turbidity.value=2.4;u.rayleigh.value=2.1;u.mieCoefficient.value=.004;u.mieDirectionalG.value=.8;u.sunPosition.value.copy(sunDir);return s};
-{const dome=new THREE.Mesh(new THREE.SphereGeometry(8500,32,16),new THREE.ShaderMaterial({uniforms:{uSun:{value:sunDir}},side:THREE.BackSide,depthWrite:false,fog:false,
+const makeSky=()=>{const s=new Sky();s.scale.setScalar(8000);const u=s.material.uniforms;u.turbidity.value=7;u.rayleigh.value=1.8;u.mieCoefficient.value=.012;u.mieDirectionalG.value=.92;u.sunPosition.value.copy(sunDir);return s};
+{const dome=new THREE.Mesh(new THREE.SphereGeometry(8500,48,24),new THREE.ShaderMaterial({uniforms:{uSun:{value:sunDir},uTime},side:THREE.BackSide,depthWrite:false,fog:false,
   vertexShader:'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:'varying vec3 vD;uniform vec3 uSun;void main(){vec3 d=normalize(vD);float y=d.y,t=pow(clamp(y,0.,1.),.5);vec3 c=mix(vec3(.42,.7,1.),vec3(.02,.14,.75),t);float s=max(dot(d,uSun),0.);c+=vec3(1.,.82,.55)*(pow(s,120.)*.8+pow(s,6.)*.12)+vec3(.95,.5,.22)*pow(s,2.5)*.22+vec3(1.,.95,.85)*smoothstep(.9996,.9999,s)*6.;c=mix(c,vec3(.55,.62,.7),smoothstep(0.,-.25,y)*.9);gl_FragColor=vec4(c,1.);}'}));dome.renderOrder=-10;dome.frustumCulled=false;scene.add(dome)}
+  fragmentShader:'varying vec3 vD;uniform vec3 uSun;uniform float uTime;'+GLN+`
+   float cl5(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*vn(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return s;}
+   void main(){vec3 d=normalize(vD);float y=d.y,s=max(dot(d,uSun),0.);vec2 sh=normalize(uSun.xz+1e-4);
+    float side=pow(max(dot(normalize(d.xz+1e-4),sh),0.),2.);
+    vec3 horC=mix(vec3(.5,.46,.7),vec3(1.,.55,.28),side);
+    float t=clamp(y,0.,1.);
+    vec3 c=mix(horC,mix(vec3(.36,.36,.68),vec3(.04,.09,.3),smoothstep(.12,.85,t)),smoothstep(0.,.4,t));
+    c+=vec3(1.,.62,.3)*pow(s,18.)*.8+vec3(1.,.5,.2)*pow(s,5.)*.35+vec3(1.,.88,.65)*smoothstep(.9992,.9998,s)*12.;
+    if(y>.01){vec2 p=d.xz/(y+.16);vec2 dr=vec2(uTime*.0035,uTime*.002);
+     float d0=cl5(p*.5+dr),d1=cl5(p*.5+dr+sh*.07),d2=cl5(p*1.7+dr*2.+3.)*.25;
+     float dens=d0+d2*.4,cov=smoothstep(.5,.74,dens)*smoothstep(0.,.1,y);
+     float lit=clamp((d0-d1)*7.+.5,0.,1.);
+     vec3 cc=mix(vec3(.3,.22,.38),vec3(1.,.66,.36),lit);cc=mix(cc,vec3(1.,.92,.72),pow(lit,3.)*(.3+.7*side));cc=mix(cc,vec3(.62,.4,.5),(1.-side)*.35);
+     c=mix(c,cc,cov*.93);}
+    c=mix(c,horC*1.05,smoothstep(.1,0.,y)*.55);
+    c=mix(c,vec3(.34,.26,.34),smoothstep(0.,-.3,y));
+    gl_FragColor=vec4(c,1.);}`}));dome.renderOrder=-10;dome.frustumCulled=false;scene.add(dome)}
 {const env=new THREE.Scene();env.add(makeSky());
   env.add(new THREE.Mesh(new THREE.SphereGeometry(400,32,16),new THREE.ShaderMaterial({side:THREE.BackSide,transparent:true,depthWrite:false,
     vertexShader:'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:'varying vec3 vD;void main(){float y=normalize(vD).y;gl_FragColor=vec4(mix(vec3(.3,.24,.17),vec3(.45,.58,.8),smoothstep(-.3,.5,y)),1.-smoothstep(.35,.75,y));}'})));
   const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(env,.04).texture}
-const sunL=new THREE.DirectionalLight(SUNC,3.4);sunL.castShadow=true;const SMS=touch?2048:4096;sunL.shadow.mapSize.set(SMS,SMS);
+const sunL=new THREE.DirectionalLight(SUNC,4.4);sunL.castShadow=true;const SMS=touch?2048:4096;sunL.shadow.mapSize.set(SMS,SMS);
 Object.assign(sunL.shadow.camera,{left:-20,right:20,top:20,bottom:-20,near:1,far:120});sunL.shadow.camera.updateProjectionMatrix();
 renderer.shadowMap.autoUpdate=false;setQuality(QL);
-sunL.shadow.bias=-.0002;sunL.shadow.normalBias=.02;sunL.position.copy(sunDir).multiplyScalar(60);sunL.target.position.set(0,0,-2);
-scene.add(sunL,sunL.target,new THREE.HemisphereLight(0xc4dcff,0x7a6a55,.95));
+sunL.shadow.bias=-.0004;sunL.shadow.normalBias=.05;sunL.position.copy(sunDir).multiplyScalar(60);sunL.target.position.set(0,0,-2);
+scene.add(sunL,sunL.target,new THREE.HemisphereLight(0x8f88c8,0x6b4a3a,.62));
 
 // ================= Shader-Helfer =================
 const tmpM=new THREE.Matrix4(),tmpQ=new THREE.Quaternion(),tmpP=new V3(),tmpS=new V3(),UP=new V3(0,1,0),tmpC=new THREE.Color();
@@ -663,14 +679,14 @@ async function build(){
    mountMat=new THREE.MeshStandardMaterial({roughness:.92,envMapIntensity:.6,fog:false});
    mountMat.onBeforeCompile=s=>{s.uniforms.uTime=uTime;s.uniforms.uVis={value:0};s.uniforms.uHaze={value:new THREE.Color()};mountMat.userData.s=s;
      s.vertexShader='varying vec3 vWP;varying vec3 vWN;varying float vDM;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvWP=position;vWN=normal;').replace('#include <fog_vertex>','#include <fog_vertex>\nvDM=-mvPosition.z;');
-     s.fragmentShader='uniform float uTime;uniform float uVis;uniform vec3 uHaze;varying vec3 vWP;varying vec3 vWN;varying float vDM;\n'+GLN+'\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+     s.fragmentShader='uniform float uTime;uniform float uVis;uniform vec3 uHaze;varying vec3 vWP;varying vec3 vWN;varying float vDM;\n'+GLN+'\nfloat ridgeH(vec2 p){float a=1.-abs(vn(p)*2.-1.),b=1.-abs(vn(p*2.1+3.)*2.-1.),c=1.-abs(vn(p*4.3+7.)*2.-1.);return a*.5+b*.33+c*.17;}'+'\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
        float n=vn(vWP.xz*.008)*.6+vn(vWP.xz*.04)*.4,slope=1.-abs(normalize(vWN).y);
        float dNG=length(vWP.xz-vec2(${VOLC.ng[0].toFixed(1)},${VOLC.ng[1].toFixed(1)})),dTO=length(vWP.xz-vec2(${VOLC.to[0].toFixed(1)},${VOLC.to[1].toFixed(1)})),dRC=length(vWP.xz-vec2(110.,-40.)),scor=max(max(1.-smoothstep(1000.,1700.,dNG),(1.-smoothstep(800.,2000.,dTO))*.85),(1.-smoothstep(110.,300.,dRC))*.9);float snowL=760.+n*200.-slope*100.+1400.*scor,snow=smoothstep(snowL-30.,snowL+30.,vWP.y)*smoothstep(.8,.5,slope+n*.12);
        float bushTop=150.+n*100.,bush=(1.-smoothstep(bushTop-70.,bushTop+70.,vWP.y))*smoothstep(.98,.62,slope);
        float tuss=smoothstep(.85,.45,slope)*(1.-bush)*smoothstep(bushTop+420.,bushTop+60.,vWP.y);
-       vec3 rockC=vec3(.15,.147,.142)*(.7+.55*vn(vWP.xz*.03+vWP.y*.02))*(.85+.15*sin(vWP.y*.09+n*7.));vec3 scorC=mix(vec3(.045,.04,.04),vec3(.44,.17,.08),smoothstep(.45,.8,vn(vWP.xz*.012+vWP.y*.03)))*(.7+.6*vn(vWP.xz*.05));rockC=mix(rockC,scorC,scor);
+       vec3 rockC=vec3(.15,.147,.142)*(.7+.55*vn(vWP.xz*.03+vWP.y*.02))*(.9+.1*sin(vWP.y*.09+n*7.)*vn(vWP.xz*.05));vec3 scorC=mix(vec3(.045,.04,.04),vec3(.44,.17,.08),smoothstep(.42,.78,vn(vWP.xz*.011+vWP.y*.004)*.7+vn(vWP.xz*.06)*.3))*(.65+.7*vn(vWP.xz*.05+vWP.y*.01));rockC=mix(rockC,scorC,scor);
        vec3 tussC=vec3(.42,.3,.12)*(.75+.45*vn(vWP.xz*.06));float crw=vn(vWP.xz*.32)*.6+vn(vWP.xz*.85)*.4;vec3 bushC=vec3(.17,.16,.06)*(.55+1.0*crw)*(.8+.4*vn(vWP.xz*.09))*(1.+.4*vn(vWP.xz*.5));bushC=mix(bushC,vec3(.11,.1,.05),smoothstep(.72,.95,crw)*.45*step(vWP.y,70.));
-       vec3 c=mix(rockC,tussC,tuss);c=mix(c,bushC,bush);c=mix(c,vec3(.92,.94,.98),snow);c*=.84+.32*vn(vWP.xz*.018+vWP.y*.012);c*=1.-.22*smoothstep(.5,.72,vn(vWP.xz*.0011+uTime*vec2(.012,.008))*.65+vn(vWP.xz*.004+uTime*vec2(.02,.012))*.35);diffuseColor.rgb=c;`)
+       vec3 c=mix(rockC,tussC,tuss);c=mix(c,bushC,bush);c=mix(c,vec3(.92,.94,.98),snow);c*=.84+.32*vn(vWP.xz*.018+vWP.y*.012);{vec2 Ls=normalize(vec2(${sunDir.x.toFixed(3)},${sunDir.z.toFixed(3)}))*11.;float hh=ridgeH(vWP.xz*.021),h2=ridgeH((vWP.xz+Ls)*.021);c*=1.+(hh-h2)*2.2*(1.-snow*.5);c*=.88+.24*ridgeH(vWP.xz*.09);}c*=1.-.22*smoothstep(.5,.72,vn(vWP.xz*.0011+uTime*vec2(.012,.008))*.65+vn(vWP.xz*.004+uTime*vec2(.02,.012))*.35);diffuseColor.rgb=c;`)
        .replace('#include <dithering_fragment>','#include <dithering_fragment>\ngl_FragColor.rgb=mix(gl_FragColor.rgb,uHaze,clamp(1.-exp(-vDM*.00005),0.,.32));gl_FragColor.rgb=mix(gl_FragColor.rgb,uHaze,(1.-uVis)*.1);')};
    const mm=new THREE.Mesh(mg,mountMat);scene.add(mm)}
   // ---- Fiordland-Fernsicht: Wolkenbänder, Wolkendecke und Wasserfälle an den Felswänden (in try/catch: Fehler hier dürfen die Welt nicht blockieren)
@@ -681,12 +697,12 @@ async function build(){
    const bandM=new THREE.ShaderMaterial({uniforms:{uTime},transparent:true,depthWrite:false,fog:false,side:THREE.BackSide,vertexShader:cloudV,
      fragmentShader:cloudF(`float v=(vP.y-250.)/1250.,ang=atan(vP.z,vP.x);float bank=smoothstep(0.,.22,v)*(1.-smoothstep(.4,1.,v));float n=fb(vec2(ang*7.,vP.y*.0042)+vec2(uTime*.004,0.));
        float c=smoothstep(.44,.74,n+bank*.34-.1);vec3 col=mix(vec3(.58,.63,.67),vec3(.9,.92,.93),smoothstep(0.,.8,v)*.8+.2*n);gl_FragColor=vec4(col,c*bank*.14);`)});
-   const band=new THREE.Mesh(new THREE.CylinderGeometry(3100,3100,1250,72,1,true),bandM);band.position.y=875;band.renderOrder=4;band.frustumCulled=false;scene.add(band);
+   const band=new THREE.Mesh(new THREE.CylinderGeometry(3100,3100,1250,72,1,true),bandM);band.position.y=875;band.renderOrder=4;band.frustumCulled=false;
    // aufgelockerte Wolkendecke hoch am Himmel
    const lidM=new THREE.ShaderMaterial({uniforms:{uTime},transparent:true,depthWrite:false,fog:false,side:THREE.DoubleSide,vertexShader:cloudV,
      fragmentShader:cloudF(`vec2 q=vP.xz*.00032+vec2(uTime*.0012,uTime*.0006);float n=fb(q);float dist=length(vP.xz-cameraPosition.xz);float c=smoothstep(.6,.84,n)*(1.-smoothstep(2500.,7500.,dist));
        gl_FragColor=vec4(mix(vec3(.72,.76,.8),vec3(.97,.97,.96),smoothstep(.55,.9,n)),c*.85);`)});
-   const lid=new THREE.Mesh(new THREE.PlaneGeometry(16000,16000),lidM);lid.rotation.x=-Math.PI/2;lid.position.y=2400;lid.renderOrder=3;lid.frustumCulled=false;scene.add(lid);
+   const lid=new THREE.Mesh(new THREE.PlaneGeometry(16000,16000),lidM);lid.rotation.x=-Math.PI/2;lid.position.y=2400;lid.renderOrder=3;lid.frustumCulled=false;
    // Wasserfälle: Bänder, die dem steilsten Abstieg der Bergflanken folgen
    const FPp=[],FUu=[],FIi=[];let made=0,tries=0;
    const gradH=(x,z)=>{const e=14;return [(mountainH(x+e,z)-mountainH(x-e,z))/(2*e),(mountainH(x,z+e)-mountainH(x,z-e))/(2*e)]};
@@ -801,7 +817,24 @@ async function build(){
      diffuseColor.rgb=mix(vec3(.0,.16,.2),vec3(.05,.46,.46),smoothstep(.05,.95,r)*.85+.12*vn(vMapUv*7.+uTime*.06));}`).replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*.3;')};
    const rimM=new THREE.MeshStandardMaterial({map:white,roughness:.4,envMapIntensity:.6});
    rimM.onBeforeCompile=s=>{s.fragmentShader=GLN+'\n'+s.fragmentShader.replace('#include <map_fragment>',`{float n=vn(vMapUv*18.)*.6+vn(vMapUv*60.)*.4;diffuseColor.rgb=mix(vec3(.72,.66,.44),vec3(.93,.91,.82),smoothstep(.3,.75,n));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.62,.22),smoothstep(.82,.97,n)*.4);}`)};
-   for(const [x,z,r] of HOT){const y=heightRaw(x,z,true)-.14,d=new THREE.Mesh(new THREE.CircleGeometry(r,48),hotM);d.rotation.x=-Math.PI/2;d.position.set(x,y,z);scene.add(d);
+   const lakeM=new THREE.ShaderMaterial({uniforms:THREE.UniformsUtils.merge([THREE.UniformsLib.fog,{uTime:{value:0},uSun:{value:sunDir},uSunC:{value:SUNC}}]),fog:true,
+     vertexShader:'varying vec2 vUv;varying vec3 vW;\n#include <fog_pars_vertex>\nvoid main(){vUv=uv;vec4 wp=modelMatrix*vec4(position,1.);vW=wp.xyz;vec4 mvPosition=viewMatrix*wp;gl_Position=projectionMatrix*mvPosition;\n#include <fog_vertex>\n}',
+     fragmentShader:`uniform float uTime;uniform vec3 uSun,uSunC;varying vec2 vUv;varying vec3 vW;${GLN}
+     #include <fog_pars_fragment>
+     float wv(vec2 q){return vn(q+uTime*.12)+vn(q*2.3-uTime*.17)*.5+vn(q*5.1+uTime*.3)*.2;}
+     void main(){float r=length(vUv-.5)*2.;vec3 V=normalize(cameraPosition-vW);vec2 q=vW.xz*.8;float e=.03,h0=wv(q);
+      vec3 N=normalize(vec3((wv(q+vec2(e,0.))-h0)/e*.05,1.,(wv(q+vec2(0.,e))-h0)/e*.05));
+      float F=pow(1.-max(dot(N,V),0.),4.)*.8+.05;
+      vec3 deep=vec3(.0,.3,.4),mid=vec3(.02,.72,.7),rim=vec3(.6,.97,.84);
+      vec3 col=mix(deep,mid,smoothstep(.0,.8,r));col=mix(col,rim,smoothstep(.78,1.,r)*.75);col+=vec3(.0,.2,.15)*vn(vUv*9.+uTime*.05);
+      vec3 R=reflect(-V,N);float sd=pow(max(dot(normalize(R.xz+1e-4),normalize(uSun.xz)),0.),2.);
+      vec3 sky=mix(vec3(.42,.38,.66),vec3(1.,.58,.3),sd)*(.55+.45*clamp(R.y*3.,0.,1.));
+      col=mix(col,sky,F);
+      float sp=max(dot(R,uSun),0.);col+=uSunC*(pow(sp,120.)*5.+pow(sp,16.)*.3);
+      col+=mid*.22;gl_FragColor=vec4(col,1.);
+      #include <fog_fragment>
+     }`});lakeM.uniforms.uTime=uTime;
+   for(const [x,z,r] of HOT){const y=heightRaw(x,z,true)-.14,d=new THREE.Mesh(new THREE.CircleGeometry(r,48),lakeM);d.rotation.x=-Math.PI/2;d.position.set(x,y,z);scene.add(d);
      const rg=new THREE.Mesh(new THREE.RingGeometry(r-.05,r+1.0,48,2),rimM);rg.rotation.x=-Math.PI/2;rg.position.set(x,y+.015,z);rg.receiveShadow=true;scene.add(rg)}
    const mudM=new THREE.ShaderMaterial({uniforms:THREE.UniformsUtils.merge([THREE.UniformsLib.fog,{uTime:{value:0},uSunC:{value:SUNC}}]),fog:true,
      vertexShader:'varying vec2 vUv;\n#include <fog_pars_vertex>\nvoid main(){vUv=uv;vec4 mvPosition=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mvPosition;\n#include <fog_vertex>\n}',
@@ -820,7 +853,7 @@ async function build(){
    for(const [x,z] of VENTS)for(let k=0;k<(touch?40:70);k++)src.push([x+rr(-.2,.2),z+rr(-.2,.2),heightAt(x,z)+.2,rr(.7,1.4)]);
    const N=src.length,aS=new Float32Array(N*4),aB=new Float32Array(N*2);src.forEach((s,i)=>{aS.set([s[0],s[1],R(),rr(.4,1)],i*4);aB.set([s[2],s[3]],i*2)});
    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(N*3),3));g.setAttribute('aS',new THREE.BufferAttribute(aS,4));g.setAttribute('aB',new THREE.BufferAttribute(aB,2));
-   steamMat=new THREE.ShaderMaterial({uniforms:THREE.UniformsUtils.merge([THREE.UniformsLib.fog,{uTime:{value:0},uWind:{value:WIND},uCol:{value:new THREE.Color(1.5,1.48,1.42)}}]),transparent:true,depthWrite:false,fog:true,
+   steamMat=new THREE.ShaderMaterial({uniforms:THREE.UniformsUtils.merge([THREE.UniformsLib.fog,{uTime:{value:0},uWind:{value:WIND},uCol:{value:new THREE.Color(1.7,1.3,1.0)}}]),transparent:true,depthWrite:false,fog:true,
      vertexShader:`uniform float uTime;uniform vec2 uWind;attribute vec4 aS;attribute vec2 aB;varying float vA;
      #include <fog_pars_vertex>
      void main(){float L=6.5,t=fract(uTime*aS.w/L+aS.z);vec3 p=vec3(aS.x,aB.x+t*L*aB.y,aS.y);p.xz+=uWind*t*t*4.*aB.y+vec2(sin(uTime*.5+aS.z*20.),cos(uTime*.4+aS.z*13.))*t*.9;
@@ -1361,7 +1394,7 @@ const start=$('start');
 let started=false;
 start.addEventListener('click',()=>{if(!ready)return;started=true;perf.t=0;perf.n=0;perf.since=0;netStart();start.style.opacity=0;setTimeout(()=>start.remove(),1400);startAudio()});
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight);bloom.setSize(innerWidth/2,innerHeight/2)});
-let ready=false;const clock=new THREE.Clock(),tv=new V3(),sv=new V3(),eu=new THREE.Euler(),FOGF=new THREE.Color(0xb2cbe3),FOGL=new THREE.Color(0xb8d0e6),FOGT=new THREE.Color(0xc4cfdc);
+let ready=false;const clock=new THREE.Clock(),tv=new V3(),sv=new V3(),eu=new THREE.Euler(),FOGF=new THREE.Color(0xb08aa0),FOGL=new THREE.Color(0xb58fa6),FOGT=new THREE.Color(0xc29a96);
 let fogD=.0165,vis=0;
 let audAcc=0;
 function loop(){
