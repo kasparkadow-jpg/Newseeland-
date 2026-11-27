@@ -118,8 +118,22 @@ const grade=new ShaderPass({uniforms:{tDiffuse:{value:null},uTime:{value:0},uUnd
   c=mix(c*vec3(.94,1.,1.02),c*vec3(1.05,1.,.9),smoothstep(.25,.85,l));
   c=mix(c,c*vec3(.55,.92,.86)+vec3(0.,.025,.03),uUnder*.75);c*=1.-dot(q,q)*(.7+uUnder*.6);c+=(fract(sin(dot(gl_FragCoord.xy+uTime,vec2(12.9898,78.233)))*43758.5453)-.5)/150.;gl_FragColor=vec4(c,1.);}`});
 composer.addPass(grade);
-let HQ=true;
-$('qual').addEventListener('click',e=>{e.stopPropagation();HQ=!HQ;rays.enabled=HQ;bloom.enabled=HQ;PR=HQ?Math.min(devicePixelRatio,touch?1.3:1.6):.9;renderer.setPixelRatio(PR);composer.setPixelRatio(PR);composer.setSize(innerWidth,innerHeight);$('qual').textContent='Qualität: '+(HQ?'Hoch':'Schnell')});
+// Qualitätsstufen: 0 Schnell · 1 Mittel · 2 Hoch (Standard auf Touch-Geräten: Mittel, schaltet bei zu wenig FPS selbst herunter)
+const QN=['Schnell','Mittel','Hoch'];
+let QL=touch?1:2,frameN=0,cellR=70,shadowEvery=1,waterEvery=1,fpsTxt='';
+function setQuality(l){
+  QL=l;const hi=l===2;rays.enabled=hi;bloom.enabled=hi;
+  PR=[.75,1,Math.min(devicePixelRatio,touch?1.3:1.6)][l];
+  const ms=[0,2,touch?2:4][l];composer.renderTarget1.samples=ms;composer.renderTarget2.samples=ms;
+  renderer.setPixelRatio(PR);composer.setPixelRatio(PR);composer.setSize(innerWidth,innerHeight);
+  cellR=[46,58,70][l];shadowEvery=[3,2,1][l];waterEvery=[3,2,1][l];
+  if(typeof sunL!=='undefined'){const S=[1024,1024,touch?2048:4096][l];if(sunL.shadow.mapSize.x!==S){sunL.shadow.mapSize.set(S,S);if(sunL.shadow.map){sunL.shadow.map.dispose();sunL.shadow.map=null}}}
+  $('qual').textContent='Qualität: '+QN[l]+fpsTxt;
+}
+$('qual').addEventListener('click',e=>{e.stopPropagation();perf.lock=true;setQuality((QL+2)%3)});
+window.setQuality=setQuality;
+const perf={t:0,n:0,since:0,lock:false};
+let ql0=new URLSearchParams(location.search).get('q');if(ql0!==null&&+ql0>=0&&+ql0<=2){QL=+ql0;perf.lock=true}
 
 // ================= Texturen =================
 function normalFromHeight(H,size,strength){
@@ -274,6 +288,7 @@ scene.add(makeSky());
   const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(env,.04).texture}
 const sunL=new THREE.DirectionalLight(SUNC,3.4);sunL.castShadow=true;const SMS=touch?2048:4096;sunL.shadow.mapSize.set(SMS,SMS);
 Object.assign(sunL.shadow.camera,{left:-20,right:20,top:20,bottom:-20,near:1,far:120});sunL.shadow.camera.updateProjectionMatrix();
+renderer.shadowMap.autoUpdate=false;setQuality(QL);
 sunL.shadow.bias=-.0002;sunL.shadow.normalBias=.02;sunL.position.copy(sunDir).multiplyScalar(60);sunL.target.position.set(0,0,-2);
 scene.add(sunL,sunL.target,new THREE.HemisphereLight(0xa9c2bb,0x2a3320,.62));
 
@@ -636,6 +651,7 @@ async function build(){
 
   await step('Wasser und Wasserfall …',28);
   water=new Water(new THREE.PlaneGeometry(680,400),{color:0xb9d8cc,scale:17,flowDirection:new THREE.Vector2(.05,1),flowSpeed:.03,reflectivity:.04,textureWidth:touch?768:1024,textureHeight:touch?768:1024,normalMap0:wn0,normalMap1:wn1});
+  {const ob=water.onBeforeRender;water.onBeforeRender=function(...a){if(frameN%waterEvery===0)ob.apply(this,a)}}
   water.material.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace(/vec3 normal\s*=\s*normalize\([^;]*;/,m=>m+'\nfloat calm=mix(1.,.08,smoothstep(54.,92.,(cameraPosition-vToEye).z));normal=normalize(vec3(normal.x*calm,normal.y,normal.z*calm));')};
   water.rotation.x=-Math.PI/2;water.position.set(0,0,120);scene.add(water);
   let lipTop=0;for(let z=POOL.z;z>POOL.z-9;z-=.05)lipTop=Math.max(lipTop,heightAt(0,z));
@@ -1220,15 +1236,21 @@ netConnect();
 // ================= Schleife =================
 const start=$('start');
 let started=false;
-start.addEventListener('click',()=>{if(!ready)return;started=true;netStart();start.style.opacity=0;setTimeout(()=>start.remove(),1400);startAudio()});
+start.addEventListener('click',()=>{if(!ready)return;started=true;perf.t=0;perf.n=0;perf.since=0;netStart();start.style.opacity=0;setTimeout(()=>start.remove(),1400);startAudio()});
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight);bloom.setSize(innerWidth/2,innerHeight/2)});
 let ready=false;const clock=new THREE.Clock(),tv=new V3(),sv=new V3(),eu=new THREE.Euler(),FOGF=new THREE.Color(0x93a7a2),FOGL=new THREE.Color(0xa6b8c0),FOGT=new THREE.Color(0xb3b8b0);
 let fogD=.0165,vis=0;
+let audAcc=0;
 function loop(){
+  const nowMs=performance.now();frameN++;
+  if(perf.t){perf.n++;const el=nowMs-perf.t;perf.since+=el;
+    if(perf.since>=2500){const fps=perf.n*1000/perf.since;perf.n=0;perf.since=0;fpsTxt=' · '+Math.round(fps)+' fps';$('qual').textContent='Qualität: '+QN[QL]+fpsTxt;
+      if(started&&!perf.lock&&fps<24&&QL>0)setQuality(QL-1)}}
+  perf.t=nowMs;
   const dt=Math.min(clock.getDelta(),.05);uTime.value+=dt;grade.uniforms.uTime.value=uTime.value%100;
   if(ready){
-    movePlayer(dt);netUpdate(dt);updateAudio(dt);FALLS.sn.offset.y-=dt*.8;
-    for(const g of cellGroups.values()){const c=g.userData.c;g.visible=Math.hypot(P.x-c.x,P.z-c.z)<70}
+    movePlayer(dt);netUpdate(dt);audAcc+=dt;if(audAcc>.066){updateAudio(audAcc);audAcc=0}FALLS.sn.offset.y-=dt*.8;
+    for(const g of cellGroups.values()){const c=g.userData.c;g.visible=Math.hypot(P.x-c.x,P.z-c.z)<cellR}
     const lf=1-sm01((lakeD(P.x,P.z)-2)/22),tf=1-sm01((Math.hypot(P.x-THERM.x,P.z-THERM.z)-10)/14);
     const target=THREE.MathUtils.lerp(THREE.MathUtils.lerp(.0165,.0125,tf),.0016,lf);fogD+=(target-fogD)*Math.min(1,dt*.8);scene.fog.density=fogD;
     scene.fog.color.copy(FOGF).lerp(FOGT,tf).lerp(FOGL,lf);vis+=(lf-vis)*Math.min(1,dt*.8);
@@ -1261,7 +1283,7 @@ function loop(){
     for(let i=0;i<leafD.length;i++){const L=leafD[i],g=gustJS(L.x,L.z,uTime.value);if(L.y<heightAt(L.x,L.z)){if(R()<fo){L.x=P.x+rr(-9,9);L.z=P.z+rr(-9,9);L.y=P.y+rr(4,9)}else L.y=-50}
       L.ph+=dt*L.sp;L.y-=L.vy*dt*(.6+.4*Math.sin(L.ph));L.x+=(WIND.x*g*1.4+Math.sin(L.ph)*.35)*dt;L.z+=(WIND.y*g*1.4+Math.cos(L.ph*.8)*.35)*dt;
       tmpP.set(L.x,L.y,L.z);tmpQ.setFromEuler(eu.set(L.ph*1.3,L.ph,L.ph*.7));tmpM.compose(tmpP,tmpQ,tmpS.set(1,1,1));leaves.setMatrixAt(i,tmpM)}leaves.instanceMatrix.needsUpdate=true;
-    const tx=sunL.shadow.camera.right*2/sunL.shadow.mapSize.x*2;tv.set(Math.round(P.x/tx)*tx,0,Math.round(P.z/tx)*tx);sunL.target.position.copy(tv);sunL.position.copy(tv).addScaledVector(sunDir,60);
+    if(frameN%shadowEvery===0){const tx=sunL.shadow.camera.right*2/sunL.shadow.mapSize.x*2;tv.set(Math.round(P.x/tx)*tx,0,Math.round(P.z/tx)*tx);sunL.target.position.copy(tv);sunL.position.copy(tv).addScaledVector(sunDir,60);renderer.shadowMap.needsUpdate=true}
   }
   sv.copy(camera.position).addScaledVector(sunDir,1000).project(camera);
   const on=sv.z<1&&camera.getWorldDirection(tv).dot(sunDir)>0?(1-sm01((Math.max(Math.abs(sv.x),Math.abs(sv.y))-.9)/.6)):0;
