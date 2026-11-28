@@ -105,7 +105,7 @@ export function createFalls(scene, info, heightTex) {
     col = mix(col, vec3(.01, .07, .09), smoothstep(1.2, 2.5, depth).mul(.8));
     col = mix(col, sky, Fr);
     const dI = length(wp.xz.sub(vec2(endX, PC.z)));
-    const impact = smoothstep(7.0, 1.2, dI).mul(smoothstep(.3, .75, w2.add(w1.mul(.4))));
+    const impact = smoothstep(10.0, 1.0, dI).mul(smoothstep(.2, .65, w2.add(w1.mul(.5))));
     const trail = smoothstep(.62, .82, nz(vec3(wp.x.mul(1.3).sub(t.mul(.5)), 3.0, wp.z.mul(1.3)))).mul(smoothstep(11.0, 3.0, dI)).mul(.14);
     col = mix(col, vec3(.95, .95, .92), clamp(impact.mul(.85).add(trail), 0.0, 1.0));
     const sp = max(dot(Rv, sun.dirU), 0.0); col = col.add(sun.colU.mul(pow(sp, 140.0).mul(2.0)));
@@ -137,7 +137,7 @@ export function createFalls(scene, info, heightTex) {
 
   // ---- Schaum an Steinen im Bach ----
   { const Rr = rng(515), rp = [], tan = [];
-    for (let k = startB + 2; k < Math.min(creek.length - 2, startB + 14); k += 1) for (let c = 0; c < 4; c++) { if (Rr() < .65) continue; const p = creek[k], a = creek[k - 1], b = creek[k + 1]; let tx = b[0] - a[0], tz = b[1] - a[1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l; const off = (Rr() - .5) * 11, x = p[0] - tz * off, z = p[1] + tx * off, r = .7 + Rr() * Rr() * 1.0; rp.push([x, heightAt(x, z) + r * .3, z, r, p[2] + .62]); tan.push(Math.atan2(tx, tz)); }
+    for (let k = startB + 2; k < Math.min(creek.length - 2, startB + 14); k += 1) for (let c = 0; c < 4; c++) { if (Rr() < .65) continue; const p = creek[k], a = creek[k - 1], b = creek[k + 1]; let tx = b[0] - a[0], tz = b[1] - a[1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l; const off = (Rr() - .5) * 11, x = p[0] - tz * off, z = p[1] + tx * off, r = .7 + Rr() * Rr() * 1.0; rp.push([x, heightAt(x, z) + r * .3, z, r, p[2] + .62, Math.atan(Math.max(0, (a[2] - b[2]) / (l * 4.7))) ]); tan.push(Math.atan2(tx, tz)); }
     if (rp.length) {
       const rm = new THREE.InstancedMesh(pebbleGeo(2, .1, 21), new THREE.MeshStandardNodeMaterial({ color: 0xffffff, roughness: .7, emissive: 0x24221f }), rp.length);
       const m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), eu = new THREE.Euler(), V = new THREE.Vector3(), Sc = new THREE.Vector3(), cc = new THREE.Color();
@@ -146,24 +146,25 @@ export function createFalls(scene, info, heightTex) {
       const fg = new THREE.PlaneGeometry(1, 1); fg.rotateX(-Math.PI / 2);
       const fm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
       fm.colorNode = Fn(() => vec3(.93, .95, .95).mul(sun.colU.mul(.12).add(.88)))();
-      fm.opacityNode = Fn(() => { const u = uv().sub(.5), t = timeU, d = length(vec2(u.x.mul(1.6), u.y.mul(.8).add(.12)));
+      
+      fm.opacityNode = Fn(() => { const hh = positionWorld.y.sub(terrainH(positionWorld.xz)), above = smoothstep(2.2, 1.0, hh).mul(smoothstep(.05, .35, hh)); const u = uv().sub(.5), t = timeU, d = length(vec2(u.x.mul(1.6), u.y.mul(.8).add(.12)));
         const n = nz(vec3(u.x.mul(9.0), u.y.mul(5.0).add(t.mul(1.4)), 1.0)).mul(.6).add(nz(vec3(u.x.mul(21.0), u.y.mul(11.0).add(t.mul(2.4)), 4.0)).mul(.4));
-        return clamp(smoothstep(.62, .12, d).mul(smoothstep(.25, .65, n).mul(.9)).add(smoothstep(.1, .26, d).mul(smoothstep(.62, .3, d)).mul(.45)).mul(smoothstep(.5, .38, length(u))), 0.0, .9); })();
+        return clamp(smoothstep(.62, .12, d).mul(smoothstep(.25, .65, n).mul(.9)).add(smoothstep(.1, .26, d).mul(smoothstep(.62, .3, d)).mul(.45)).mul(smoothstep(.5, .38, length(u))).mul(above), 0.0, .9); })();
       const fi = new THREE.InstancedMesh(fg, fm, rp.length); fi.frustumCulled = false; fi.renderOrder = -7;
-      rp.forEach(([x, y, z, r, wl], i) => { eu.set(0, tan[i], 0); qq.setFromEuler(eu); const Ln = r * 5.5, Wd = r * 3.4; m4.compose(V.set(x + Math.sin(tan[i]) * Ln * .3, wl + .05, z + Math.cos(tan[i]) * Ln * .3), qq, Sc.set(Wd, 1, Ln)); fi.setMatrixAt(i, m4); });
+      rp.forEach(([x, y, z, r, wl, sl], i) => { eu.set(sl, tan[i], 0, 'YXZ'); qq.setFromEuler(eu); const Ln = r * 3.2, Wd = r * 2.6; m4.compose(V.set(x + Math.sin(tan[i]) * Ln * .3, wl + .05, z + Math.cos(tan[i]) * Ln * .3), qq, Sc.set(Wd, 1, Ln)); fi.setMatrixAt(i, m4); });
       scene.add(fi); }
   }
 
   // ---- Gischt am Aufprall ----
-  const r = rng(5), pos = [], seed = [], size_ = [], N = 40;
-  for (let i = 0; i < N; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * 4.5; pos.push(endX + Math.cos(a) * d * .8, L + .3, PC.z + Math.sin(a) * d); seed.push(r()); size_.push(3 + r() * 3); }
+  const r = rng(5), pos = [], seed = [], size_ = [], N = 110;
+  for (let i = 0; i < N; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * 6; pos.push(endX + Math.cos(a) * d * .8, L + .3, PC.z + Math.sin(a) * d); seed.push(r()); size_.push(3 + r() * 3); }
   const P = instancedBufferAttribute(new THREE.InstancedBufferAttribute(new Float32Array(pos), 3)), SD = instancedBufferAttribute(new THREE.InstancedBufferAttribute(new Float32Array(seed), 1)), SZ = instancedBufferAttribute(new THREE.InstancedBufferAttribute(new Float32Array(size_), 1));
   const mat = new THREE.SpriteNodeMaterial({ transparent: true, depthWrite: false });
   const phase = () => fract(timeU.mul(.16).add(SD));
   mat.positionNode = Fn(() => { const t = phase(); return P.add(vec3(t.mul(-3.0), t.mul(7.0), sin(SD.mul(30.0).add(timeU.mul(.6))).mul(t.mul(2.0)))); })();
   mat.scaleNode = Fn(() => vec2(SZ.mul(float(.5).add(phase().mul(1.2)))))();
   mat.colorNode = Fn(() => vec4(vec3(.9, .88, .88).mul(sun.colU.mul(.45).add(.55)), 1.0))();
-  mat.opacityNode = Fn(() => { const t = phase(), d = length(uv().sub(.5)).mul(2.0); return smoothstep(1.0, .1, d).mul(smoothstep(0.0, .1, t)).mul(float(1).sub(t)).mul(.07); })();
+  mat.opacityNode = Fn(() => { const t = phase(), d = length(uv().sub(.5)).mul(2.0); return smoothstep(1.0, .1, d).mul(smoothstep(0.0, .1, t)).mul(float(1).sub(t)).mul(.1); })();
   const sp = new THREE.Sprite(mat); sp.count = N; sp.frustumCulled = false; sp.renderOrder = 5; scene.add(sp);
   return { lvl: L };
 }
