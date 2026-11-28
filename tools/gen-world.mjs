@@ -237,7 +237,7 @@ for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
 }
 // Plunge-Pool: glatte Schüssel mit sanfter Böschung, Spiegel L
 for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-  const x = (i + .5) * CELL - HALF, z = (j + .5) * CELL - HALF, ddx = x - PC[0], d = Math.hypot(ddx > 0 ? ddx * .72 : ddx, z - PC[1]); if (d > RR * 1.6) continue;   // zur Felswand hin gestreckt: Wasser reicht bis an die Wand
+  const x = (i + .5) * CELL - HALF, z = (j + .5) * CELL - HALF, ddx = x - PC[0], d = Math.hypot(ddx > 0 ? ddx * .72 : ddx, z - PC[1]); if (d > RR * 1.6 || x > XB + 1) continue;   // nie in die Felswand schneiden   // zur Felswand hin gestreckt: Wasser reicht bis an die Wand
   const q = d / RR, rim = FlA(PC[0]) + 1.0, bowl = (L - 2.6) + (rim - (L - 2.6)) * sm(0, 1, q), o = j * N + i;
   if (q < 1.5) { const w = 1 - sm(1.0, 1.5, q); H[o] = Math.min(H[o], bowl) * w + H[o] * (1 - w) * 1 + (bowl < H[o] ? 0 : 0); if (bowl < H[o]) H[o] = H[o]; }
   if (q < 1) { H[o] = Math.min(H[o], bowl); COB[o] = Math.max(COB[o], 1 - sm(.7, 1, q)); }
