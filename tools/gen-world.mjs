@@ -225,6 +225,7 @@ for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
   const [d, bed] = creekD(x, z); if (d > 26) continue;
   const bank = bed + .35 + Math.max(0, d - 2.6) * .9, k = H[j * N + i];
   if (bank < k) H[j * N + i] = bank;
+  else if (d < 9) H[j * N + i] = k + (bed + .45 - k) * (1 - sm(3.2, 9, d));   // Hang talseitig anheben: flacher Bachlauf, Wasser schwebt nicht
 }
 console.log('Wasserfall: Kante', lip.map(v => v.toFixed(0)).join(','), 'Fuß', foot.map(v => v.toFixed(0)).join(','), 'Pool', poolC.map(v => v.toFixed(0)).join(','), 'Pegel', PL.toFixed(1));
 // Kleiner See Nr. 3: Becken nachträglich sauber einarbeiten (Gelände dort war fast eben -> Wasser wirkte weiß)

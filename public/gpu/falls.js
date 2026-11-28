@@ -21,7 +21,7 @@ export function createFalls(scene, info, heightTex) {
 
   // ---- Bachband (Teil A bis zur Kante, Teil B ab Pool) ----
   const ribbon = (from, to, hw) => {
-    const pos = [], uvs = [], foam = [], idx = []; let acc = 0;
+    const pos = [], uvs = [], foam = [], fade = [], idx = []; let acc = 0;
     for (let k = from; k <= to; k++) {
       const p = creek[k], a = creek[Math.max(0, k - 1)], b = creek[Math.min(creek.length - 1, k + 1)];
       let tx = b[0] - a[0], tz = b[1] - a[1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
@@ -30,11 +30,11 @@ export function createFalls(scene, info, heightTex) {
       const wid = hw * (1 + .35 * Math.sin(k * .37) + .25 * Math.sin(k * .11));
       const y = p[2] + .8;
       pos.push(p[0] - tz * wid, y, p[1] + tx * wid, p[0] + tz * wid, y, p[1] - tx * wid);
-      uvs.push(0, acc, 1, acc); const f = Math.min(1, slope * 3.2); foam.push(f, f);
+      const fd = Math.min(1, (k - from) / 5, (to - k) / 5); fade.push(fd, fd); uvs.push(0, acc, 1, acc); const f = Math.min(1, slope * 3.2); foam.push(f, f);
       if (k < to) { const i = (k - from) * 2; idx.push(i, i + 1, i + 2, i + 1, i + 3, i + 2); }
     }
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setAttribute('aFoam', new THREE.Float32BufferAttribute(foam, 1)); g.setIndex(idx);
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setAttribute('aFoam', new THREE.Float32BufferAttribute(foam, 1)); g.setAttribute('aFade', new THREE.Float32BufferAttribute(fade, 1)); g.setIndex(idx);
     return g;
   };
 
@@ -47,14 +47,14 @@ export function createFalls(scene, info, heightTex) {
     const ripple = flow(1.0).mul(.6).add(flow(2.3).mul(.4));
     const V = normalize(cameraPosition.sub(wp));
     const Nw = normalize(vec3(ripple.sub(.5).mul(.5), 1.0, flow(1.7).sub(.5).mul(.5)));
-    const Fr = pow(float(1).sub(max(dot(Nw, V), 0.0)), 5.0).mul(.4).add(.04);
-    const Rv = reflect(V.negate(), Nw), sky = min(reflFn(normalize(vec3(Rv.x, max(Rv.y, .02), Rv.z))), vec3(.75, .72, .76));
-    let col = mix(vec3(.26, .28, .21), vec3(.07, .17, .15), smoothstep(.04, .5, depth));   // flach: Kies/Moos, tiefer: grünlich dunkel
+    const Fr = pow(float(1).sub(max(dot(Nw, V), 0.0)), 5.0).mul(.3).add(.03);
+    const Rv = reflect(V.negate(), Nw), sky = min(reflFn(normalize(vec3(Rv.x, max(Rv.y, .02), Rv.z))), vec3(.42, .42, .46));
+    let col = mix(vec3(.2, .24, .17), vec3(.04, .13, .11), smoothstep(.04, .4, depth));   // flach: Kies/Moos, tiefer: grünlich dunkel
     col = mix(col, sky, Fr.mul(.6));
     const fm = attribute('aFoam', 'float');
     col = mix(col, vec3(.96, .95, .92), smoothstep(.55, .9, ripple.add(fm.mul(.6))).mul(.2).add(fm.mul(.1)).mul(float(1).sub(across.mul(.3))));
     const sp = max(dot(Rv, sun.dirU), 0.0); col = col.add(sun.colU.mul(pow(sp, 120.0).mul(5.0)));
-    return vec4(col, smoothstep(0.0, .07, depth).mul(smoothstep(1.0, .8, across)).mul(.92));
+    return vec4(col, smoothstep(0.0, .07, depth).mul(smoothstep(1.0, .8, across)).mul(.92).mul(attribute('aFade', 'float')));
   })();
   const addMesh = (g, m, ro = -9) => { const me = new THREE.Mesh(g, m); me.frustumCulled = false; me.renderOrder = ro; scene.add(me); return me; };
   addMesh(ribbon(0, Math.max(2, lipK - 1), 2.6), streamMat);
@@ -97,7 +97,7 @@ export function createFalls(scene, info, heightTex) {
     const w1 = nz(vec3(wp.x.mul(.7).add(t.mul(.3)), t.mul(.1), wp.z.mul(.7))), w2 = nz(vec3(wp.x.mul(2.1), t.mul(.35), wp.z.mul(2.1).sub(t.mul(.3))));
     const Nw = normalize(vec3(w1.sub(.5).mul(.3), 1.0, w2.sub(.5).mul(.3)));
     const Fr = pow(float(1).sub(max(dot(Nw, V), 0.0)), 5.0).mul(.2).add(.02), Rv = reflect(V.negate(), Nw);
-    const sky = min(reflFn(normalize(vec3(Rv.x, max(Rv.y, .02), Rv.z))), vec3(.7, .66, .72));
+    const sky = min(reflFn(normalize(vec3(Rv.x, max(Rv.y, .02), Rv.z))), vec3(.4, .4, .44));
     let col = mix(vec3(.1, .17, .11), vec3(.02, .1, .09), smoothstep(.1, 1.3, depth));      // flach: Kies/Moos, tiefer: dunkles Blaugrün
     col = mix(col, vec3(.015, .07, .09), smoothstep(1.4, 3.2, depth).mul(.8));
     col = mix(col, sky, Fr);
