@@ -9,7 +9,7 @@ const SCHEMES = {
   emerald: { rim: [.86, .8, .5], shallow: [.45, .9, .72], mid: [.04, .72, .78], center: [.01, .5, .7], deep: [.0, .32, .55], scale: 1.0 },
   teal: { rim: [.84, .8, .52], shallow: [.4, .88, .7], mid: [.04, .68, .72], center: [.0, .48, .62], deep: [.0, .3, .5], scale: .9 },
   pale: { rim: [.86, .82, .52], shallow: [.5, .9, .78], mid: [.14, .8, .84], center: [.03, .62, .78], deep: [.0, .42, .64], scale: 1.1 },
-  blue: { rim: [.2, .2, .2], shallow: [.04, .26, .46], mid: [.03, .17, .36], center: [.01, .09, .24], deep: [.005, .05, .15], scale: .18 },
+  blue: { rim: [.14, .3, .3], shallow: [.06, .36, .46], mid: [.03, .24, .44], center: [.01, .14, .34], deep: [.0, .07, .22], scale: .55 },
 };
 
 export function createWater(scene, info, heightTex) {
@@ -28,8 +28,8 @@ export function createWater(scene, info, heightTex) {
       If(water.lessThan(0.0).or(q.greaterThan(1.3)).or(cameraPosition.y.lessThan(py)), () => { Discard(); });   // nicht von unten ("Decke") und nur in Seenähe
       const V = normalize(cameraPosition.sub(wp));
       const t = timeU, e = float(.04);
-      const wv = (p2) => nz(vec3(p2.x.add(t.mul(.12)), t.mul(.05), p2.y)).add(nz(vec3(p2.x.mul(2.3).sub(t.mul(.17)), t.mul(.06), p2.y.mul(2.3).add(5.0))).mul(.5)).add(nz(vec3(p2.x.mul(5.1), t.mul(.2), p2.y.mul(5.1).sub(t.mul(.25)))).mul(.2));
-      const qq = wp.xz.mul(emerald ? .9 : .35), h0 = wv(qq), amp = emerald ? .1 : .16;
+      const wv = (p2) => nz(vec3(p2.x.add(t.mul(.12)), t.mul(.05), p2.y)).add(nz(vec3(p2.x.mul(2.3).sub(t.mul(.17)), t.mul(.06), p2.y.mul(2.3).add(5.0))).mul(.5)).add(nz(vec3(p2.x.mul(5.1), t.mul(.2), p2.y.mul(5.1).sub(t.mul(.25)))).mul(emerald ? .2 : .0));
+      const qq = wp.xz.mul(emerald ? .9 : .35), h0 = wv(qq), amp = emerald ? float(.1) : float(.05).div(float(1).add(length(wp.sub(cameraPosition)).mul(.02)));
       const Nw = normalize(vec3(wv(qq.add(vec2(e, 0.0))).sub(h0).div(e).mul(amp), 1.0, wv(qq.add(vec2(0.0, e))).sub(h0).div(e).mul(amp)));
       const F = pow(float(1).sub(max(dot(Nw, V), 0.0)), 5.0).mul(emerald ? .3 : .6).add(.02);
       const Rv = reflect(V.negate(), Nw), sky = min(reflFn(normalize(vec3(Rv.x, max(Rv.y, .02), Rv.z))), vec3(.85, .8, .85));
@@ -53,7 +53,7 @@ export function createWater(scene, info, heightTex) {
       const sp = max(dot(Rv, sun.dirU), 0.0);
       col = col.add(sun.colU.mul(pow(sp, 160.0).mul(2.5).add(pow(sp, 18.0).mul(.12))));
       if (emerald) col = col.add(col.mul(.12));                          // leuchtet von innen
-      return vec4(min(col, vec3(.95)), smoothstep(0.0, .12, water));
+      return vec4(min(col, vec3(.95)), emerald ? smoothstep(0.0, .12, water) : smoothstep(0.0, .12, water).mul(mix(float(.55), float(1.0), smoothstep(.2, 2.4, water))));
     })();
     return mat;
   };

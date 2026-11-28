@@ -93,3 +93,17 @@ export function rng(seed) { let a = seed | 0; return () => { a = a + 0x6D2B79F5 
 // Spielbereich (Rest der Karte bleibt als Kulisse sichtbar)
 export const PLAY = { x0: -2300, x1: 1850, z0: -1050, z1: 1700 };
 export const inPlay = (x, z, m = 0) => x > PLAY.x0 + m && x < PLAY.x1 - m && z > PLAY.z0 + m && z < PLAY.z1 - m;
+
+// Nur die sauren Emerald-Pools sind gesperrt; Blue Lake, Wasserfallbecken und Bach darf man betreten und darin schwimmen
+export function inPool(x, z, margin = 0) {
+  if (!info) return false;
+  for (const p of info.pools) { const dx = x - p.x, dz = z - p.z, c = Math.cos(p.rot), s = Math.sin(p.rot), u = (dx * c + dz * s) / p.a, v = (-dx * s + dz * c) / p.b; if (Math.hypot(u, v) < 1.02 + margin / Math.min(p.a, p.b)) return true; }
+  return false;
+}
+// Wasserspiegel an (x,z) oder null
+export function waterAt(x, z) {
+  if (!info) return null;
+  const b = info.blueLake; if (Math.hypot(x - b.x, z - b.z) < b.r * 1.15) { if (heightAt(x, z) < b.y) return b.y; }
+  const F = info.falls; if (F && F.pool.lvl && Math.hypot(x - F.pool.x, z - F.pool.z) < 15.5 && heightAt(x, z) < F.pool.lvl) return F.pool.lvl;
+  return null;
+}

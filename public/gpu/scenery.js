@@ -72,36 +72,29 @@ export function createTrail(scene, info) {
   const sm = mode.map((_, k) => { const c = [0, 0, 0]; for (let j = Math.max(0, k - 4); j <= Math.min(mode.length - 1, k + 4); j++) c[mode[j]]++; return c[2] >= 5 ? 2 : c[1] >= 5 ? 1 : 0; });
   const runs = [[], []]; let cur = null;
   for (let k = 0; k < pts.length; k++) { const m = sm[k]; if (m && cur && cur.m === m && k === cur.end + 1) { cur.end = k; } else { cur = m ? { m, start: k, end: k } : null; if (cur) runs[m - 1].push(cur); } }
-  // Bohlenweg
-  const bc = document.createElement('canvas'); bc.width = bc.height = 128; const b2 = bc.getContext('2d');
-  b2.fillStyle = '#585a58'; b2.fillRect(0, 0, 128, 128); b2.strokeStyle = '#2b2c2b'; b2.lineWidth = 2; for (let i = 0; i < 128; i += 8) { b2.beginPath(); b2.moveTo(0, i); b2.lineTo(128, i); b2.stroke(); } for (let i = 0; i < 128; i += 16) { b2.beginPath(); b2.moveTo(i, 0); b2.lineTo(i, 128); b2.stroke(); }
+  // Bohlenweg aus alten, grauen Holzlatten: quer liegende Bretter mit Maserung, Fugen, Nägeln
+  const bc = document.createElement('canvas'); bc.width = 256; bc.height = 256; const b2 = bc.getContext('2d');
+  { const rr = (() => { let a = 7; return () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; }; })(); const rows = 8, hh = 256 / rows;
+    b2.fillStyle = '#1b1814'; b2.fillRect(0, 0, 256, 256);
+    for (let r = 0; r < rows; r++) {
+      const y0 = r * hh, tone = 88 + rr() * 38, warm = rr() * 14; b2.fillStyle = `rgb(${tone + warm},${tone + warm * .6},${tone - 6})`; b2.fillRect(0, y0 + 2, 256, hh - 4);
+      for (let k = 0; k < 26; k++) { const yy = y0 + 3 + rr() * (hh - 6); b2.strokeStyle = `rgba(${40 + rr() * 30},${34 + rr() * 24},${28 + rr() * 20},${.25 + rr() * .35})`; b2.lineWidth = .6 + rr() * 1.3; b2.beginPath(); b2.moveTo(0, yy); b2.bezierCurveTo(70, yy + (rr() - .5) * 3, 170, yy + (rr() - .5) * 3, 256, yy + (rr() - .5) * 2); b2.stroke(); }
+      if (rr() < .55) { const kx = 20 + rr() * 216, ky = y0 + hh / 2 + (rr() - .5) * 6; b2.fillStyle = 'rgba(40,30,22,.55)'; b2.beginPath(); b2.ellipse(kx, ky, 5 + rr() * 4, 2.5 + rr() * 1.5, 0, 0, 7); b2.fill(); }
+      b2.fillStyle = 'rgba(30,26,22,.8)'; for (const nx of [14, 242]) { b2.beginPath(); b2.arc(nx, y0 + hh / 2, 1.8, 0, 7); b2.fill(); }
+    } }
   const bt = new THREE.CanvasTexture(bc); bt.wrapS = bt.wrapT = THREE.RepeatWrapping; bt.colorSpace = THREE.SRGBColorSpace; bt.anisotropy = 8;
-  const bwMat = new THREE.MeshStandardNodeMaterial({ map: bt, roughness: .6, metalness: .2, emissive: 0x2c2d2b });
-  const rail = new THREE.MeshStandardNodeMaterial({ color: 0x4a3a2c, roughness: .95, emissive: 0x241b14 });
+  const bwMat = new THREE.MeshStandardNodeMaterial({ map: bt, roughness: 1, emissive: 0x2e2a24 });
+  const rail = new THREE.MeshStandardNodeMaterial({ color: 0x6b5e4e, roughness: 1, emissive: 0x2a241d });
   const dark = new THREE.MeshBasicNodeMaterial({ color: 0x0b0a09 });
   let nWalk = 0;
   for (const r of runs[0]) {
     if (r.end - r.start < 10) continue; const line = pts.slice(r.start, r.end + 1).filter((_, i) => i % 2 === 0);
-    const g = ribbon(line, .75, .3, 2); const uvs = g.attributes.uv; for (let i = 0; i < uvs.count; i++) uvs.setXY(i, uvs.getX(i) * 1.5, uvs.getY(i) * .7);
+    const g = ribbon(line, .72, .26, 2); const uvs = g.attributes.uv; for (let i = 0; i < uvs.count; i++) uvs.setXY(i, uvs.getX(i), uvs.getY(i) / 1.15);
     const m = new THREE.Mesh(g, bwMat); m.frustumCulled = false; scene.add(m);
     const sh = new THREE.Mesh(ribbon(line, .62, .14, 2), dark); sh.frustumCulled = false; scene.add(sh);     // dunkler Spalt unter dem Steg
-    for (const sg of [-1, 1]) { const edge = line.map((p, i) => { const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [p[0] - (b[1] - a[1]) / l * .78 * sg, p[1] + (b[0] - a[0]) / l * .78 * sg]; }); const e = new THREE.Mesh(ribbon(edge, .05, .36, 2), rail); e.frustumCulled = false; scene.add(e); }
+    for (const sg of [-1, 1]) { const edge = line.map((p, i) => { const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [p[0] - (b[1] - a[1]) / l * .78 * sg, p[1] + (b[0] - a[0]) / l * .78 * sg]; }); const e = new THREE.Mesh(ribbon(edge, .07, .3, 2), rail); e.frustumCulled = false; scene.add(e); }
     nWalk += line.length;
   }
-  // Treppen
-  const steps = []; for (const r of runs[1]) { if (r.end - r.start < 6) continue; for (let k = r.start; k < r.end; k += 1) { const a = pts[Math.max(0, k - 1)], b = pts[Math.min(pts.length - 1, k + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; steps.push([pts[k][0], pts[k][1], Math.atan2((b[0] - a[0]) / l, (b[1] - a[1]) / l)]); } }
-  const n = Math.min(steps.length, 3500);
-  if (n) {
-    const tread = new THREE.InstancedMesh(new THREE.BoxGeometry(1.9, .3, 1), new THREE.MeshStandardNodeMaterial({ color: 0x9a948a, roughness: 1, emissive: 0x77736a }), n);
-    const beam = new THREE.InstancedMesh(new THREE.BoxGeometry(2.05, .24, .14), new THREE.MeshStandardNodeMaterial({ color: 0x6b5238, roughness: .95, emissive: 0x4d3b2a }), n);
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
-    let last = -9;
-    for (let i = 0; i < n; i++) {
-      const [x, z, ang] = steps[i]; q.setFromAxisAngle(up, ang); const y = heightAt(x, z);
-      m.compose(new THREE.Vector3(x, y - .06, z), q, one); tread.setMatrixAt(i, m);
-      m.compose(new THREE.Vector3(x - Math.sin(ang) * .5, y + .04, z - Math.cos(ang) * .5), q, one); beam.setMatrixAt(i, m);
-    }
-    tread.count = beam.count = n; tread.frustumCulled = beam.frustumCulled = false; scene.add(tread, beam);
-  }
+  const n = 0;
   return { walk: nWalk, steps: n };
 }

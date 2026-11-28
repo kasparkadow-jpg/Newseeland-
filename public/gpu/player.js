@@ -1,5 +1,5 @@
 // Spielersteuerung: gehen/rennen auf dem Höhenfeld, Maus-/Touch-Blick, Seen sind gesperrt
-import { heightAt, slopeAt, inLake, inWorld, inPlay, W } from './world.js';
+import { heightAt, slopeAt, inPool, inWorld, inPlay, waterAt, W } from './world.js';
 
 export class Player {
   constructor(dom, hudHint) {
@@ -39,12 +39,13 @@ export class Player {
     const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
     const mx = cy * ix + sy * iz, mz = -sy * ix + cy * iz;     // Welt-Richtung
     const here = slopeAt(this.x, this.z);
-    let sp = (run ? 6.4 : 3.1) * (1 - Math.min(.55, here * .55));
+    const wl = waterAt(this.x, this.z), gnd0 = heightAt(this.x, this.z), depth = wl != null ? wl - gnd0 : 0, swim = depth > 1.3;
+    let sp = (run ? 9.0 : 4.0) * (1 - Math.min(.55, here * .55)) * (swim ? .5 : depth > .25 ? .75 : 1);
     this.moving = l > .05;
     if (this.moving) {
       const step = sp * dt;
       const tx = this.x + mx * step, tz = this.z + mz * step;
-      const ok = (x, z) => inWorld(x, z, 40) && inPlay(x, z) && !inLake(x, z, 1.2) && slopeAt(x, z) < 1.55;
+      const ok = (x, z) => inWorld(x, z, 40) && inPlay(x, z) && !inPool(x, z, 1.2) && slopeAt(x, z) < 1.55;
       if (ok(tx, tz)) { this.x = tx; this.z = tz; }
       else if (ok(tx, this.z)) this.x = tx; else if (ok(this.x, tz)) this.z = tz;
       this.bob += step * (run ? 2.3 : 2.0); this.stepAcc += step;
@@ -52,7 +53,15 @@ export class Player {
     }
     this.speed = this.moving ? sp : 0; this.runFlag = run;
     const gy = heightAt(this.x, this.z) + this.eye;
-    this.y += (gy - this.y) * Math.min(1, dt * 14);
-    this.camY = this.y + (this.moving ? Math.sin(this.bob * 3.1) * .035 * (run ? 1.4 : 1) : 0);
+    if (swim) {
+      // Schwimmen/Tauchen: Blickrichtung bestimmt, ob man abtaucht oder auftaucht
+      const fwd = -iz; this.y += Math.sin(this.pitch) * Math.max(0, fwd) * sp * dt * 1.2;
+      if (this.y < wl - .5 && !(fwd > .1 && this.pitch < -.1)) this.y += .35 * dt;                 // leichter Auftrieb
+      this.y = Math.max(gnd0 + .5, Math.min(wl + .1, this.y)); this.camY = this.y;
+    } else {
+      this.y += (gy - this.y) * Math.min(1, dt * 14);
+      this.camY = this.y + (this.moving ? Math.sin(this.bob * 3.1) * .035 * (run ? 1.4 : 1) : 0);
+    }
+    this.waterLevel = wl; this.swimming = swim; this.underwater = wl != null && this.camY < wl - .03;
   }
 }

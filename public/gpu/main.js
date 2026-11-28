@@ -9,6 +9,7 @@ import { createWater } from './water.js';
 import { createFalls } from './falls.js';
 import { createScenery, createTrail } from './scenery.js';
 import { createForest } from './forest.js';
+import { createFish } from './fish.js';
 import { Flora, floraQ } from './flora.js';
 import { createProps } from './props.js';
 import { createSteam } from './steam.js';
@@ -69,6 +70,7 @@ async function boot() {
   const terrain = createTerrain(scene, data);
   createWater(scene, data.info, data.heightTex);
   createFalls(scene, data.info, data.heightTex);
+  const fishUpdate = params.has("nofish") ? (() => { }) : createFish(scene, data.info);
   createScenery(scene, data.info);
   console.log('Wald', JSON.stringify(createForest(scene, data.info)));
   const trailInfo = createTrail(scene, data.info); console.log('Wanderweg', JSON.stringify(trailInfo));
@@ -114,7 +116,7 @@ async function boot() {
   const scenePass = pass(scene, camera);
   const scenePassColor = scenePass.getTextureNode('output');
   // Lichtstrahlen: helle Bildpunkte (Sonne, Wolkenränder) werden radial zur Sonne verschmiert -> Strahlen durch Wolkenlücken
-  const sunUV = uniform(new THREE.Vector2(.5, .5)), sunW = uniform(0), sunVis = uniform(0), aspectU = uniform(1.6), flareT = uniform(0);
+  const sunUV = uniform(new THREE.Vector2(.5, .5)), sunW = uniform(0), sunVis = uniform(0), aspectU = uniform(1.6), flareT = uniform(0), uwU = uniform(0), uwDepthU = uniform(0);
   function raysNode(N) {
     const toSun = sunUV.sub(uv()), jit = interleavedGradientNoise(screenCoordinate);
     let acc = vec3(0, 0, 0);
@@ -159,7 +161,10 @@ async function boot() {
     let o = scenePassColor;
     if (withBloom) o = o.add(bloom(scenePassColor, .3, .7, .9));
     if (rayN > 0) o = o.add(raysNode(rayN));
-    o = o.add(flareNode());
+    o = o.add(flareNode().mul(float(1).sub(uwU)));
+    // Unter Wasser: blaugrüner Schleier, mit der Tiefe dunkler, leichtes Wabern am Bildrand
+    const uwTint = vec3(.03, .27, .33).mul(float(1).sub(clamp(uwDepthU.mul(.12), 0.0, .75)));
+    o = mix(o, uwTint.add(o.mul(.28)), uwU.mul(.72));
     post.outputNode = o; post.needsUpdate = true;
   }
   const applyTier = (l) => {
@@ -195,6 +200,8 @@ async function boot() {
     camera.position.set(player.x, player.camY || player.y, player.z); camera.rotation.set(player.pitch, player.yaw, 0);
     sky.dome.position.copy(camera.position); terrain.update(camera.position); flora.update(camera.position, 2);
     updateSunUV();
+    uwU.value += ((player.underwater ? 1 : 0) - uwU.value) * Math.min(1, dt * 7); uwDepthU.value = player.underwater ? player.waterLevel - player.camY : 0;
+    fishUpdate(now / 1000);
     birds.update(now / 1000, dt);
     sunLight.position.copy(camera.position).addScaledVector(sun.dir, 300); sunLight.target.position.copy(camera.position);
     net.update(dt, { x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch });
@@ -222,10 +229,19 @@ async function boot() {
     last = performance.now(); ft = last; fc = 0;
   };
   $('go').addEventListener('click', start);
+  // Schnellreise: Orte-Menü
+  { const TP = [['Emerald Lakes', 430, -326, 2.83], ['Red Crater', 215, -380, 2.2], ['Blue Lake', 1262, -610, 1.5], ['Central Crater', 715, -360, 0.5], ['South Crater', -395, -140, 2.5], ['Taranaki Falls', -1968, 372, -1.2]];
+    const box = document.createElement('div'); box.style.cssText = 'position:fixed;top:calc(max(12px,env(safe-area-inset-top)) + 54px);right:12px;z-index:6;text-align:right;font:inherit;display:none';
+    const btn = document.createElement('button'); btn.className = 'ui'; btn.textContent = 'Orte ▾'; btn.style.cssText = 'padding:9px 16px;min-height:42px;border-radius:999px;border:1px solid #ffffff55;background:#0007;color:#fff;font:inherit;font-size:15px';
+    const list = document.createElement('div'); list.style.cssText = 'display:none;margin-top:8px;background:#000c;border:1px solid #ffffff44;border-radius:14px;overflow:hidden;min-width:190px';
+    for (const [n, x, z, yaw] of TP) { const it = document.createElement('div'); it.textContent = n; it.style.cssText = 'padding:12px 16px;color:#fff;font-size:15px;border-bottom:1px solid #ffffff22;cursor:pointer;text-align:left'; it.addEventListener('click', () => { player.spawn(x, z, yaw); player.pitch = .05; list.style.display = 'none'; }); list.appendChild(it); }
+    btn.addEventListener('click', () => { list.style.display = list.style.display === 'none' ? 'block' : 'none'; });
+    box.append(btn, list); document.body.appendChild(box);
+    const showBox = () => { box.style.display = 'block'; }; $('go').addEventListener('click', showBox); if (TEST) showBox(); }
   if (TEST) { started = true; $('start').style.display = 'none'; }
 
   // ---------- Test-Werkzeug (Einzelbilder ohne Bildschirm) ----------
-  window.__view = (x, z, yaw, pitch, up) => { player.x = x; player.z = z; player.yaw = yaw; player.pitch = pitch || 0; player.y = (up > 0 ? up : heightAt(x, z) + 1.7); player.camY = player.y; camera.position.set(x, player.y, z); camera.rotation.set(player.pitch, yaw, 0); sky.dome.position.copy(camera.position); terrain.update(camera.position); for (let k = 0; k < 60; k++) flora.update(camera.position, 40); for (let k = 0; k < 60; k++) updateSunUV(); };
+  window.__view = (x, z, yaw, pitch, up) => { player.x = x; player.z = z; player.yaw = yaw; player.pitch = pitch || 0; player.y = (up > 0 ? up : heightAt(x, z) + 1.7); player.camY = player.y; camera.position.set(x, player.y, z); camera.rotation.set(player.pitch, yaw, 0); sky.dome.position.copy(camera.position); terrain.update(camera.position); for (let k = 0; k < 60; k++) flora.update(camera.position, 40); for (let k = 0; k < 60; k++) updateSunUV(); player.update(.0001); camera.position.y = player.camY; uwU.value = player.underwater ? 1 : 0; uwDepthU.value = player.underwater ? player.waterLevel - player.camY : 0; fishUpdate(5); };
   window.__shot = async (w = 800, h = 450) => {
     const rt = new THREE.RenderTarget(w, h, { type: THREE.UnsignedByteType, depthBuffer: true });
     camera.aspect = w / h; camera.updateProjectionMatrix(); updateSunUV();
