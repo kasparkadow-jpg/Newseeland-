@@ -28,7 +28,7 @@ export function createFalls(scene, info, heightTex) {
       if (k > from) acc += Math.hypot(p[0] - creek[k - 1][0], p[1] - creek[k - 1][1]);
       const slope = Math.max(0, (a[2] - b[2]) / (l || 1));
       const wid = hw * (1 + .35 * Math.sin(k * .37) + .25 * Math.sin(k * .11));
-      const y = p[2] + .8;
+      const y = p[2] + .62;
       pos.push(p[0] - tz * wid, y, p[1] + tx * wid, p[0] + tz * wid, y, p[1] - tx * wid);
       const fd = Math.min(1, (k - from) / 5, (to - k) / 5); fade.push(fd, fd); uvs.push(0, acc, 1, acc); const f = Math.min(1, slope * 3.2); foam.push(f, f);
       if (k < to) { const i = (k - from) * 2; idx.push(i, i + 1, i + 2, i + 1, i + 3, i + 2); }
@@ -58,17 +58,17 @@ export function createFalls(scene, info, heightTex) {
   })();
   const addMesh = (g, m, ro = -9) => { const me = new THREE.Mesh(g, m); me.frustumCulled = false; me.renderOrder = ro; scene.add(me); return me; };
   addMesh(ribbon(0, Math.max(2, lipK - 1), 2.6), streamMat);
-  let startB = footK; while (startB < creek.length - 2 && Math.hypot(creek[startB][0] - poolC.x, creek[startB][1] - poolC.z) < 15) startB++;
+  let startB = footK; while (startB < creek.length - 2 && Math.hypot(creek[startB][0] - poolC.x, creek[startB][1] - poolC.z) < 11) startB++;
   addMesh(ribbon(startB, creek.length - 1, 3.4), streamMat);
 
   // ---- Wasserfall: zwei Schleier, die der Felskante folgen (Hauptstrahl + breiter, dünner Schleier) ----
   const curtain = (hw, zoff, seed, speed) => {
-    const lipX = F.x + 6, dx = poolC.x - lipX, n = 64, pos = [], uvs = [], idx = [], z0 = F.z + zoff, z1 = footP[1] + zoff;
+    const lipX = F.x + 6, endX = poolC.x + 5, n = 64, pos = [], uvs = [], idx = [], z0 = F.z + zoff, z1 = poolC.z + zoff;
     for (let i = 0; i <= n; i++) {
-      const s = i / n, x = lipX - Math.abs(dx) * .72 * s, z = z0 + (z1 - z0) * s;
+      const s = i / n, x = lipX + (endX - lipX) * s, z = z0 + (z1 - z0) * s;
       let y = heightAt(x, z) + .45 + .25 * Math.sin(s * 9 + seed); y = Math.max(y, footY - .1);
       // jede Seite folgt dem Gelände (Fels), nie schwebend oder im Boden
-      const yl = Math.max(heightAt(x, z - hw) + .4, footY - .1), yr = Math.max(heightAt(x, z + hw) + .4, footY - .1), ym = Math.max(heightAt(x, z) + .5, footY - .1);
+      const fl = (F.pool.lvl ?? footY) + .15, yl = Math.max(heightAt(x, z - hw) + .4, fl), yr = Math.max(heightAt(x, z + hw) + .4, fl), ym = Math.max(heightAt(x, z) + .5, fl);
       pos.push(x, Math.max(yl, ym - .6), z - hw, x, Math.max(yr, ym - .6), z + hw); uvs.push(0, s, 1, s);
       if (i < n) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
     }
@@ -91,7 +91,7 @@ export function createFalls(scene, info, heightTex) {
 
   // ---- Plunge-Pool: dunkles, moosiges Becken, klar am Ufer ----
   const poolMat = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false });
-  const lvl = F.pool.lvl ?? footY - .25;
+  const lvl = (F.pool.lvl ?? footY - .45) + .27;
   poolMat.colorNode = Fn(() => {
     const wp = positionWorld, depth = wp.y.sub(.08).sub(terrainH(wp.xz));
     If(depth.lessThan(0.0).or(length(wp.xz.sub(vec2(poolC.x, poolC.z))).greaterThan(19.0)).or(cameraPosition.y.lessThan(lvl)), () => { Discard(); });
@@ -116,13 +116,13 @@ export function createFalls(scene, info, heightTex) {
 
   // ---- Felsbrocken und Sträucher um Becken und Bachbett ----
   const R = rng(91), rockPos = [], bushPos = [];
-  for (let a = 0; a < 400 && rockPos.length < 46; a++) {
+  for (let a = 0; a < 400 && rockPos.length < 26; a++) {
     const ang = R() * 6.283, d = 9 + R() * 17, x = poolC.x + Math.cos(ang) * d, z = poolC.z + Math.sin(ang) * d;
     if (x > F.x - 8) continue; if (Math.hypot(x - (poolC.x + 8), z - poolC.z) < 5) continue;
     rockPos.push([x, heightAt(x, z), z, .5 + R() * R() * 1.7]);
   }
   for (let k = lipK + 8; k < creek.length - 4 && rockPos.length < 90; k += 3) { const q = creek[k]; rockPos.push([q[0] + (R() - .5) * 9, q[2], q[1] + (R() - .5) * 9, .35 + R() * .8]); }
-  for (let a = 0; a < 300 && bushPos.length < 34; a++) {
+  for (let a = 0; a < 300 && bushPos.length < 0; a++) {
     const ang = R() * 6.283, d = 14 + R() * 20, x = poolC.x + Math.cos(ang) * d, z = poolC.z + Math.sin(ang) * d;
     if (x > F.x - 14) continue; const y = heightAt(x, z); if (y < footY + .3) continue; bushPos.push([x, y, z, .9 + R() * 1.4]);
   }
@@ -131,7 +131,7 @@ export function createFalls(scene, info, heightTex) {
   rockPos.forEach(([x, y, z, r], i) => { eu.set(R() * 3, R() * 6, R() * 3); qt.setFromEuler(eu); m4.compose(new THREE.Vector3(x, y + r * .15, z), qt, new THREE.Vector3(r * (1 + R() * .5), r * (.55 + R() * .4), r * (1 + R() * .4))); rocks.setMatrixAt(i, m4); { const moss = R() < .5; cc.setHSL(moss ? .26 : .07, moss ? .3 : .12, moss ? .1 + R() * .08 : .12 + R() * .1); } rocks.setColorAt(i, cc); });
   const shrubs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardNodeMaterial({ roughness: 1, emissive: 0x16240d }), bushPos.length);
   bushPos.forEach(([x, y, z, r], i) => { m4.compose(new THREE.Vector3(x, y + r * .4, z), qt.identity(), new THREE.Vector3(r * 1.3, r * .8, r * 1.3)); shrubs.setMatrixAt(i, m4); cc.setHSL(.24 + R() * .07, .4, .17 + R() * .08); shrubs.setColorAt(i, cc); });
-  rocks.frustumCulled = shrubs.frustumCulled = false; scene.add(rocks, shrubs);
+  rocks.frustumCulled = false; scene.add(rocks);
 
   // ---- Gischt am Fuß ----
   const r = rng(5), pos = [], seed = [], size_ = [], N = 48;
