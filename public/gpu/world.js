@@ -98,6 +98,7 @@ export const inPlay = (x, z, m = 0) => x > PLAY.x0 + m && x < PLAY.x1 - m && z >
 export function inPool(x, z, margin = 0) {
   if (!info) return false;
   for (const p of info.pools) { const dx = x - p.x, dz = z - p.z, c = Math.cos(p.rot), s = Math.sin(p.rot), u = (dx * c + dz * s) / p.a, v = (-dx * s + dz * c) / p.b; if (Math.hypot(u, v) < 1.02 + margin / Math.min(p.a, p.b)) return true; }
+  if (info && info.creek) { const C = info.creek; for (let k = 0; k < C.length; k++) { const dx = x - C[k][0]; if (dx > 7 || dx < -7) continue; if (Math.hypot(dx, z - C[k][1]) < 6.5) return true; } }
   return false;
 }
 // Wasserspiegel an (x,z) oder null
@@ -112,5 +113,6 @@ export function waterAt(x, z) {
 export function wetSpot(x, z) {
   if (maskAt(x, z, 2) > .45) return true;
   const F = info && info.falls; if (F && F.pool && Math.hypot(x - F.pool.x, z - F.pool.z) < 21) return true;
+  if (info && info.creek) { const C = info.creek; for (let k = 0; k < C.length; k++) { const dx = x - C[k][0]; if (dx > 7 || dx < -7) continue; if (Math.hypot(dx, z - C[k][1]) < 6.5) return true; } }
   return false;
 }

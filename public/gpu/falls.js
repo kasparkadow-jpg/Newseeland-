@@ -47,9 +47,9 @@ export function createFalls(scene, info, heightTex) {
     const ripple = flow(1.0).mul(.6).add(flow(2.3).mul(.4));
     const V = normalize(cameraPosition.sub(wp));
     const Nw = normalize(vec3(ripple.sub(.5).mul(.5), 1.0, flow(1.7).sub(.5).mul(.5)));
-    const Fr = pow(float(1).sub(max(dot(Nw, V), 0.0)), 5.0).mul(.3).add(.03);
+    const Fr = pow(float(1).sub(max(dot(Nw, V), 0.0)), 5.0).mul(.18).add(.02);
     const Rv = reflect(V.negate(), Nw), sky = min(reflFn(normalize(vec3(Rv.x, max(Rv.y, .02), Rv.z))), vec3(.42, .42, .46));
-    let col = mix(vec3(.2, .24, .17), vec3(.04, .13, .11), smoothstep(.04, .4, depth));   // flach: Kies/Moos, tiefer: grünlich dunkel
+    let col = mix(vec3(.1, .17, .13), vec3(.02, .1, .1), smoothstep(.03, .3, depth));   // flach: Kies/Moos, tiefer: grünlich dunkel
     col = mix(col, sky, Fr.mul(.6));
     const fm = attribute('aFoam', 'float');
     col = mix(col, vec3(.96, .95, .92), smoothstep(.55, .9, ripple.add(fm.mul(.6))).mul(.2).add(fm.mul(.1)).mul(float(1).sub(across.mul(.3))));
@@ -58,7 +58,7 @@ export function createFalls(scene, info, heightTex) {
   })();
   const addMesh = (g, m, ro = -9) => { const me = new THREE.Mesh(g, m); me.frustumCulled = false; me.renderOrder = ro; scene.add(me); return me; };
   addMesh(ribbon(0, Math.max(2, lipK - 1), 4.2), streamMat);
-  let startB = footK; while (startB < creek.length - 2 && Math.hypot(creek[startB][0] - poolC.x, creek[startB][1] - poolC.z) < 11) startB++;
+  let startB = footK; while (startB < creek.length - 2 && Math.hypot(creek[startB][0] - poolC.x, creek[startB][1] - poolC.z) < 8) startB++;
   addMesh(ribbon(startB, creek.length - 1, 4.4), streamMat);
 
   // ---- Wasserfall: zwei Schleier, die der Felskante folgen (Hauptstrahl + breiter, dünner Schleier) ----
