@@ -55,7 +55,7 @@ export function createFalls(scene, info, heightTex) {
   addMesh(ribbon(startB, creek.length - 1, 1.9), streamMat);
 
   // ---- Wasserfall: zwei Schleier, die der Felswand folgen und im Becken eintauchen ----
-  const endX = PC.x + 3;
+  const endX = PC.x + 2;
   const curtain = (hw, zoff, seed, speed) => {
     const lipX = F.x + 6, n = 64, pos = [], uvs = [], idx = [], z0 = F.z + zoff, z1 = PC.z + zoff, fl = L + .05;
     for (let i = 0; i <= n; i++) {
@@ -79,7 +79,7 @@ export function createFalls(scene, info, heightTex) {
     })();
     return addMesh(g, m, -8);
   };
-  curtain(3.2, 0.0, 1.0, 1.0); curtain(4.2, 0.8, 3.7, .8);
+  curtain(2.6, 0.0, 1.0, 1.0); curtain(1.3, -3.6, 3.7, .8); curtain(1.5, 3.9, 5.2, .9); curtain(4.8, 0.5, 8.1, .7);
 
   // ---- Plunge-Pool ----
   const poolMat = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false });
@@ -105,18 +105,23 @@ export function createFalls(scene, info, heightTex) {
   addMesh(pg, poolMat, -9).position.set(PC.x, L + .03, PC.z);
 
   // ---- Kiesbett: runde Flusskiesel in Grau- und Brauntönen, einige größere Blöcke ----
-  const Rc = rng(2024), cp = [], bed0 = PC.x - 9, bed1 = PC.x - 52;
-  const idxs = []; for (let k = startB; k < creek.length && creek[k][0] > bed1; k++) idxs.push(k);
-  for (let a = 0; a < 30000 && cp.length < 3200 && idxs.length > 2; a++) {
-    const k = idxs[Math.floor(Rc() * (idxs.length - 1))], p = creek[k], q = creek[k + 1]; let tx = q[0] - p[0], tz = q[1] - p[1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
-    const off = (Rc() + Rc() + Rc() - 1.5) * 24, x = p[0] - tz * off, z = p[1] + tx * off;
-    if (x > bed0 || maskAt(x, z, 2) < .75) continue;
-    const big = Rc() < .03, r = big ? .35 + Rc() * .45 : .06 + Rc() * Rc() * .26; cp.push([x, heightAt(x, z), z, r]);
+  const Rc = rng(2024), cp = [], bed0 = PC.x - 8, bed1 = PC.x - 56;
+  const hs = (x, y) => { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); };
+  const vn = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy); return hs(xi, yi) * (1 - u) * (1 - v) + hs(xi + 1, yi) * u * (1 - v) + hs(xi, yi + 1) * (1 - u) * v + hs(xi + 1, yi + 1) * u * v; };
+  const nearCreek = (x, z) => { let d = 1e9; for (let k = startB; k < creek.length && creek[k][0] > bed1 - 6; k++) { const dx = x - creek[k][0]; if (dx > 8 || dx < -8) continue; d = Math.min(d, Math.hypot(dx, z - creek[k][1])); } return d; };
+  const push = (x, z, r) => { const el = 1 + Rc() * .6; cp.push([x, heightAt(x, z) - r * .3, z, r, el]); };
+  for (let a = 0; a < 60000 && cp.length < 3400; a++) {
+    const x = bed1 + Rc() * (bed0 - bed1), z = PC.z - 32 + Rc() * 70; if (maskAt(x, z, 2) < .75) continue;
+    const dc = nearCreek(x, z), patch = Math.pow(vn(x / 5.5, z / 5.5), 2) * 1.3 + Math.pow(vn(x / 17 + 9, z / 17), 2) * .5;
+    if (Rc() > Math.min(1, .08 + patch * (dc < 7 ? 1.4 : .8))) continue;
+    const big = Rc() < .018 * (1 + patch * 2), r = big ? .45 + Rc() * .6 : .05 + Math.pow(Rc(), 2.6) * .42;
+    push(x, z, r);
+    if (big) for (let c = 0; c < 6; c++) { const an = Rc() * 6.28, dd = r * (1.1 + Rc() * 1.6); push(x + Math.cos(an) * dd, z + Math.sin(an) * dd, .06 + Rc() * .2); }
   }
   if (cp.length) {
     const im = new THREE.InstancedMesh(rockGeo(1, .09, 31), new THREE.MeshStandardNodeMaterial({ color: 0xffffff, roughness: .9, emissive: 0x24221f, flatShading: true }), cp.length);
     const m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), eu = new THREE.Euler(), V = new THREE.Vector3(), Sc = new THREE.Vector3(), cc = new THREE.Color();
-    cp.forEach(([x, y, z, r], i) => { eu.set(Rc() * 3, Rc() * 6, Rc() * 3); qq.setFromEuler(eu); m4.compose(V.set(x, y + r * .1, z), qq, Sc.set(r * 1.2, r * .8, r)); im.setMatrixAt(i, m4); const t = Rc(); if (t < .65) cc.setHSL(.58, .04, .2 + Rc() * .22); else if (t < .92) cc.setHSL(.09, .1, .17 + Rc() * .12); else cc.setHSL(.05, .3, .22 + Rc() * .06); im.setColorAt(i, cc); });
+    cp.forEach(([x, y, z, r, el], i) => { eu.set(Rc() * 3, Rc() * 6, Rc() * 3); qq.setFromEuler(eu); m4.compose(V.set(x, y + r * .1, z), qq, Sc.set(r * el, r * (.6 + Rc() * .4), r * (.8 + Rc() * .4))); im.setMatrixAt(i, m4); const t = Rc(); if (t < .65) cc.setHSL(.58, .04, .2 + Rc() * .22); else if (t < .92) cc.setHSL(.09, .1, .17 + Rc() * .12); else cc.setHSL(.05, .3, .22 + Rc() * .06); im.setColorAt(i, cc); });
     im.frustumCulled = false; scene.add(im);
   }
 
