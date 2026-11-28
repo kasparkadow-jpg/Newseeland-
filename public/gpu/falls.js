@@ -1,6 +1,6 @@
 // Taranaki Falls: Bach über die Ebene, Wasserfall über die Lavakante, Plunge-Pool, Gischt
 import * as THREE from 'three/webgpu';
-import { Fn, float, vec2, vec3, vec4, sin, mix, smoothstep, clamp, dot, normalize, pow, max, reflect, min, positionWorld, cameraPosition, texture, mx_noise_float, If, Discard, uv, attribute, length, instancedBufferAttribute, fract, cos } from 'three/tsl';
+import { Fn, float, vec2, vec3, vec4, sin, abs, mix, smoothstep, clamp, dot, normalize, pow, max, reflect, min, positionWorld, cameraPosition, texture, mx_noise_float, If, Discard, uv, attribute, length, instancedBufferAttribute, fract, cos } from 'three/tsl';
 import { sun, timeU, buildSkyFn } from './sky.js';
 import { W, heightAt, rng } from './world.js';
 import { rockGeo } from './rocks.js';
@@ -59,7 +59,7 @@ export function createFalls(scene, info, heightTex) {
   const addMesh = (g, m, ro = -9) => { const me = new THREE.Mesh(g, m); me.frustumCulled = false; me.renderOrder = ro; scene.add(me); return me; };
   addMesh(ribbon(0, Math.max(2, lipK - 1), 4.2), streamMat);
   let startB = footK; while (startB < creek.length - 2 && creek[startB][0] > (F.pool.outX ?? -1e9) - 3) startB++;
-  addMesh(ribbon(startB, creek.length - 1, 2.6), streamMat);
+  addMesh(ribbon(startB, creek.length - 1, 1.8), streamMat);
 
   // ---- Wasserfall: zwei Schleier, die der Felskante folgen (Hauptstrahl + breiter, dünner Schleier) ----
   const curtain = (hw, zoff, seed, speed) => {
@@ -91,7 +91,7 @@ export function createFalls(scene, info, heightTex) {
 
   // ---- Kleiner Abfluss-Wasserfall vom Becken in den Bach ----
   if (F.pool.outX != null) {
-    const ox = F.pool.outX, oz = poolC.z + 1, top = (F.pool.lvl) + .2, bot = creek[startB][2] + .75, n = 14, pos = [], uvs = [], idx = [], hw = 2.6;
+    const ox = F.pool.outX, oz = poolC.z + 1, top = (F.pool.lvl) + .2, bot = creek[startB][2] + .75, n = 14, pos = [], uvs = [], idx = [], hw = 1.5;
     for (let i = 0; i <= n; i++) { const t = i / n, x = ox + 2.5 - 7.5 * t, y = top - (top - bot) * Math.pow(t, 1.6); pos.push(x, y, oz - hw * (1 + .15 * t), x, y, oz + hw * (1 + .15 * t)); uvs.push(0, t, 1, t); if (i < n) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx);
     const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false });
@@ -112,7 +112,7 @@ export function createFalls(scene, info, heightTex) {
   const lvl = (F.pool.lvl ?? footY - .45) + .27;
   poolMat.colorNode = Fn(() => {
     const wp = positionWorld, depth = wp.y.sub(.08).sub(terrainH(wp.xz));
-    If(depth.lessThan(0.0).or(length(wp.xz.sub(vec2(poolC.x, poolC.z))).greaterThan(19.0)).or(wp.x.lessThan(float((F.pool.outX ?? -1e9) - 0.5))).or(cameraPosition.y.lessThan(lvl)), () => { Discard(); });
+    If(depth.lessThan(0.0).or(length(wp.xz.sub(vec2(poolC.x, poolC.z))).greaterThan(19.0)).or(wp.x.lessThan(float((F.pool.outX ?? -1e9) - 0.5)).and(abs(wp.z.sub(float(poolC.z + 1))).lessThan(7.0))).or(cameraPosition.y.lessThan(lvl)), () => { Discard(); });
     const t = timeU, V = normalize(cameraPosition.sub(wp));
     const w1 = nz(vec3(wp.x.mul(.7).add(t.mul(.3)), t.mul(.1), wp.z.mul(.7))), w2 = nz(vec3(wp.x.mul(2.1), t.mul(.35), wp.z.mul(2.1).sub(t.mul(.3))));
     const Nw = normalize(vec3(w1.sub(.5).mul(.3), 1.0, w2.sub(.5).mul(.3)));
@@ -135,7 +135,7 @@ export function createFalls(scene, info, heightTex) {
   // ---- Felsbrocken und Sträucher um Becken und Bachbett ----
   const R = rng(91), rockPos = [], bushPos = [];
   for (let a = 0; a < 400 && rockPos.length < 26; a++) {
-    const ang = R() * 6.283, d = 9 + R() * 17, x = poolC.x + Math.cos(ang) * d, z = poolC.z + Math.sin(ang) * d;
+    const ang = R() * 6.283, d = 17 + R() * 12, x = poolC.x + Math.cos(ang) * d, z = poolC.z + Math.sin(ang) * d;
     if (x > F.x - 8) continue; if (Math.hypot(x - (poolC.x + 8), z - poolC.z) < 5) continue;
     rockPos.push([x, heightAt(x, z), z, .5 + R() * R() * 1.7]);
   }

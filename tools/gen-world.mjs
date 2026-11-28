@@ -216,8 +216,8 @@ const poolC = [lip[0] - 13, lip[1] + 3], PL = foot[2] - .45, poolBed = PL - 3.4;
 for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
   const x = (i + .5) * CELL - HALF, z = (j + .5) * CELL - HALF, d = Math.hypot(x - poolC[0], z - poolC[1]); if (d > 36) continue;
   if (x > poolC[0] + 8 && d > 13) continue;
-  const wob = 1 + .12 * Math.sin(Math.atan2(z - poolC[1], x - poolC[0]) * 3 + 1) + .05 * noise(x / 9, z / 9), q = d / (14.5 * wob);
-  const target = q < 1 ? PL - 3.4 * (1 - sm(.1, .95, q)) : PL + .65 - .25 * sm(1.4, 2.1, q), w = 1 - sm(1.6, 2.4, q);
+  const wob = 1 + .05 * Math.sin(Math.atan2(z - poolC[1], x - poolC[0]) * 2 + 1), q = d / (14.5 * wob);
+  const target = PL - 3.4 * (1 - sm(.12, 1.0, q)) + .8 * sm(.98, 1.4, q) - .35 * sm(1.4, 2.2, q), w = 1 - sm(1.8, 2.5, q);
   H[j * N + i] += (target - H[j * N + i]) * w;
 }
 { let prev = 1e9; for (const q of creekPts) { const dd = Math.hypot(q[0] - poolC[0], q[1] - poolC[1]); if (q[0] < poolC[0] + 4 && dd < 46) q[2] = Math.min(q[2], PL - .35 + Math.max(0, dd - 14) * .02); if (q[0] < poolC[0]) { q[2] = Math.min(q[2], prev - .02); } prev = Math.min(prev, q[2] + (q[0] < poolC[0] ? 0 : 1e9)); } }
@@ -240,7 +240,7 @@ for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
   if (d > 3.5) H[j * N + i] += (tgt - H[j * N + i]) * w;
 }
 // Abflusskerbe in der Beckenkante
-for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = (i + .5) * CELL - HALF, z = (j + .5) * CELL - HALF, dz = Math.abs(z - poolC[1] - 1); if (x < OL - 1 || x > OL + 7 || dz > 5) continue; const w = 1 - sm(1.8, 5, dz); const v = PL - .12; if (H[j * N + i] > v) H[j * N + i] += (v - H[j * N + i]) * w; }
+for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = (i + .5) * CELL - HALF, z = (j + .5) * CELL - HALF, dz = Math.abs(z - poolC[1] - 1); if (x < OL - 1 || x > OL + 8 || dz > 3) continue; const w = 1 - sm(.9, 2.6, dz); const v = PL - .14; if (H[j * N + i] > v) H[j * N + i] += (v - H[j * N + i]) * w; }
 console.log('Wasserfall: Kante', lip.map(v => v.toFixed(0)).join(','), 'Fuß', foot.map(v => v.toFixed(0)).join(','), 'Pool', poolC.map(v => v.toFixed(0)).join(','), 'Pegel', PL.toFixed(1));
 // Kleiner See Nr. 3: Becken nachträglich sauber einarbeiten (Gelände dort war fast eben -> Wasser wirkte weiß)
 {
