@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu';
 import { Fn, float, vec2, vec3, vec4, sin, abs, mix, smoothstep, clamp, dot, normalize, pow, max, min, reflect, positionWorld, cameraPosition, texture, mx_noise_float, If, Discard, uv, attribute, length, instancedBufferAttribute, fract } from 'three/tsl';
 import { sun, timeU, buildSkyFn } from './sky.js';
 import { W, heightAt, maskAt, rng } from './world.js';
-import { rockGeo } from './rocks.js';
+import { rockGeo, pebbleGeo } from './rocks.js';
 
 const nz = (p) => mx_noise_float(p).mul(.5).add(.5);
 
@@ -18,15 +18,15 @@ export function createFalls(scene, info, heightTex) {
   let startB = lipK; while (startB < creek.length - 2 && creek[startB][0] > PC.x - 6) startB++;
 
   // ---- Bachband: folgt der Sohle, blendet an den Enden aus ----
-  const ribbon = (from, to, hw, hw2 = hw) => {
+  const ribbon = (from, to, hw, hw2 = hw, g0 = 12, g1 = 8) => {
     const pos = [], uvs = [], foam = [], fade = [], idx = []; let acc = 0;
     for (let k = from; k <= to; k++) {
       const p = creek[k], a = creek[Math.max(0, k - 1)], b = creek[Math.min(creek.length - 1, k + 1)];
       let tx = b[0] - a[0], tz = b[1] - a[1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
       if (k > from) acc += Math.hypot(p[0] - creek[k - 1][0], p[1] - creek[k - 1][1]);
-      const slope = Math.max(0, (a[2] - b[2]) / (l || 1)), wid = (hw + (hw2 - hw) * Math.min(1, Math.max(0, (k - from - 12) / 8))) * (1 + .18 * Math.sin(k * .37) + .12 * Math.sin(k * .11)), y = p[2] + .62;
+      const slope = Math.max(0, (a[2] - b[2]) / (l || 1)), wid = (hw + (hw2 - hw) * Math.min(1, Math.max(0, (k - from - g0) / g1))) * (1 + .18 * Math.sin(k * .37) + .12 * Math.sin(k * .11)), y = p[2] + .62;
       pos.push(p[0] - tz * wid, y, p[1] + tx * wid, p[0] + tz * wid, y, p[1] - tx * wid);
-      const fd = Math.min(1, (k - from) / 2, (to - k) / 2); fade.push(fd, fd); uvs.push(0, acc, 1, acc); const f = Math.min(1, slope * 3.2); foam.push(f, f);
+      const fd = Math.min(1, (k - from) / 2, (to - k) / 2); fade.push(fd, fd); uvs.push(0, acc, 1, acc); const f = Math.min(1, slope * 10); foam.push(f, f);
       if (k < to) { const i = (k - from) * 2; idx.push(i, i + 1, i + 2, i + 1, i + 3, i + 2); }
     }
     const g = new THREE.BufferGeometry();
@@ -41,18 +41,19 @@ export function createFalls(scene, info, heightTex) {
     const flow = (s) => nz(vec3(u.x.mul(6.0 * s), u.y.mul(.5 * s).sub(t.mul(1.6 * s)), t.mul(.1)));
     const ripple = flow(1.0).mul(.6).add(flow(2.3).mul(.4));
     const V = normalize(cameraPosition.sub(wp));
-    const Nw = normalize(vec3(ripple.sub(.5).mul(.5), 1.0, flow(1.7).sub(.5).mul(.5)));
+    const Nw = normalize(vec3(ripple.sub(.5).mul(1.1), 1.0, flow(1.7).sub(.5).mul(1.1)));
     const Fr = pow(float(1).sub(max(dot(Nw, V), 0.0)), 5.0).mul(.18).add(.02);
     const Rv = reflect(V.negate(), Nw), sky = min(reflFn(normalize(vec3(Rv.x, max(Rv.y, .02), Rv.z))), vec3(.42, .42, .46));
     let col = mix(vec3(.26, .38, .34), vec3(.05, .17, .15), smoothstep(.04, .5, depth));
+    col = mix(col, vec3(.02, .12, .12), smoothstep(.55, .85, nz(vec3(u.x.mul(2.0), u.y.mul(.25), 5.0))).mul(.5));
     col = mix(col, sky, Fr);
     const fm = attribute('aFoam', 'float');
-    const wild = float(1).sub(smoothstep(.05, .45, depth)), chop = nz(vec3(u.x.mul(14.0), u.y.mul(3.2).sub(t.mul(4.0)), 7.0));
-    col = mix(col, vec3(.97, .96, .93), clamp(smoothstep(.6, .85, chop.add(wild.mul(.28))).mul(.55).add(smoothstep(.62, .92, ripple.add(fm.mul(.6))).mul(.25)).add(fm.mul(.15)), 0.0, .85));
+    const wild = float(1).sub(smoothstep(.05, .45, depth)), chop = nz(vec3(u.x.mul(14.0), u.y.mul(3.2).sub(t.mul(4.0)), 7.0)).mul(.6).add(nz(vec3(u.x.mul(31.0), u.y.mul(7.0).sub(t.mul(7.0)), 2.0)).mul(.4)), lane = nz(vec3(u.x.mul(3.0), u.y.mul(.35).sub(t.mul(.5)), 11.0));
+    col = mix(col, vec3(.97, .96, .93), clamp(smoothstep(.5, .78, chop.add(wild.mul(.3)).add(lane.sub(.5).mul(.5))).mul(.75).add(smoothstep(.62, .92, ripple.add(fm.mul(.6))).mul(.25)).add(fm.mul(.15)), 0.0, .85));
     const sp = max(dot(Rv, sun.dirU), 0.0); col = col.add(sun.colU.mul(pow(sp, 120.0).mul(4.0)));
     return vec4(col, smoothstep(0.0, .12, depth).mul(smoothstep(1.0, .86, across)).mul(.92).mul(attribute('aFade', 'float')));
   })();
-  addMesh(ribbon(0, Math.max(2, lipK - 1), 4.2), streamMat);
+  addMesh(ribbon(0, Math.max(2, lipK - 1), .9, 4.4, 0, 70), streamMat);
   addMesh(ribbon(startB, creek.length - 1, 8.0, 2.6), streamMat);
 
   // ---- Wasserfall: zwei Schleier, die der Felswand folgen und im Becken eintauchen ----
@@ -110,8 +111,8 @@ export function createFalls(scene, info, heightTex) {
   const hs = (x, y) => { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); };
   const vn = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy); return hs(xi, yi) * (1 - u) * (1 - v) + hs(xi + 1, yi) * u * (1 - v) + hs(xi, yi + 1) * (1 - u) * v + hs(xi + 1, yi + 1) * u * v; };
   const nearCreek = (x, z) => { let d = 1e9; for (let k = startB; k < creek.length && creek[k][0] > bed1 - 6; k++) { const dx = x - creek[k][0]; if (dx > 8 || dx < -8) continue; d = Math.min(d, Math.hypot(dx, z - creek[k][1])); } return d; };
-  const push = (x, z, r) => { const el = 1 + Rc() * .6; cp.push([x, heightAt(x, z) - r * .3, z, r, el]); };
-  for (let a = 0; a < 60000 && cp.length < 3400; a++) {
+  const push = (x, z, r) => { const el = 1 + Rc() * .25; cp.push([x, heightAt(x, z) - r * .3, z, r, el]); };
+  for (let a = 0; a < 60000 && cp.length < 1900; a++) {
     const x = bed1 + Rc() * (bed0 - bed1), z = PC.z - 32 + Rc() * 70; if (maskAt(x, z, 2) < .75) continue;
     const dc = nearCreek(x, z), patch = Math.pow(vn(x / 5.5, z / 5.5), 2) * 1.3 + Math.pow(vn(x / 17 + 9, z / 17), 2) * .5;
     if (Rc() > Math.min(1, .08 + patch * (dc < 7 ? 1.4 : .8))) continue;
@@ -120,9 +121,9 @@ export function createFalls(scene, info, heightTex) {
     if (big) for (let c = 0; c < 6; c++) { const an = Rc() * 6.28, dd = r * (1.1 + Rc() * 1.6); push(x + Math.cos(an) * dd, z + Math.sin(an) * dd, .06 + Rc() * .2); }
   }
   if (cp.length) {
-    const im = new THREE.InstancedMesh(rockGeo(1, .09, 31), new THREE.MeshStandardNodeMaterial({ color: 0xffffff, roughness: .9, emissive: 0x24221f, flatShading: true }), cp.length);
+    const im = new THREE.InstancedMesh(pebbleGeo(2, .11, 31), new THREE.MeshStandardNodeMaterial({ color: 0xffffff, roughness: .75, emissive: 0x24221f }), cp.length);
     const m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), eu = new THREE.Euler(), V = new THREE.Vector3(), Sc = new THREE.Vector3(), cc = new THREE.Color();
-    cp.forEach(([x, y, z, r, el], i) => { eu.set(Rc() * 3, Rc() * 6, Rc() * 3); qq.setFromEuler(eu); m4.compose(V.set(x, y + r * .1, z), qq, Sc.set(r * el, r * (.6 + Rc() * .4), r * (.8 + Rc() * .4))); im.setMatrixAt(i, m4); const t = Rc(); if (t < .65) cc.setHSL(.58, .04, .2 + Rc() * .22); else if (t < .92) cc.setHSL(.09, .1, .17 + Rc() * .12); else cc.setHSL(.05, .3, .22 + Rc() * .06); im.setColorAt(i, cc); });
+    cp.forEach(([x, y, z, r, el], i) => { eu.set(Rc() * 3, Rc() * 6, Rc() * 3); qq.setFromEuler(eu); m4.compose(V.set(x, y + r * .1, z), qq, Sc.set(r * el, r * (.75 + Rc() * .3), r * (.85 + Rc() * .25))); im.setMatrixAt(i, m4); const t = Rc(); if (t < .65) cc.setHSL(.58, .04, .2 + Rc() * .22); else if (t < .92) cc.setHSL(.09, .1, .17 + Rc() * .12); else cc.setHSL(.05, .3, .22 + Rc() * .06); im.setColorAt(i, cc); });
     im.frustumCulled = false; scene.add(im);
   }
 
@@ -130,7 +131,7 @@ export function createFalls(scene, info, heightTex) {
   { const Rr = rng(515), rp = [], tan = [];
     for (let k = startB + 2; k < Math.min(creek.length - 2, startB + 14); k += 1) for (let c = 0; c < 4; c++) { if (Rr() < .3) continue; const p = creek[k], a = creek[k - 1], b = creek[k + 1]; let tx = b[0] - a[0], tz = b[1] - a[1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l; const off = (Rr() - .5) * 11, x = p[0] - tz * off, z = p[1] + tx * off, r = .3 + Rr() * Rr() * .9; rp.push([x, p[2] + .62, z, r]); tan.push(Math.atan2(tx, tz)); }
     if (rp.length) {
-      const rm = new THREE.InstancedMesh(rockGeo(1, .12, 21), new THREE.MeshStandardNodeMaterial({ color: 0xffffff, roughness: .9, emissive: 0x24221f, flatShading: true }), rp.length);
+      const rm = new THREE.InstancedMesh(pebbleGeo(2, .1, 21), new THREE.MeshStandardNodeMaterial({ color: 0xffffff, roughness: .7, emissive: 0x24221f }), rp.length);
       const m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), eu = new THREE.Euler(), V = new THREE.Vector3(), Sc = new THREE.Vector3(), cc = new THREE.Color();
       rp.forEach(([x, y, z, r], i) => { eu.set((Rr() - .5) * .4, Rr() * 6, (Rr() - .5) * .4); qq.setFromEuler(eu); m4.compose(V.set(x, y + r * .05, z), qq, Sc.set(r * 1.1, r * .9, r)); rm.setMatrixAt(i, m4); cc.setHSL(.58, .04, .22 + Rr() * .18); rm.setColorAt(i, cc); });
       rm.frustumCulled = false; scene.add(rm);

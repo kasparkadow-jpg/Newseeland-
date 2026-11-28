@@ -144,8 +144,8 @@ export function createTerrain(scene, data) {
     const col2 = nz(vec3(wp.x.add(wp.z).mul(.9), wp.y.mul(.03), 3.0)), col3 = nz(vec3(wp.x.add(wp.z).mul(1.9), wp.y.mul(.16), 7.0));
     const lavaC = mix(vec3(.05, .045, .042), vec3(.13, .1, .085), smoothstep(.3, .9, col2).mul(.35).add(col3.mul(.25)));
     const lichen = smoothstep(.62, .8, nz(wp.mul(vec3(.6, .35, .6)).add(vec3(9.0, 2.0, 4.0)))).mul(.6);
-    const mossP = smoothstep(.45, .85, nz(wp.mul(vec3(.45, .22, .45)).add(vec3(4.0, 7.0, 1.0)))).mul(.22);
-    const lavaCol = mix(mix(lavaC, vec3(.34, .15, .06), lichen.mul(.55)), vec3(.055, .1, .035), mossP).mul(col3.mul(.35).add(.8));
+    const mossP = smoothstep(.3, .62, nz(wp.mul(vec3(.5, .16, .5)).add(vec3(4.0, 7.0, 1.0)))).mul(.88);
+    const lavaCol = mix(mix(lavaC, vec3(.34, .15, .06), lichen.mul(.55)), mix(vec3(.05, .11, .03), vec3(.1, .2, .05), col3), mossP).mul(col3.mul(.35).add(.8));
     // Gewichte
     const flat = smoothstep(.12, .03, slope);
     const rockW = smoothstep(.2, .42, slope.add(nB.sub(.5).mul(.1)));

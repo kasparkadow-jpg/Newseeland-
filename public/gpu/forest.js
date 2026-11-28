@@ -59,14 +59,22 @@ export function createForest(scene, info) {
 
   // ---- Platzierung ----
   const beech = [], podo = [], tfern = [], gfern = [], manuka = [];
-  const okTree = (x, z) => slopeAt(x, z) < .36 && !inLake(x, z, 5) && maskAt(x, z, 3) < .06 && Math.hypot(x - F.x, z - F.z) > 34 && Math.hypot(x - F.pool.x, z - F.pool.z) > 24 && dRoad(x, z) > 10;
+  const okTree = (x, z) => slopeAt(x, z) < .36 && !inLake(x, z, 5) && maskAt(x, z, 3) < .06 && Math.hypot(x - F.x, z - F.z) > 34 && Math.hypot(x - F.pool.x, z - F.pool.z) > 30 && dRoad(x, z) > 10;
   for (let a = 0; a < 160000 && (beech.length < 520 || manuka.length < 200); a++) {
     const x = -2320 + R() * 800, z = 100 + R() * 620; const y = heightAt(x, z);
     if (!okTree(x, z)) continue; const dc = dCreek(x, z); if (dc < 9 || wetSpot(x, z)) continue;
     const dens = Math.max(nearFall(x, z) * 1.15, Math.max(0, 1 - dc / 130) * .9);
     const r = R();
-    if (r < .1 + dens * 1.0 && beech.length < 520) { (R() < .17 && podo.length < 90 ? podo : beech).push([x, y, z]); }
+    if (r < .1 + dens * 1.0 && beech.length < 520) { (R() < .17 && podo.length < 150 ? podo : beech).push([x, y, z]); }
     else if (r < .5 && dens > .15 && manuka.length < 200) manuka.push([x, y, z]);
+  }
+  // Quellwald: der Bach entspringt in dichtem Wald (Bachanfang weit oberhalb des Wasserfalls)
+  const spring = creek[0];
+  for (let a = 0; a < 90000 && beech.length < 760; a++) {
+    const x = spring[0] - 120 + R() * 560, z = spring[1] - 150 + R() * 340, y = heightAt(x, z);
+    if (!okTree(x, z)) continue; const dc = dCreek(x, z); if (dc < 5 || wetSpot(x, z)) continue;
+    const dsp = Math.hypot(x - spring[0], z - spring[1]), dens = Math.max(1 - dsp / 260, 0) * .95 + Math.max(0, 1 - dc / 60) * .5;
+    if (R() > dens) continue; (R() < .2 ? podo : beech).push([x, y, z]);
   }
   for (let a = 0; a < 40000 && tfern.length < 110; a++) { const x = -2320 + R() * 800, z = 100 + R() * 620; if (!okTree(x, z)) continue; const dc = dCreek(x, z); if (dc < 9 || dc > 80 || R() > .7 * (1 - dc / 80)) continue; tfern.push([x, heightAt(x, z), z]); }
   for (let a = 0; a < 60000 && gfern.length < 900; a++) { const x = -2320 + R() * 800, z = 100 + R() * 620; if (slopeAt(x, z) > .5 || inLake(x, z, 3) || maskAt(x, z, 3) > .08 || dRoad(x, z) < 6 || Math.hypot(x - F.pool.x, z - F.pool.z) < 17) continue; const dc = dCreek(x, z); if (dc < 8 || wetSpot(x, z)) continue; const dens = Math.max(nearFall(x, z), Math.max(0, 1 - dc / 90)); if (R() > .05 + dens * .9) continue; gfern.push([x, heightAt(x, z), z]); }
@@ -93,6 +101,17 @@ export function createForest(scene, info) {
   const put = (im, i, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) => { eu.set(rx, ry, rz); q.setFromEuler(eu); m4.compose(V.set(x, y, z), q, S.set(sx, sy, sz)); im.setMatrixAt(i, m4); };
   const add = (...o) => o.forEach(m => { m.frustumCulled = false; scene.add(m); });
 
+  // Bewachsene Felswand: Farne, Büsche und kleine Bäume auf Absätzen und in Rissen
+  { const cf = [], cs = [];
+    for (let a = 0; a < 60000 && (cf.length < 520 || cs.length < 120); a++) {
+      const x = F.x - 70 + R() * 105, z = F.z - 130 + R() * 260, sl = slopeAt(x, z), y = heightAt(x, z);
+      if (sl < .5 || (Math.abs(z - F.z) < 6.5 && x > F.pool.x)) continue;
+      if (cf.length < 520 && R() < .6) cf.push([x, y, z]); else if (sl < 1.0 && cs.length < 120 && R() < .3) cs.push([x, y, z]);
+    }
+    const fr = new THREE.InstancedMesh(frondGeo(9, 1.1, 6, 1.2), frondMat, cf.length);
+    cf.forEach(([x, y, z], i) => { const sc = .7 + R() * 1.0; put(fr, i, x, y - .05, z, sc, sc, sc, (R() - .5) * .5, R() * 6, (R() - .5) * .5); }); add(fr);
+    const bg = blobGeo(1, .3, 13), sh = new THREE.InstancedMesh(bg, leaf(), cs.length * 2);
+    cs.forEach(([x, y, z], i) => { const r = .8 + R() * 1.1; for (let c = 0; c < 2; c++) { put(sh, i * 2 + c, x + (R() - .5) * r, y + r * .5 + c * .3, z + (R() - .5) * r, r * 1.1, r * .8, r * 1.1, 0, R() * 6, 0); C.setHSL(.24 + R() * .05, .42, .09 + R() * .06); sh.setColorAt(i * 2 + c, C); } }); add(sh); }
   // Bergbuche (Fuscospora): dunkle, dichte, waagerecht geschichtete Kronen
   { const bg = blobGeo(1, .22, 1), n = beech.length, K = 7;
     const tr = new THREE.InstancedMesh(new THREE.CylinderGeometry(.07, .17, 1, 6).translate(0, .5, 0), trunkMat, n), cr = new THREE.InstancedMesh(bg, leaf(), n * K);
