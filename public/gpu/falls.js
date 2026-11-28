@@ -59,17 +59,21 @@ export function createFalls(scene, info, heightTex) {
   // ---- Wasserfall: zwei Schleier, die der Felswand folgen und im Becken eintauchen ----
   let endX = PC.x + 2; { const zz = PC.z; let x = F.x; while (x > PC.x - 12 && heightAt(x, zz) > L + .25) x -= .5; endX = x + .5; }   // Wandfuß am Wasser
   const curtain = (hw, zoff, seed, speed) => {
-    const n = 70, pos = [], uvs = [], idx = [], zc = PC.z + zoff, top = F.lipY + .25, bot = L + .05, prof = (x) => heightAt(x, zc);
-    // senkrechte Bahn: Höhe für Höhe die Wand suchen und knapp davor (westlich) bleiben
-    let xw = F.x;
-    for (let i = 0; i <= n; i++) {
-      const s = i / n, y = top - (top - bot) * Math.pow(s, 1.0);
-      while (xw > PC.x - 14 && prof(xw) > y) xw -= .25;
-      const x = i === 0 ? F.x + 5 : (s > .97 ? endX - .2 : xw - .5 - .5 * Math.sin(s * 3.1416) * .8);
-      const z0 = zc, widen = 1 + .25 * s;
-      pos.push(x, y, z0 - hw * widen, x, y, z0 + hw * widen); uvs.push(0, s, 1, s);
-      if (i < n) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+    const lipP = creek[Math.max(0, lipK - 1)], pos = [], uvs = [], idx = [], bot = L + .03, stepX = .12; let acc = 0, px = 0, py = 0, cnt = 0;
+    // Profil der Wand in Strömungsrichtung: der Schleier liegt direkt auf der Oberfläche (leicht davor), von der Kante bis ins Wasser
+    for (let x = lipP[0]; x >= endX - .01; x -= stepX) {
+      const f = (lipP[0] - x) / Math.max(1, lipP[0] - endX), zc = lipP[1] + (PC.z - lipP[1]) * f + zoff;
+      let y = Math.max(heightAt(x, zc) + .1, bot); if (cnt === 0) y = lipP[2] + .62;
+      const xo = x - .28 - .0 * f;   // knapp vor der Wand
+      if (cnt) acc += Math.hypot(xo - px, y - py); px = xo; py = y;
+      const widen = 1 + .22 * f;
+      pos.push(xo, y, zc - hw * widen, xo, y, zc + hw * widen); uvs.push(0, acc);
+      cnt++; if (cnt > 1) { const i = (cnt - 2) * 2; idx.push(i, i + 1, i + 2, i + 1, i + 3, i + 2); }
     }
+    for (let i = 0; i < uvs.length / 2; i++) { const s = uvs[i * 2 + 1] / (acc || 1); uvs[i * 2 + 1] = s; uvs.splice(i * 2, 1, 0); }
+    // uv: pro Vertexpaar (u=0 links / 1 rechts)
+    const uv2 = []; for (let i = 0; i < pos.length / 6; i++) { const s = uvs[i * 2 + 1]; uv2.push(0, s, 1, s); }
+    uvs.length = 0; uvs.push(...uv2);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx);
     const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false });
@@ -85,7 +89,7 @@ export function createFalls(scene, info, heightTex) {
     })();
     return addMesh(g, m, -8);
   };
-  curtain(2.6, 0.0, 1.0, 1.0); curtain(1.3, -3.6, 3.7, .8); curtain(1.5, 3.9, 5.2, .9); curtain(4.8, 0.5, 8.1, .7);
+  curtain(2.6, 0.0, 1.0, 1.0); curtain(4.0, 0.4, 8.1, .7);
 
   // ---- Plunge-Pool ----
   const poolMat = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false });
@@ -133,11 +137,11 @@ export function createFalls(scene, info, heightTex) {
 
   // ---- Schaum an Steinen im Bach ----
   { const Rr = rng(515), rp = [], tan = [];
-    for (let k = startB + 2; k < Math.min(creek.length - 2, startB + 14); k += 1) for (let c = 0; c < 4; c++) { if (Rr() < .3) continue; const p = creek[k], a = creek[k - 1], b = creek[k + 1]; let tx = b[0] - a[0], tz = b[1] - a[1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l; const off = (Rr() - .5) * 11, x = p[0] - tz * off, z = p[1] + tx * off, r = .3 + Rr() * Rr() * .9; rp.push([x, p[2] + .62, z, r]); tan.push(Math.atan2(tx, tz)); }
+    for (let k = startB + 2; k < Math.min(creek.length - 2, startB + 14); k += 1) for (let c = 0; c < 4; c++) { if (Rr() < .65) continue; const p = creek[k], a = creek[k - 1], b = creek[k + 1]; let tx = b[0] - a[0], tz = b[1] - a[1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l; const off = (Rr() - .5) * 11, x = p[0] - tz * off, z = p[1] + tx * off, r = .7 + Rr() * Rr() * 1.0; rp.push([x, heightAt(x, z) + r * .3, z, r, p[2] + .62]); tan.push(Math.atan2(tx, tz)); }
     if (rp.length) {
       const rm = new THREE.InstancedMesh(pebbleGeo(2, .1, 21), new THREE.MeshStandardNodeMaterial({ color: 0xffffff, roughness: .7, emissive: 0x24221f }), rp.length);
       const m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), eu = new THREE.Euler(), V = new THREE.Vector3(), Sc = new THREE.Vector3(), cc = new THREE.Color();
-      rp.forEach(([x, y, z, r], i) => { eu.set((Rr() - .5) * .4, Rr() * 6, (Rr() - .5) * .4); qq.setFromEuler(eu); m4.compose(V.set(x, y + r * .05, z), qq, Sc.set(r * 1.1, r * .9, r)); rm.setMatrixAt(i, m4); cc.setHSL(.58, .04, .22 + Rr() * .18); rm.setColorAt(i, cc); });
+      rp.forEach(([x, y, z, r, wl], i) => { eu.set((Rr() - .5) * .4, Rr() * 6, (Rr() - .5) * .4); qq.setFromEuler(eu); m4.compose(V.set(x, y + r * .05, z), qq, Sc.set(r * 1.1, r * .9, r)); rm.setMatrixAt(i, m4); cc.setHSL(.58, .04, .22 + Rr() * .18); rm.setColorAt(i, cc); });
       rm.frustumCulled = false; scene.add(rm);
       const fg = new THREE.PlaneGeometry(1, 1); fg.rotateX(-Math.PI / 2);
       const fm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
@@ -146,7 +150,7 @@ export function createFalls(scene, info, heightTex) {
         const n = nz(vec3(u.x.mul(9.0), u.y.mul(5.0).add(t.mul(1.4)), 1.0)).mul(.6).add(nz(vec3(u.x.mul(21.0), u.y.mul(11.0).add(t.mul(2.4)), 4.0)).mul(.4));
         return clamp(smoothstep(.62, .12, d).mul(smoothstep(.25, .65, n).mul(.9)).add(smoothstep(.1, .26, d).mul(smoothstep(.62, .3, d)).mul(.45)).mul(smoothstep(.5, .38, length(u))), 0.0, .9); })();
       const fi = new THREE.InstancedMesh(fg, fm, rp.length); fi.frustumCulled = false; fi.renderOrder = -7;
-      rp.forEach(([x, y, z, r], i) => { eu.set(0, tan[i], 0); qq.setFromEuler(eu); const Ln = r * 5.5, Wd = r * 3.4; m4.compose(V.set(x + Math.sin(tan[i]) * Ln * .3, y + .05, z + Math.cos(tan[i]) * Ln * .3), qq, Sc.set(Wd, 1, Ln)); fi.setMatrixAt(i, m4); });
+      rp.forEach(([x, y, z, r, wl], i) => { eu.set(0, tan[i], 0); qq.setFromEuler(eu); const Ln = r * 5.5, Wd = r * 3.4; m4.compose(V.set(x + Math.sin(tan[i]) * Ln * .3, wl + .05, z + Math.cos(tan[i]) * Ln * .3), qq, Sc.set(Wd, 1, Ln)); fi.setMatrixAt(i, m4); });
       scene.add(fi); }
   }
 
