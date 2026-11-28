@@ -1,6 +1,6 @@
 // Himmel: Sonnenuntergangs-Atmosphäre, Wolken in zwei Schichten, Luftperspektive (Dunst), Sonne
 import * as THREE from 'three/webgpu';
-import { Fn, float, vec2, vec3, uniform, mix, smoothstep, clamp, dot, normalize, pow, max, min, exp, length, abs, positionWorld, cameraPosition, mx_noise_float, select, sqrt, saturate, fog } from 'three/tsl';
+import { Fn, float, vec2, vec3, uniform, mix, smoothstep, clamp, dot, normalize, pow, max, min, exp, length, abs, positionWorld, cameraPosition, mx_noise_float, select, sqrt, saturate, fog, acos } from 'three/tsl';
 
 export const sun = {
   elev: uniform(9.0), az: uniform(-60.0),       // Grad; az: 0 = Süden, negativ = Richtung Westen
@@ -47,8 +47,11 @@ export function buildSkyFn(oct = 5, withClouds = true) {
     const mid = mix(vec3(.34, .34, .66), vec3(.07, .13, .38), smoothstep(.1, .85, pow(t, .6)));
     let col = mix(horizon2, mid, smoothstep(.0, .42, pow(t, .55)));
     // Mie-Streuung um die Sonne + Scheibe
-    col = col.add(vec3(1.0, .62, .26).mul(pow(sdot, 9.0).mul(1.7).add(pow(sdot, 3.0).mul(.4)).add(pow(sdot, 60.0).mul(2.5))));
-    col = col.add(vec3(1.0, .9, .7).mul(smoothstep(.9992, .99985, sdot)).mul(26.0));
+    col = col.add(vec3(1.0, .62, .26).mul(pow(sdot, 9.0).mul(1.0).add(pow(sdot, 3.0).mul(.3)).add(pow(sdot, 60.0).mul(2.5))));
+    col = col.add(vec3(1.0, .9, .7).mul(smoothstep(.9991, .99978, sdot)).mul(22.0));
+    col = col.add(vec3(1.0, .78, .48).mul(pow(sdot, 900.0).mul(3.0).add(pow(sdot, 220.0).mul(.9))));            // Korona
+    const ang = acos(clamp(sdot, 0.0, 1.0)), halo = exp(pow(ang.sub(.385).div(.022), 2.0).negate()).mul(.07);   // 22°-Halo, innen rötlich, außen bläulich
+    col = col.add(mix(vec3(1.0, .5, .3), vec3(.45, .65, 1.0), smoothstep(.36, .41, ang)).mul(halo));
     // unterhalb des Horizonts: dunstiger Boden
     const below = smoothstep(.0, -.25, e);
     col = mix(col, vec3(.30, .22, .30), below);

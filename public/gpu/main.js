@@ -1,6 +1,6 @@
 // Tongariro Ranger Track — WebGPU
 import * as THREE from 'three/webgpu';
-import { pass, uv, vec2, vec3, float, uniform, max, length, smoothstep, luminance, interleavedGradientNoise, screenCoordinate } from 'three/tsl';
+import { pass, uv, vec2, vec3, float, uniform, max, min, length, smoothstep, luminance, interleavedGradientNoise, screenCoordinate, exp, abs, atan, cos, sin, pow, mix, clamp } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { loadWorld, W, heightAt, inLake } from './world.js';
 import { makeSky, updateSun, timeU, sun, setSkyQuality } from './sky.js';
@@ -102,26 +102,62 @@ async function boot() {
     camera.updateMatrixWorld(); camera.getWorldDirection(_fw); const facing = _fw.dot(sun.dir);
     _sv.copy(camera.position).addScaledVector(sun.dir, 20000).project(camera);
     sunUV.value.set(_sv.x * .5 + .5, _sv.y * .5 + .5); sunW.value = Math.max(0, Math.min(1, (facing - .05) / .45));
+    // Sonne vom Gelände verdeckt? (Strahl über das Höhenfeld), weich übergeblendet
+    let occ = 1; { const cp = camera.position; let d = 12; for (let i = 0; i < 46 && d < 7000; i++) { const x = cp.x + sun.dir.x * d, y = cp.y + sun.dir.y * d, z = cp.z + sun.dir.z * d; const gap = y - heightAt(x, z); if (gap < 0) { occ = 0; break; } occ = Math.min(occ, gap / (d * .03 + 4)); d *= 1.12; } }
+    sunVis.value += (Math.max(0, Math.min(1, occ)) * sunW.value - sunVis.value) * .12;
+    aspectU.value = camera.aspect; flareT.value = performance.now() / 1000;
   }
   // ---------- Qualität ----------
   const post = new THREE.RenderPipeline(renderer);
   const scenePass = pass(scene, camera);
   const scenePassColor = scenePass.getTextureNode('output');
   // Lichtstrahlen: helle Bildpunkte (Sonne, Wolkenränder) werden radial zur Sonne verschmiert -> Strahlen durch Wolkenlücken
-  const sunUV = uniform(new THREE.Vector2(.5, .5)), sunW = uniform(0);
+  const sunUV = uniform(new THREE.Vector2(.5, .5)), sunW = uniform(0), sunVis = uniform(0), aspectU = uniform(1.6), flareT = uniform(0);
   function raysNode(N) {
     const toSun = sunUV.sub(uv()), jit = interleavedGradientNoise(screenCoordinate);
     let acc = vec3(0, 0, 0);
     for (let i = 0; i < N; i++) {
       const t = float(i).add(jit).div(N), smp = scenePassColor.sample(uv().add(toSun.mul(t.mul(.94)))).rgb;
-      acc = acc.add(smp.mul(max(luminance(smp).sub(1.9), 0.0)).mul(float(1).sub(t).mul(.8).add(.2)));
+      acc = acc.add(smp.mul(min(max(luminance(smp).sub(2.6), 0.0), 1.6)).mul(float(1).sub(t).mul(.8).add(.2)));
     }
-    return acc.div(N).mul(vec3(1.0, .74, .46)).mul(sunW).mul(float(1).sub(smoothstep(.0, 1.3, length(toSun))).mul(.85).add(.15)).mul(.75);
+    return acc.div(N).mul(vec3(1.0, .74, .46)).mul(sunW).mul(float(1).sub(smoothstep(.0, 1.3, length(toSun))).mul(.85).add(.15)).mul(.4);
+  }
+  // Linsenreflexe wie bei einer Kamera: Geister (Sechsecke/Kreise) entlang der Achse, Halo-Ring, Streifen, Sternstrahlen, warmer Schleier
+  function flareNode() {
+    const asp = aspectU, p = uv().sub(.5).mul(vec2(asp, 1.0)), sp = sunUV.sub(.5).mul(vec2(asp, 1.0)), q = p.sub(sp), d0 = length(q);
+    const sLen = length(sp), w = sunVis.mul(smoothstep(1.7, .25, sLen)), warm = vec3(1.0, .72, .38);
+    const hex = (v) => max(abs(v.x).mul(.866).add(abs(v.y).mul(.5)), abs(v.y));
+    let f = vec3(0, 0, 0);
+    // Schleier (Glow) und weicher Kern
+    f = f.add(warm.mul(exp(d0.mul(-3.2)).mul(.05).add(exp(d0.mul(-11.0)).mul(.1)).add(exp(d0.mul(-48.0)).mul(.55))));
+    // horizontaler anamorpher Streifen und Sternstrahlen
+    f = f.add(vec3(.55, .7, 1.0).mul(exp(abs(q.y).mul(-85.0)).mul(exp(abs(q.x).mul(-1.7))).mul(.22)));
+    const ang = atan(q.y, q.x), rays = pow(max(cos(ang.mul(7.0).add(.5)), 0.0), 30.0).mul(.55).add(pow(max(cos(ang.mul(4.0).add(1.3)), 0.0), 60.0).mul(.45));
+    f = f.add(warm.mul(rays).mul(exp(d0.mul(-5.5))).mul(.55));
+    // Halo-Ring (leichter Regenbogen)
+    const rr = abs(d0.sub(.3)), ring = smoothstep(.022, .0, rr), rb = mix(vec3(1.0, .5, .3), vec3(.4, .6, 1.0), clamp(d0.sub(.27).mul(26.0), 0.0, 1.0));
+    f = f.add(rb.mul(ring).mul(.2));
+    // Geister
+    const ghost = (k, sz, col, hexa, a) => {
+      const c = sp.mul(k), g = p.sub(c), shape = hexa ? hex(g.div(sz)) : length(g).div(sz);
+      const body = smoothstep(1.0, .55, shape), edge = smoothstep(.55, 1.0, shape).mul(smoothstep(1.2, .95, shape));
+      return col.mul(body.mul(.35).add(edge.mul(.9))).mul(a);
+    };
+    f = f.add(ghost(-.45, .055, vec3(.35, .9, .8), true, .6));
+    f = f.add(ghost(-.9, .1, vec3(.95, .45, .75), false, .4));
+    f = f.add(ghost(.5, .04, vec3(1.0, .8, .3), true, .7));
+    f = f.add(ghost(-1.5, .16, vec3(.4, .55, 1.0), true, .3));
+    f = f.add(ghost(1.4, .07, vec3(.5, 1.0, .5), false, .35));
+    f = f.add(ghost(-2.1, .05, vec3(1.0, .6, .3), true, .45));
+    f = f.add(ghost(.2, .03, vec3(1.0, .95, .8), false, .5));
+    const shimmer = float(.93).add(sin(flareT.mul(1.7)).mul(.04)).add(sin(flareT.mul(4.3)).mul(.03));
+    return f.mul(w).mul(shimmer).mul(.8);
   }
   function buildPost(withBloom, rayN = 0) {
     let o = scenePassColor;
     if (withBloom) o = o.add(bloom(scenePassColor, .3, .7, .9));
     if (rayN > 0) o = o.add(raysNode(rayN));
+    o = o.add(flareNode());
     post.outputNode = o; post.needsUpdate = true;
   }
   const applyTier = (l) => {
@@ -187,7 +223,7 @@ async function boot() {
   if (TEST) { started = true; $('start').style.display = 'none'; }
 
   // ---------- Test-Werkzeug (Einzelbilder ohne Bildschirm) ----------
-  window.__view = (x, z, yaw, pitch, up) => { player.x = x; player.z = z; player.yaw = yaw; player.pitch = pitch || 0; player.y = (up > 0 ? up : heightAt(x, z) + 1.7); player.camY = player.y; camera.position.set(x, player.y, z); camera.rotation.set(player.pitch, yaw, 0); sky.dome.position.copy(camera.position); terrain.update(camera.position); for (let k = 0; k < 60; k++) flora.update(camera.position, 40); };
+  window.__view = (x, z, yaw, pitch, up) => { player.x = x; player.z = z; player.yaw = yaw; player.pitch = pitch || 0; player.y = (up > 0 ? up : heightAt(x, z) + 1.7); player.camY = player.y; camera.position.set(x, player.y, z); camera.rotation.set(player.pitch, yaw, 0); sky.dome.position.copy(camera.position); terrain.update(camera.position); for (let k = 0; k < 60; k++) flora.update(camera.position, 40); for (let k = 0; k < 60; k++) updateSunUV(); };
   window.__shot = async (w = 800, h = 450) => {
     const rt = new THREE.RenderTarget(w, h, { type: THREE.UnsignedByteType, depthBuffer: true });
     camera.aspect = w / h; camera.updateProjectionMatrix(); updateSunUV();
