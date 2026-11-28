@@ -213,7 +213,7 @@ const creekD = (x, z) => { let d = 1e9, bi = 0, bt = 0; for (let k = 0; k < cree
 let lipK = 0; { let best = 0; for (let k = 1; k < creekPts.length; k++) { const dd = creekPts[k - 1][2] - creekPts[k][2]; if (dd > best && Math.abs(creekPts[k][0] - FALLS.x) < 120) { best = dd; lipK = k; } } }
 const lip = creekPts[lipK - 1], foot = creekPts[Math.min(creekPts.length - 1, lipK + 3)];
 const B0 = hAt(lip[0] - 45, lip[1] + 2); let XB = lip[0] - 4; while (XB > lip[0] - 45 && hAt(XB, lip[1] + 2) > B0 + 1.5) XB--;   // tatsächlicher Fuß der Felswand
-const XF = XB + 1, Y0 = B0 + .6, PC = [XB - 7, lip[1] + 2], L = Y0 - .5, RR = 21, BEDLEN = 58;
+const XF = XB + 1, Y0 = B0 + .6, PC = [XB - 5, lip[1] + 2], L = Y0 - .5, RR = 21, BEDLEN = 58;
 console.log('Wandfuß bei x =', XB, ' Grund', B0.toFixed(1));
 const FlA = (x) => L - .3 - .045 * Math.max(0, XF - x - 24);            // Bachsohle (Meter) im Kiesbett
 // Mäander und Sohle der Bachpunkte unterhalb der Klippe
@@ -237,7 +237,7 @@ for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
 }
 // Plunge-Pool: glatte Schüssel mit sanfter Böschung, Spiegel L
 for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-  const x = (i + .5) * CELL - HALF, z = (j + .5) * CELL - HALF, d = Math.hypot(x - PC[0], z - PC[1]); if (d > RR * 1.6) continue;
+  const x = (i + .5) * CELL - HALF, z = (j + .5) * CELL - HALF, ddx = x - PC[0], d = Math.hypot(ddx > 0 ? ddx * .72 : ddx, z - PC[1]); if (d > RR * 1.6) continue;   // zur Felswand hin gestreckt: Wasser reicht bis an die Wand
   const q = d / RR, rim = FlA(PC[0]) + 1.0, bowl = (L - 2.6) + (rim - (L - 2.6)) * sm(0, 1, q), o = j * N + i;
   if (q < 1.5) { const w = 1 - sm(1.0, 1.5, q); H[o] = Math.min(H[o], bowl) * w + H[o] * (1 - w) * 1 + (bowl < H[o] ? 0 : 0); if (bowl < H[o]) H[o] = H[o]; }
   if (q < 1) { H[o] = Math.min(H[o], bowl); COB[o] = Math.max(COB[o], 1 - sm(.7, 1, q)); }
