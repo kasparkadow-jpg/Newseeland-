@@ -7,6 +7,7 @@ import { makeSky, updateSun, timeU, sun, setSkyQuality } from './sky.js';
 import { createTerrain, terrainQ } from './terrain.js';
 import { createWater } from './water.js';
 import { createFalls } from './falls.js';
+import { createScenery } from './scenery.js';
 import { Flora, floraQ } from './flora.js';
 import { createProps } from './props.js';
 import { createSteam } from './steam.js';
@@ -67,6 +68,7 @@ async function boot() {
   const terrain = createTerrain(scene, data);
   createWater(scene, data.info, data.heightTex);
   createFalls(scene, data.info, data.heightTex);
+  createScenery(scene, data.info);
   const flora = new Flora(scene);
   // Lichter für normale Materialien (Schilder, Figuren)
   const sunLight = new THREE.DirectionalLight(0xffffff, 3.2); scene.add(sunLight, sunLight.target);

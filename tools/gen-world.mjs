@@ -188,7 +188,9 @@ lap('Wege');
 // ---------- Taranaki Falls: Lavastrom-Rand (Felskante), Bach über die Ebene, Plunge-Pool ----------
 const FALLS = { x: -1870, z: 330, drop: 27 };
 const CREEK = [[-1150, 140], [-1330, 205], [-1500, 262], [-1680, 308], [-1790, 326], [-1868, 330], [-1940, 340], [-2020, 356], [-2130, 390], [-2270, 436], [-2430, 506], [-2610, 596], [-2810, 726], [-3010, 886]];
-const PATH2 = [[-1900, 480], [-1936, 430], [-1952, 388]];
+const ROAD = [[-1340, 700], [-1450, 672], [-1560, 640], [-1660, 606], [-1760, 572], [-1815, 548]];
+const PATH2 = [[-1815, 548], [-1860, 520], [-1893, 478], [-1928, 436], [-1960, 400], [-1985, 372]];
+const STAIRS = { b: [-1928, 436], t: [-1893, 478] };
 const frontX = (z) => FALLS.x - 46 * Math.max(0, 1 - Math.pow((z - FALLS.z) / 96, 2)) + (fbm(z / 24 + 5, 2.5, 3) - .0) * 16;
 for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
   const x = (i + .5) * CELL - HALF, z = (j + .5) * CELL - HALF; if (x > -1500 || x < -2400 || Math.abs(z - FALLS.z) > 130) continue;
@@ -223,6 +225,17 @@ for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
   const x = (i + .5) * CELL - HALF, z = (j + .5) * CELL - HALF, d = Math.hypot(x - poolC[0], z - poolC[1]); if (d > 20) continue;
   const v = poolBed + Math.pow(d / 17, 2) * 3.4 + (d > 17 ? (d - 17) * .9 : 0); if (v < H[j * N + i]) H[j * N + i] = v;
 }
+// Treppe: Rampe in den Hang geschnitten (gleichmäßige Steigung), Böschungen laufen weich aus
+{
+  const [bx, bz] = STAIRS.b, [tx, tz] = STAIRS.t, hb = hAt(bx, bz), ht = hAt(tx, tz), L = Math.hypot(tx - bx, tz - bz), ux = (tx - bx) / L, uz = (tz - bz) / L;
+  STAIRS.hb = hb; STAIRS.ht = ht;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const x = (i + .5) * CELL - HALF, z = (j + .5) * CELL - HALF; if (Math.abs(x - (bx + tx) / 2) > 60 || Math.abs(z - (bz + tz) / 2) > 70) continue;
+    const t = ((x - bx) * ux + (z - bz) * uz) / L, d = Math.abs(-(x - bx) * uz + (z - bz) * ux); if (d > 9 || t < -.12 || t > 1.12) continue;
+    const hs = hb + (ht - hb) * clamp(t), w = d < 2.0 ? 1 : 1 - sm(2.0, 8.5, d), k = H[j * N + i], e = sm(-.12, .04, t) * (1 - sm(.96, 1.12, t));
+    H[j * N + i] = k + (hs - k) * w * e;
+  }
+}
 console.log('Wasserfall: Kante bei', lip.map(v => v.toFixed(0)).join(','), ' Fuß', foot.map(v => v.toFixed(0)).join(','), ' Fallhöhe', (lip[2] - foot[2]).toFixed(1), 'm; Pool', poolC.map(v => v.toFixed(0)).join(','), poolBed.toFixed(1));
 lap('Wasserfall');
 
@@ -238,10 +251,12 @@ const U16 = new Uint16Array(N * N); for (let i = 0; i < N * N; i++) U16[i] = cla
 }
 
 // ---------- Masken ----------
-const M = new Uint8Array(N * N * 4);
+const M = new Uint8Array(N * N * 4); const roadPts = [];
 {
   const NP = pathPts;
   for (let i = 0; i < PATH2.length - 1; i++) { const [ax, az] = PATH2[i], [bx, bz] = PATH2[i + 1], L = Math.hypot(bx - ax, bz - az), n = Math.ceil(L / 4); for (let k = 0; k <= n; k++) pathPts2.push([ax + (bx - ax) * k / n, az + (bz - az) * k / n]); }
+  for (let i = 0; i < ROAD.length - 1; i++) { const [ax, az] = ROAD[i], [bx, bz] = ROAD[i + 1], L = Math.hypot(bx - ax, bz - az), n = Math.ceil(L / 4); for (let k = 0; k <= n; k++) roadPts.push([ax + (bx - ax) * k / n, az + (bz - az) * k / n]); }
+  const roadD = (x, z) => { let d = 99; if (x > -1900 && x < -1300 && z > 500 && z < 760) for (let k = 0; k < roadPts.length - 1; k++) { const a = roadPts[k], b = roadPts[k + 1], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)); d = Math.min(d, Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t)); } return d; };
   const trailD2 = (x, z) => { let d = 99; for (let k = 0; k < pathPts2.length - 1; k++) { const a = pathPts2[k], b = pathPts2[k + 1], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)); d = Math.min(d, Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t)); } return d; };
   // Kandidaten für schnelle Wegdistanz: Raster
   const GR = 64, grid = new Map(); const key = (a, b) => a * 1000 + b;
@@ -262,8 +277,8 @@ const M = new Uint8Array(N * N * 4);
     veg *= 1 - red * .8; veg = clamp(Math.max(veg, greenZ * (.7 + .6 * fbm(x / 55 + 4, z / 55, 3))), 0, 1);
     if (greenZ > .2) red = red * (1 - greenZ * .9);
     // Nässe/Ufer um Seen
-    let wet = 0; for (const p of POOLS) wet = Math.max(wet, 1 - sm(1.0, 2.0, poolQ(p, x, z)));      // Sinterzone um die Seen
-    const td = Math.min(trailD(x, z), trailD2(x, z)), trail = 1 - sm(.9, 2.6, td);
+    let wet = 0; for (const p of POOLS) wet = Math.max(wet, 1 - sm(1.0, 1.5, poolQ(p, x, z)));      // Sinterzone um die Seen
+    const td = Math.min(trailD(x, z), trailD2(x, z)), trail = Math.max(1 - sm(.9, 2.6, td), 1 - sm(3.4, 5.2, roadD(x, z)));
     wet = Math.max(wet, (1 - sm(2.5, 13, dC)) * .85);   // feuchter Boden am Bach (im Westen als Moos/Nässe gedeutet)
     M[o * 4] = red * 255; M[o * 4 + 1] = veg * 255; M[o * 4 + 2] = wet * 255; M[o * 4 + 3] = trail * 255;
   }
@@ -286,7 +301,7 @@ const world = { size: SIZE, n: N, hmax: HMAX, hoff: -100, datum: 900,
   pools: POOLS.map(p => ({ ...p, y: 0 })),
   blueLake: { x: BL.x, z: BL.z, r: BL.r * .62, y: 676 + 3.2 },
   path: pathPts.filter((_, i) => i % 2 === 0).map(p => [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10]),
-  path2: PATH2,
+  path2: PATH2, road: ROAD, stairs: STAIRS,
   creek: creekPts.map(q => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10, Math.round(q[2] * 100) / 100]),
   falls: { x: Math.round(lip[0] * 10) / 10, z: Math.round(lip[1] * 10) / 10, lipY: Math.round(lip[2] * 100) / 100, footY: Math.round(foot[2] * 100) / 100, pool: { x: Math.round(poolC[0] * 10) / 10, z: Math.round(poolC[1] * 10) / 10, bed: Math.round(poolBed * 100) / 100 }, nx: -1, nz: 0 },
   places: { fallsArea: { x: FALLS.x, z: FALLS.z }, ngauruhoe: NG, ruapehu: RU, tongariro: TO, emerald: EM, southCrater: SC, centralCrater: CC, blueLake: BL, redCrater: { x: 170, z: -225 } } };

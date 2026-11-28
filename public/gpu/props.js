@@ -48,6 +48,27 @@ export function createProps(scene, info) {
   sign(1262, -630, 0.4, 'Blue Lake (tapu)', ['Sacred to Ngāti Tūwharetoa.', 'No swimming or eating.']);
   sign(-395, -150, -0.3, 'South Crater', ['Ngāuruhoe is tapu.', 'Please do not climb it.']);
   sign(-2980, 1130, 1.2, 'Mangatepopo', ['Tongariro Alpine Crossing', '19.4 km · 6 to 8 hours']);
+  // Straße zum Wasserfall: Kiwi-Warnschild (orange Raute, wie am Desert Road) und DOC-Schilder
+  if (info.road) {
+    const kc = document.createElement('canvas'); kc.width = kc.height = 256; const k = kc.getContext('2d');
+    k.fillStyle = '#f2a900'; k.beginPath(); k.moveTo(128, 6); k.lineTo(250, 128); k.lineTo(128, 250); k.lineTo(6, 128); k.closePath(); k.fill();
+    k.strokeStyle = '#111'; k.lineWidth = 8; k.beginPath(); k.moveTo(128, 20); k.lineTo(236, 128); k.lineTo(128, 236); k.lineTo(20, 128); k.closePath(); k.stroke();
+    k.fillStyle = '#111'; k.beginPath(); k.ellipse(120, 135, 44, 34, -.2, 0, 7); k.fill(); k.beginPath(); k.ellipse(160, 108, 15, 13, 0, 0, 7); k.fill();
+    k.lineWidth = 5; k.strokeStyle = '#111'; k.beginPath(); k.moveTo(172, 112); k.lineTo(214, 128); k.stroke(); k.lineWidth = 6; k.beginPath(); k.moveTo(112, 165); k.lineTo(106, 188); k.moveTo(132, 166); k.lineTo(130, 188); k.stroke();
+    const kt = new THREE.CanvasTexture(kc); kt.colorSpace = THREE.SRGBColorSpace; kt.anisotropy = 8;
+    const pc = document.createElement('canvas'); pc.width = 256; pc.height = 128; const q = pc.getContext('2d'); q.fillStyle = '#f2a900'; q.fillRect(0, 0, 256, 128); q.strokeStyle = '#111'; q.lineWidth = 6; q.strokeRect(6, 6, 244, 116); q.fillStyle = '#111'; q.font = 'bold 30px system-ui,sans-serif'; q.textAlign = 'center'; q.fillText('CAUTION', 128, 48); q.font = 'bold 26px system-ui,sans-serif'; q.fillText('CROSSING', 128, 80); q.fillText('AT NIGHT', 128, 110);
+    const pt = new THREE.CanvasTexture(pc); pt.colorSpace = THREE.SRGBColorSpace; pt.anisotropy = 8;
+    const R = info.road, kiwi = (i, f) => {
+      const a = R[i], b = R[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, x = a[0] + dx * f - uz * 4.6 * -1 * -1 + 0, z = a[1] + dz * f + ux * 4.6 * -1 + 0;
+      const g = new THREE.Group(); const dia = new THREE.Mesh(new THREE.PlaneGeometry(.95, .95), new THREE.MeshStandardNodeMaterial({ map: kt, roughness: .45, side: THREE.DoubleSide, transparent: true, alphaTest: .5 })); dia.position.y = 2.15;
+      const pl = new THREE.Mesh(new THREE.PlaneGeometry(.85, .43), new THREE.MeshStandardNodeMaterial({ map: pt, roughness: .45, side: THREE.DoubleSide })); pl.position.y = 1.35;
+      const po = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, 2.4, 8), new THREE.MeshStandardNodeMaterial({ color: 0xbfbfbf, metalness: .6, roughness: .4 })); po.position.y = 1.2; po.position.z = -.03;
+      dia.rotation.z = 0; g.add(dia, pl, po); return place(g, x, z, Math.atan2(-ux, -uz), 0);
+    };
+    kiwi(2, .45);
+    sign(-1800, 538, 0.9, 'Taranaki Falls', ['Track: 1 hr return', 'Stay on the track. Take care on steps.']);
+    sign(-1884, 490, -2.2, 'Taranaki Falls', ['Lava cliff and waterfall.', 'Stairs ahead. Keep off the cliff edge.']);
+  }
   // Schlichte Holzpfosten alle ~26 m
   const P = info.path, spots = []; let acc = 0;
   for (let i = 0; i < P.length - 1; i++) { const dx = P[i + 1][0] - P[i][0], dz = P[i + 1][1] - P[i][1], L = Math.hypot(dx, dz) || 1; for (let t = (40 - acc % 40) % 40; t < L; t += 40) spots.push([P[i][0] + dx / L * t - dz / L * 1.6, P[i][1] + dz / L * t + dx / L * 1.6]); acc += L; }

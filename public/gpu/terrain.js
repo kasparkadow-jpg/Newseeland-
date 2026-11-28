@@ -133,7 +133,7 @@ export function createTerrain(scene, data) {
     // --- Materialien (linear) ---
     const red = mk.x, veg = mk.y, wet = mk.z, trail = mk.w;
     const ash = mix(vec3(.07, .063, .058), vec3(.2, .175, .15), grain.mul(.9).add(cellVar.mul(.3)));
-    const scor = mix(mix(vec3(.28, .07, .03), vec3(.60, .2, .075), nB), vec3(.05, .043, .04), smoothstep(.45, .9, cellVar.mul(.7).add(nC.mul(.35))).mul(.85)).mul(grain.mul(.55).add(.55));
+    const scor = mix(mix(vec3(.22, .09, .045), vec3(.46, .22, .09), nB), vec3(.05, .043, .04), smoothstep(.45, .9, cellVar.mul(.7).add(nC.mul(.35))).mul(.85)).mul(grain.mul(.55).add(.55));
     const tus = mix(vec3(.26, .17, .07), vec3(.46, .33, .14), nB.mul(.7).add(nC.mul(.3))).mul(cellVar.mul(.3).add(.85));
     const sand = mix(vec3(.30, .26, .20), vec3(.52, .46, .36), nB).mul(cellVar.mul(.35).add(.82));
     const rockC = mix(vec3(.07, .062, .058), vec3(.24, .17, .13), strata.mul(.9).add(nC.mul(.2))).mul(nC.mul(.4).add(.65));
@@ -142,9 +142,9 @@ export function createTerrain(scene, data) {
     // Taranaki-Falls: dunkle rotbraune Lava-Klippe mit senkrechten Rissen und orangem Flechtenbewuchs
     const fz = float(1).sub(smoothstep(95.0, 170.0, length(wp.xz.sub(vec2(-1905.0, 336.0)))));
     const col2 = nz(vec3(wp.x.add(wp.z).mul(.9), wp.y.mul(.03), 3.0)), col3 = nz(vec3(wp.x.add(wp.z).mul(1.9), wp.y.mul(.16), 7.0));
-    const lavaC = mix(vec3(.05, .036, .032), vec3(.15, .07, .045), smoothstep(.3, .9, col2).mul(.35).add(col3.mul(.25)));
+    const lavaC = mix(vec3(.045, .035, .032), vec3(.11, .06, .045), smoothstep(.3, .9, col2).mul(.35).add(col3.mul(.25)));
     const lichen = smoothstep(.62, .8, nz(wp.mul(vec3(.6, .35, .6)).add(vec3(9.0, 2.0, 4.0)))).mul(.6);
-    const lavaCol = mix(lavaC, vec3(.42, .17, .06), lichen.mul(.45)).mul(col3.mul(.35).add(.8));
+    const lavaCol = mix(lavaC, vec3(.34, .15, .06), lichen.mul(.25)).mul(col3.mul(.35).add(.8));
     // Gewichte
     const flat = smoothstep(.12, .03, slope);
     const rockW = smoothstep(.2, .42, slope.add(nB.sub(.5).mul(.1)));
@@ -159,7 +159,7 @@ export function createTerrain(scene, data) {
     col = mix(col, vec3(.86, .88, .95).mul(nC.mul(.15).add(.9)), clamp(snow, 0.0, 1.0));
     // nasser Boden, Weg
     // heller Sinter (Kieselsäure) um die Emerald Lakes: Creme, Ocker, rostige Schlieren
-    const sinterC = mix(vec3(.40, .35, .26), vec3(.66, .60, .44), nB.mul(.6).add(nC.mul(.4))).mul(nC.mul(.3).add(.8));
+    const sinterC = mix(vec3(.30, .24, .13), vec3(.50, .42, .24), nB.mul(.6).add(nC.mul(.4))).mul(nC.mul(.3).add(.8));
     const sinterR = mix(sinterC, vec3(.62, .34, .12), smoothstep(.62, .85, nz(wp.mul(.28).add(vec3(3.0, 1.0, 5.0)))).mul(.5));
     col = mix(col, sinterR, smoothstep(.05, .7, wet).mul(.92));
     // dunkles Vulkanufer am Blue Lake
