@@ -57,9 +57,9 @@ export function createFalls(scene, info, heightTex) {
   addMesh(ribbon(startB, creek.length - 1, 8.0, 2.6), streamMat);
 
   // ---- Wasserfall: zwei Schleier, die der Felswand folgen und im Becken eintauchen ----
-  let endX = PC.x + 2; { const zz = PC.z; let x = F.x; while (x > PC.x - 12 && heightAt(x, zz) > L + .25) x -= .5; endX = x + .5; }   // Wandfuß am Wasser
+  let endX = PC.x + 2; { const zz = PC.z; let x = F.x; while (x > PC.x - 12 && heightAt(x, zz) > L + .25) x -= .5; endX = x - 1.4; }   // Wandfuß am Wasser
   const curtain = (hw, zoff, seed, speed) => {
-    const lipP = creek[Math.max(0, lipK - 1)], pos = [], uvs = [], idx = [], bot = L + .03, stepX = .12; let acc = 0, px = 0, py = 0, cnt = 0;
+    const lipP = creek[Math.max(0, lipK - 1)], pos = [], uvs = [], idx = [], bot = L - .55, stepX = .12; let acc = 0, px = 0, py = 0, cnt = 0;
     // Profil der Wand in Strömungsrichtung: der Schleier liegt direkt auf der Oberfläche (leicht davor), von der Kante bis ins Wasser
     for (let x = lipP[0]; x >= endX - .01; x -= stepX) {
       const f = (lipP[0] - x) / Math.max(1, lipP[0] - endX), zc = lipP[1] + (PC.z - lipP[1]) * f + zoff;
