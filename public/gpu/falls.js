@@ -57,9 +57,9 @@ export function createFalls(scene, info, heightTex) {
     return vec4(col, smoothstep(0.0, .06, depth).mul(smoothstep(1.0, .8, across)).mul(.95).mul(attribute('aFade', 'float')));
   })();
   const addMesh = (g, m, ro = -9) => { const me = new THREE.Mesh(g, m); me.frustumCulled = false; me.renderOrder = ro; scene.add(me); return me; };
-  addMesh(ribbon(0, Math.max(2, lipK - 1), 2.6), streamMat);
+  addMesh(ribbon(0, Math.max(2, lipK - 1), 4.2), streamMat);
   let startB = footK; while (startB < creek.length - 2 && Math.hypot(creek[startB][0] - poolC.x, creek[startB][1] - poolC.z) < 11) startB++;
-  addMesh(ribbon(startB, creek.length - 1, 3.4), streamMat);
+  addMesh(ribbon(startB, creek.length - 1, 4.4), streamMat);
 
   // ---- Wasserfall: zwei Schleier, die der Felskante folgen (Hauptstrahl + breiter, dünner Schleier) ----
   const curtain = (hw, zoff, seed, speed) => {
@@ -87,7 +87,7 @@ export function createFalls(scene, info, heightTex) {
     })();
     return addMesh(g, m, -8);
   };
-  curtain(2.6, 0.0, 1.0, 1.0); curtain(3.6, 0.8, 3.7, .8);
+  curtain(3.4, 0.0, 1.0, 1.0); curtain(4.4, 0.8, 3.7, .8);
 
   // ---- Plunge-Pool: dunkles, moosiges Becken, klar am Ufer ----
   const poolMat = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false });
@@ -132,6 +132,28 @@ export function createFalls(scene, info, heightTex) {
   const shrubs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardNodeMaterial({ roughness: 1, emissive: 0x16240d }), bushPos.length);
   bushPos.forEach(([x, y, z, r], i) => { m4.compose(new THREE.Vector3(x, y + r * .4, z), qt.identity(), new THREE.Vector3(r * 1.3, r * .8, r * 1.3)); shrubs.setMatrixAt(i, m4); cc.setHSL(.24 + R() * .07, .4, .17 + R() * .08); shrubs.setColorAt(i, cc); });
   rocks.frustumCulled = false; scene.add(rocks);
+
+
+  // ---- Steine im Bach mit Schaum, wo das Wasser dagegen strömt ----
+  { const Rr = rng(515), rp = [], tan = [];
+    const spots = []; for (let k = 6; k < creek.length - 2; k += 2) { if (k > lipK - 8 && k < startB + 3) continue; if (Rr() < .55) spots.push(k); }
+    for (const k of spots) { const p = creek[k], a = creek[k - 1], b = creek[k + 1]; let tx = b[0] - a[0], tz = b[1] - a[1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
+      const off = (Rr() - .5) * 2 * 2.6, x = p[0] - tz * off, z = p[1] + tx * off, r = .55 + Rr() * Rr() * 1.0; rp.push([x, heightAt(x, z), z, r, p[2] + .62]); tan.push(Math.atan2(tx, tz)); }
+    const rg = rockGeo(1, .3, 21), rm = new THREE.InstancedMesh(rg, new THREE.MeshStandardNodeMaterial({ color: 0xffffff, roughness: 1, emissive: 0x23201d, flatShading: true }), rp.length);
+    const m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), eu = new THREE.Euler(), V = new THREE.Vector3(), Sc = new THREE.Vector3(), cc = new THREE.Color();
+    rp.forEach(([x, y, z, r, wl], i) => { eu.set((Rr() - .5) * .4, Rr() * 6, (Rr() - .5) * .4); qq.setFromEuler(eu); m4.compose(V.set(x, Math.max(y, wl - r * .5) + r * .08, z), qq, Sc.set(r * 1.1, r * .95, r * 1.1)); rm.setMatrixAt(i, m4); cc.setHSL(.07, .08, .13 + Rr() * .12); rm.setColorAt(i, cc); });
+    rm.frustumCulled = false; scene.add(rm);
+    // Schaumfelder: längliche Flecken stromabwärts hinter jedem Stein (Strömungsrichtung = Bachverlauf)
+    const fg = new THREE.PlaneGeometry(1, 1); fg.rotateX(-Math.PI / 2);
+    const fm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    fm.colorNode = Fn(() => vec3(.95, .96, .95).mul(sun.colU.mul(.35).add(.7)))();
+    fm.opacityNode = Fn(() => { const u = uv().sub(.5), t = timeU, d = length(vec2(u.x.mul(1.6), u.y.mul(.8).add(.12)));
+      const n = nz(vec3(u.x.mul(9.0), u.y.mul(5.0).add(t.mul(1.4)), 1.0)).mul(.6).add(nz(vec3(u.x.mul(21.0), u.y.mul(11.0).add(t.mul(2.4)), 4.0)).mul(.4));
+      const core = smoothstep(.62, .12, d), ring = smoothstep(.1, .26, d).mul(smoothstep(.62, .3, d));
+      return clamp(core.mul(smoothstep(.25, .65, n).mul(.9)).add(ring.mul(.45)).mul(smoothstep(.5, .38, length(u))), 0.0, .9); })();
+    const fi = new THREE.InstancedMesh(fg, fm, rp.length); fi.frustumCulled = false; fi.renderOrder = -7;
+    rp.forEach(([x, y, z, r, wl], i) => { eu.set(0, tan[i], 0); qq.setFromEuler(eu); const L = r * 5.5, Wd = r * 3.4; m4.compose(V.set(x + Math.sin(tan[i]) * L * .3, wl + .06, z + Math.cos(tan[i]) * L * .3), qq, Sc.set(Wd, 1, L)); fi.setMatrixAt(i, m4); });
+    scene.add(fi); }
 
   // ---- Gischt am Fuß ----
   const r = rng(5), pos = [], seed = [], size_ = [], N = 48;

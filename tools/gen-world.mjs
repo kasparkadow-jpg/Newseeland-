@@ -224,9 +224,9 @@ for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
 for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
   const x = (i + .5) * CELL - HALF, z = (j + .5) * CELL - HALF; if (x > -1100 || x < -3050 || z < 100 || z > 940) continue;
   const [d, bed] = creekD(x, z); if (d > 26) continue;
-  const bank = bed + .35 + Math.max(0, d - 2.6) * .9, k = H[j * N + i];
+  const bank = bed + .35 + Math.max(0, d - 5.2) * .9, k = H[j * N + i];
   if (bank < k) H[j * N + i] = bank;
-  else if (d < 9) H[j * N + i] = k + (bed + .45 - k) * (1 - sm(3.2, 9, d));   // Hang talseitig anheben: flacher Bachlauf, Wasser schwebt nicht
+  else if (d < 9) H[j * N + i] = k + (bed + .45 - k) * (1 - sm(5.5, 11, d));   // Hang talseitig anheben: flacher Bachlauf, Wasser schwebt nicht
 }
 console.log('Wasserfall: Kante', lip.map(v => v.toFixed(0)).join(','), 'Fuß', foot.map(v => v.toFixed(0)).join(','), 'Pool', poolC.map(v => v.toFixed(0)).join(','), 'Pegel', PL.toFixed(1));
 // Kleiner See Nr. 3: Becken nachträglich sauber einarbeiten (Gelände dort war fast eben -> Wasser wirkte weiß)
@@ -253,7 +253,7 @@ const U16 = new Uint16Array(N * N); for (let i = 0; i < N * N; i++) U16[i] = cla
 }
 
 // ---------- Masken ----------
-const M = new Uint8Array(N * N * 4); const roadPts = [];
+const world_bl_r = BL.r * .62; const M = new Uint8Array(N * N * 4); const roadPts = [];
 {
   const NP = pathPts;
   for (let i = 0; i < PATH2.length - 1; i++) { const [ax, az] = PATH2[i], [bx, bz] = PATH2[i + 1], L = Math.hypot(bx - ax, bz - az), n = Math.ceil(L / 4); for (let k = 0; k <= n; k++) pathPts2.push([ax + (bx - ax) * k / n, az + (bz - az) * k / n]); }
@@ -280,7 +280,7 @@ const M = new Uint8Array(N * N * 4); const roadPts = [];
     if (greenZ > .2) red = red * (1 - greenZ * .9);
     // Nässe/Ufer um Seen
     let wet = 0; for (const p of POOLS) wet = Math.max(wet, 1 - sm(1.0, 1.5, poolQ(p, x, z)));      // Sinterzone um die Seen
-    const td = Math.min(trailD(x, z), trailD2(x, z)), trail = Math.max(1 - sm(.9, 2.6, td), 1 - sm(3.4, 5.2, roadD(x, z)));
+    const td = Math.min(trailD(x, z), trailD2(x, z)), trail = Math.max(1 - sm(.9, 2.6, td), 1 - sm(3.4, 5.2, roadD(x, z))) * sm(world_bl_r * 1.08, world_bl_r * 1.25, Math.hypot(x - BL.x, z - BL.z));
     wet = Math.max(wet, (1 - sm(2.5, 13, dC)) * .85);   // feuchter Boden am Bach (im Westen als Moos/Nässe gedeutet)
     M[o * 4] = red * 255; M[o * 4 + 1] = veg * 255; M[o * 4 + 2] = wet * 255; M[o * 4 + 3] = trail * 255;
   }

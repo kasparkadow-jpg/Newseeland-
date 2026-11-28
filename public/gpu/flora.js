@@ -1,7 +1,7 @@
 // Vegetation: goldener Tussock, Sträucher, Felsen — zellenweise erzeugt, Detailstufen nach Entfernung
 import * as THREE from 'three/webgpu';
 import { Fn, float, vec2, vec3, vec4, uniform, mix, smoothstep, clamp, normalize, abs, sin, positionLocal, positionGeometry, positionWorld, normalWorld, normalLocal, mx_noise_float, instanceColor, attribute, time, uv, saturate, max } from 'three/tsl';
-import { heightAt, slopeAt, maskAt, inLake, distToPath, rng, W } from './world.js';
+import { heightAt, slopeAt, maskAt, inLake, distToPath, rng, W, wetSpot } from './world.js';
 import { lit, sunVisibility } from './lighting.js';
 import { sun, timeU } from './sky.js';
 
@@ -148,14 +148,14 @@ export class Flora {
     for (let a = 0; a < attempts; a++) {
       const x = x0 + r() * CELL, z = z0 + r() * CELL, veg = maskAt(x, z, 1), red = maskAt(x, z, 0), sl = slopeAt(x, z);
       const p = Math.min(1, veg * 1.15 + .05 + (1 - sl) * .04) * (1 - Math.min(1, sl / .75)) * (1 - red * .7);
-      if (veg < .32 || r() > p * .55 || inLake(x, z, 10) || maskAt(x, z, 3) > .18) continue;
+      if (veg < .32 || r() > p * .55 || inLake(x, z, 10) || maskAt(x, z, 3) > .18 || wetSpot(x, z)) continue;
       tus.push([x, z, veg]);
     }
     const fd = Math.hypot(x0 + CELL / 2 + 1900, z0 + CELL / 2 - 336), fall = Math.max(0, 1 - fd / 700);   // Wasserfall-Gebiet: deutlich mehr Büsche
     const bAtt = Math.ceil(bdens * CELL * CELL * 2.5 * (fall > .02 ? 0 : 1));
     for (let a = 0; a < bAtt; a++) {
       const x = x0 + r() * CELL, z = z0 + r() * CELL, veg = maskAt(x, z, 1), sl = slopeAt(x, z);
-      if (veg < .5 || r() > veg * 1.1 * (1 - Math.min(1, sl / .5)) || inLake(x, z, 14) || maskAt(x, z, 3) > .12) continue;
+      if (veg < .5 || r() > veg * 1.1 * (1 - Math.min(1, sl / .5)) || inLake(x, z, 14) || maskAt(x, z, 3) > .12 || wetSpot(x, z)) continue;
       bush.push([x, z, veg]);
     }
     const rAtt = Math.ceil(rdens * CELL * CELL * 3);

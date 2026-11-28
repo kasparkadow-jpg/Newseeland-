@@ -107,3 +107,10 @@ export function waterAt(x, z) {
   const F = info.falls; if (F && F.pool.lvl && Math.hypot(x - F.pool.x, z - F.pool.z) < 15.5 && heightAt(x, z) < F.pool.lvl) return F.pool.lvl;
   return null;
 }
+
+// Bach, Becken und Ufernässe: hier wachsen keine Pflanzen im Wasser
+export function wetSpot(x, z) {
+  if (maskAt(x, z, 2) > .45) return true;
+  const F = info && info.falls; if (F && F.pool && Math.hypot(x - F.pool.x, z - F.pool.z) < 21) return true;
+  return false;
+}

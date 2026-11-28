@@ -1,7 +1,7 @@
 // Nationalpark-typischer Wald am Wasserfall: Bergbuchen (Südbuchen), Podocarpen, Baumfarne, Bodenfarne, Mānuka-Gebüsch
 import * as THREE from 'three/webgpu';
 import { Fn, vec3, float, mix, smoothstep, step, positionLocal, instanceColor, mx_noise_float } from 'three/tsl';
-import { heightAt, slopeAt, maskAt, inLake, rng } from './world.js';
+import { heightAt, slopeAt, maskAt, inLake, rng, wetSpot } from './world.js';
 
 const nz = (p) => mx_noise_float(p).mul(.5).add(.5);
 const hash = (x, y, z) => { const n = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return n - Math.floor(n); };
@@ -61,19 +61,19 @@ export function createForest(scene, info) {
   const okTree = (x, z) => slopeAt(x, z) < .36 && !inLake(x, z, 5) && maskAt(x, z, 3) < .06 && Math.hypot(x - F.x, z - F.z) > 34 && Math.hypot(x - F.pool.x, z - F.pool.z) > 24 && dRoad(x, z) > 10;
   for (let a = 0; a < 160000 && (beech.length < 520 || manuka.length < 200); a++) {
     const x = -2320 + R() * 800, z = 100 + R() * 620; const y = heightAt(x, z);
-    if (!okTree(x, z)) continue; const dc = dCreek(x, z); if (dc < 5) continue;
+    if (!okTree(x, z)) continue; const dc = dCreek(x, z); if (dc < 9 || wetSpot(x, z)) continue;
     const dens = Math.max(nearFall(x, z) * 1.15, Math.max(0, 1 - dc / 130) * .9);
     const r = R();
     if (r < .1 + dens * 1.0 && beech.length < 520) { (R() < .17 && podo.length < 90 ? podo : beech).push([x, y, z]); }
     else if (r < .5 && dens > .15 && manuka.length < 200) manuka.push([x, y, z]);
   }
-  for (let a = 0; a < 40000 && tfern.length < 110; a++) { const x = -2320 + R() * 800, z = 100 + R() * 620; if (!okTree(x, z)) continue; const dc = dCreek(x, z); if (dc < 5 || dc > 80 || R() > .7 * (1 - dc / 80)) continue; tfern.push([x, heightAt(x, z), z]); }
-  for (let a = 0; a < 60000 && gfern.length < 900; a++) { const x = -2320 + R() * 800, z = 100 + R() * 620; if (slopeAt(x, z) > .5 || inLake(x, z, 3) || maskAt(x, z, 3) > .08 || dRoad(x, z) < 6 || Math.hypot(x - F.pool.x, z - F.pool.z) < 17) continue; const dc = dCreek(x, z); if (dc < 2.5) continue; const dens = Math.max(nearFall(x, z), Math.max(0, 1 - dc / 90)); if (R() > .05 + dens * .9) continue; gfern.push([x, heightAt(x, z), z]); }
+  for (let a = 0; a < 40000 && tfern.length < 110; a++) { const x = -2320 + R() * 800, z = 100 + R() * 620; if (!okTree(x, z)) continue; const dc = dCreek(x, z); if (dc < 9 || dc > 80 || R() > .7 * (1 - dc / 80)) continue; tfern.push([x, heightAt(x, z), z]); }
+  for (let a = 0; a < 60000 && gfern.length < 900; a++) { const x = -2320 + R() * 800, z = 100 + R() * 620; if (slopeAt(x, z) > .5 || inLake(x, z, 3) || maskAt(x, z, 3) > .08 || dRoad(x, z) < 6 || Math.hypot(x - F.pool.x, z - F.pool.z) < 17) continue; const dc = dCreek(x, z); if (dc < 8 || wetSpot(x, z)) continue; const dens = Math.max(nearFall(x, z), Math.max(0, 1 - dc / 90)); if (R() > .05 + dens * .9) continue; gfern.push([x, heightAt(x, z), z]); }
 
   const cabbage = [], flax = [], toetoe = [];
   for (let a = 0; a < 90000 && (cabbage.length < 90 || flax.length < 220 || toetoe.length < 110); a++) {
     const x = -2320 + R() * 800, z = 100 + R() * 620; if (slopeAt(x, z) > .3 || inLake(x, z, 4) || maskAt(x, z, 3) > .06 || dRoad(x, z) < 8 || Math.hypot(x - F.pool.x, z - F.pool.z) < 17) continue;
-    const dc = dCreek(x, z), y = heightAt(x, z); if (dc < 2.8) continue;
+    const dc = dCreek(x, z), y = heightAt(x, z); if (dc < 8 || wetSpot(x, z)) continue;
     if (dc < 45 && flax.length < 220 && R() < .12) flax.push([x, y, z]);
     else if (dc > 6 && dc < 130 && cabbage.length < 90 && R() < .02) cabbage.push([x, y, z]);
     else if (dc > 5 && dc < 90 && toetoe.length < 110 && R() < .03) toetoe.push([x, y, z]);

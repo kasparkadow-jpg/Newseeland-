@@ -73,7 +73,6 @@ async function boot() {
   const fishUpdate = params.has("nofish") ? (() => { }) : createFish(scene, data.info);
   createScenery(scene, data.info);
   console.log('Wald', JSON.stringify(createForest(scene, data.info)));
-  const trailInfo = createTrail(scene, data.info); console.log('Wanderweg', JSON.stringify(trailInfo));
   const flora = new Flora(scene);
   // Lichter für normale Materialien (Schilder, Figuren)
   const sunLight = new THREE.DirectionalLight(0xffffff, 3.2); scene.add(sunLight, sunLight.target);
@@ -163,8 +162,9 @@ async function boot() {
     if (rayN > 0) o = o.add(raysNode(rayN));
     o = o.add(flareNode().mul(float(1).sub(uwU)));
     // Unter Wasser: blaugrüner Schleier, mit der Tiefe dunkler, leichtes Wabern am Bildrand
-    const uwTint = vec3(.03, .27, .33).mul(float(1).sub(clamp(uwDepthU.mul(.12), 0.0, .75)));
-    o = mix(o, uwTint.add(o.mul(.28)), uwU.mul(.72));
+    const uwTint = vec3(.02, .22, .28).mul(float(1).sub(clamp(uwDepthU.mul(.06), 0.0, .8)));
+    const uwDist = scenePass.getViewZNode().negate(), uwFog = clamp(float(1).sub(exp(uwDist.mul(-.12))), .15, 1.0);
+    o = mix(o, uwTint.add(o.mul(float(1).sub(uwFog).mul(.8).add(.1))), uwU.mul(uwFog.mul(.85).add(.15)));
     post.outputNode = o; post.needsUpdate = true;
   }
   const applyTier = (l) => {
