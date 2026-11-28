@@ -212,7 +212,7 @@ const creekD = (x, z) => { let d = 1e9, bi = 0, bt = 0; for (let k = 0; k < cree
 // ===== Taranaki Falls, sauber neu aufgebaut (nach Foto): Klippe -> kleiner Plunge-Pool -> flaches Kiesbett mit dünnem, mäandrierendem Bach -> Stromschnellen =====
 let lipK = 0; { let best = 0; for (let k = 1; k < creekPts.length; k++) { const dd = creekPts[k - 1][2] - creekPts[k][2]; if (dd > best && Math.abs(creekPts[k][0] - FALLS.x) < 120) { best = dd; lipK = k; } } }
 const lip = creekPts[lipK - 1], foot = creekPts[Math.min(creekPts.length - 1, lipK + 3)];
-const B0 = hAt(lip[0] - 45, lip[1] + 2); let XB = lip[0] - 4; while (XB > lip[0] - 45 && hAt(XB, lip[1] + 2) > B0 + 1.5) XB--;   // tatsächlicher Fuß der Felswand
+const B0 = hAt(lip[0] - 45, lip[1] + 2); let XB = lip[0] - 4; while (XB > lip[0] - 45 && hAt(XB, lip[1] + 2) > B0 + 5) XB--;   // tatsächlicher Fuß der Felswand
 const XF = XB + 1, Y0 = B0 + .6, PC = [XB - 5, lip[1] + 2], L = Y0 - .5, RR = 21, BEDLEN = 58;
 console.log('Wandfuß bei x =', XB, ' Grund', B0.toFixed(1));
 const FlA = (x) => L - .3 - .045 * Math.max(0, XF - x - 24);            // Bachsohle (Meter) im Kiesbett

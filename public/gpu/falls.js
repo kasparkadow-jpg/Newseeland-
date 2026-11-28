@@ -57,13 +57,17 @@ export function createFalls(scene, info, heightTex) {
   addMesh(ribbon(startB, creek.length - 1, 8.0, 2.6), streamMat);
 
   // ---- Wasserfall: zwei Schleier, die der Felswand folgen und im Becken eintauchen ----
-  const endX = PC.x + 2;
+  let endX = PC.x + 2; { const zz = PC.z; let x = F.x; while (x > PC.x - 12 && heightAt(x, zz) > L + .25) x -= .5; endX = x + .5; }   // Wandfuß am Wasser
   const curtain = (hw, zoff, seed, speed) => {
-    const lipX = F.x + 6, n = 64, pos = [], uvs = [], idx = [], z0 = F.z + zoff, z1 = PC.z + zoff, fl = L + .05;
+    const n = 70, pos = [], uvs = [], idx = [], zc = PC.z + zoff, top = F.lipY + .25, bot = L + .05, prof = (x) => heightAt(x, zc);
+    // senkrechte Bahn: Höhe für Höhe die Wand suchen und knapp davor (westlich) bleiben
+    let xw = F.x;
     for (let i = 0; i <= n; i++) {
-      const s = i / n, x = lipX + (endX - lipX) * s, z = z0 + (z1 - z0) * s;
-      const yl = Math.max(heightAt(x, z - hw) + .4, fl), yr = Math.max(heightAt(x, z + hw) + .4, fl), ym = Math.max(heightAt(x, z) + .5, fl), wet = s > .9;
-      pos.push(x, wet ? fl : Math.max(yl, ym - .6), z - hw, x, wet ? fl : Math.max(yr, ym - .6), z + hw); uvs.push(0, s, 1, s);
+      const s = i / n, y = top - (top - bot) * Math.pow(s, 1.0);
+      while (xw > PC.x - 14 && prof(xw) > y) xw -= .25;
+      const x = i === 0 ? F.x + 5 : (s > .97 ? endX - .2 : xw - .5 - .5 * Math.sin(s * 3.1416) * .8);
+      const z0 = zc, widen = 1 + .25 * s;
+      pos.push(x, y, z0 - hw * widen, x, y, z0 + hw * widen); uvs.push(0, s, 1, s);
       if (i < n) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
     }
     const g = new THREE.BufferGeometry();
