@@ -63,13 +63,13 @@ export function createFalls(scene, info, heightTex) {
 
   // ---- Wasserfall: zwei Schleier, die der Felskante folgen (Hauptstrahl + breiter, dünner Schleier) ----
   const curtain = (hw, zoff, seed, speed) => {
-    const lipX = F.x + 6, endX = poolC.x + 5, n = 64, pos = [], uvs = [], idx = [], z0 = F.z + zoff, z1 = poolC.z + zoff;
+    const lipX = F.x + 6, endX = poolC.x - 3, n = 64, pos = [], uvs = [], idx = [], z0 = F.z + zoff, z1 = poolC.z + zoff;
     for (let i = 0; i <= n; i++) {
       const s = i / n, x = lipX + (endX - lipX) * s, z = z0 + (z1 - z0) * s;
       let y = heightAt(x, z) + .45 + .25 * Math.sin(s * 9 + seed); y = Math.max(y, footY - .1);
       // jede Seite folgt dem Gelände (Fels), nie schwebend oder im Boden
-      const fl = (F.pool.lvl ?? footY) + .15, yl = Math.max(heightAt(x, z - hw) + .4, fl), yr = Math.max(heightAt(x, z + hw) + .4, fl), ym = Math.max(heightAt(x, z) + .5, fl);
-      pos.push(x, Math.max(yl, ym - .6), z - hw, x, Math.max(yr, ym - .6), z + hw); uvs.push(0, s, 1, s);
+      const fl = (F.pool.lvl ?? footY) + .15, yl = Math.max(heightAt(x, z - hw) + .4, fl), yr = Math.max(heightAt(x, z + hw) + .4, fl), ym = Math.max(heightAt(x, z) + .5, fl); const wet = s > .86;
+      pos.push(x, wet ? fl + .05 : Math.max(yl, ym - .6), z - hw, x, wet ? fl + .05 : Math.max(yr, ym - .6), z + hw); uvs.push(0, s, 1, s);
       if (i < n) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
     }
     const g = new THREE.BufferGeometry();
@@ -104,8 +104,8 @@ export function createFalls(scene, info, heightTex) {
     col = mix(col, vec3(.015, .07, .09), smoothstep(1.4, 3.2, depth).mul(.8));
     col = mix(col, sky, Fr);
     // Schaum: stark an der Einschlagstelle, Schlieren auf dem Becken
-    const dI = length(wp.xz.sub(vec2(poolC.x + 8.0, poolC.z)));
-    const impact = smoothstep(6.0, 1.5, dI).mul(smoothstep(.3, .75, w2.add(w1.mul(.4))));
+    const dI = length(wp.xz.sub(vec2(poolC.x - 1.0, poolC.z)));
+    const impact = smoothstep(8.0, 1.5, dI).mul(smoothstep(.3, .75, w2.add(w1.mul(.4))));
     const trail = smoothstep(.62, .82, nz(vec3(wp.x.mul(1.3).sub(t.mul(.5)), 3.0, wp.z.mul(1.3)))).mul(smoothstep(10.0, 3.0, dI)).mul(.14);
     col = mix(col, vec3(.95, .95, .92), clamp(impact.mul(.85).add(trail), 0.0, 1.0));
     const sp = max(dot(Rv, sun.dirU), 0.0); col = col.add(sun.colU.mul(pow(sp, 140.0).mul(2.0)));
