@@ -54,7 +54,7 @@ export function createFalls(scene, info, heightTex) {
     const fm = attribute('aFoam', 'float');
     col = mix(col, vec3(.96, .95, .92), smoothstep(.55, .9, ripple.add(fm.mul(.6))).mul(.2).add(fm.mul(.1)).mul(float(1).sub(across.mul(.3))));
     const sp = max(dot(Rv, sun.dirU), 0.0); col = col.add(sun.colU.mul(pow(sp, 120.0).mul(5.0)));
-    return vec4(col, smoothstep(0.0, .07, depth).mul(smoothstep(1.0, .8, across)).mul(.92).mul(attribute('aFade', 'float')));
+    return vec4(col, smoothstep(0.0, .06, depth).mul(smoothstep(1.0, .8, across)).mul(.95).mul(attribute('aFade', 'float')));
   })();
   const addMesh = (g, m, ro = -9) => { const me = new THREE.Mesh(g, m); me.frustumCulled = false; me.renderOrder = ro; scene.add(me); return me; };
   addMesh(ribbon(0, Math.max(2, lipK - 1), 2.6), streamMat);
@@ -67,7 +67,9 @@ export function createFalls(scene, info, heightTex) {
     for (let i = 0; i <= n; i++) {
       const s = i / n, x = lipX - Math.abs(dx) * .72 * s, z = z0 + (z1 - z0) * s;
       let y = heightAt(x, z) + .45 + .25 * Math.sin(s * 9 + seed); y = Math.max(y, footY - .1);
-      pos.push(x, y, z - hw, x, y, z + hw); uvs.push(0, s, 1, s);
+      // jede Seite folgt dem Gelände (Fels), nie schwebend oder im Boden
+      const yl = Math.max(heightAt(x, z - hw) + .4, footY - .1), yr = Math.max(heightAt(x, z + hw) + .4, footY - .1), ym = Math.max(heightAt(x, z) + .5, footY - .1);
+      pos.push(x, Math.max(yl, ym - .6), z - hw, x, Math.max(yr, ym - .6), z + hw); uvs.push(0, s, 1, s);
       if (i < n) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
     }
     const g = new THREE.BufferGeometry();
@@ -85,7 +87,7 @@ export function createFalls(scene, info, heightTex) {
     })();
     return addMesh(g, m, -8);
   };
-  curtain(2.9, 0.0, 1.0, 1.0); curtain(4.6, 1.2, 3.7, .8);
+  curtain(2.6, 0.0, 1.0, 1.0); curtain(3.6, 0.8, 3.7, .8);
 
   // ---- Plunge-Pool: dunkles, moosiges Becken, klar am Ufer ----
   const poolMat = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false });
@@ -98,16 +100,16 @@ export function createFalls(scene, info, heightTex) {
     const Nw = normalize(vec3(w1.sub(.5).mul(.3), 1.0, w2.sub(.5).mul(.3)));
     const Fr = pow(float(1).sub(max(dot(Nw, V), 0.0)), 5.0).mul(.2).add(.02), Rv = reflect(V.negate(), Nw);
     const sky = min(reflFn(normalize(vec3(Rv.x, max(Rv.y, .02), Rv.z))), vec3(.4, .4, .44));
-    let col = mix(vec3(.1, .17, .11), vec3(.02, .1, .09), smoothstep(.1, 1.3, depth));      // flach: Kies/Moos, tiefer: dunkles Blaugrün
+    let col = mix(vec3(.07, .15, .1), vec3(.015, .09, .085), smoothstep(.1, 1.0, depth));      // flach: Kies/Moos, tiefer: dunkles Blaugrün
     col = mix(col, vec3(.015, .07, .09), smoothstep(1.4, 3.2, depth).mul(.8));
     col = mix(col, sky, Fr);
     // Schaum: stark an der Einschlagstelle, Schlieren auf dem Becken
     const dI = length(wp.xz.sub(vec2(poolC.x + 8.0, poolC.z)));
-    const impact = smoothstep(8.0, 1.5, dI).mul(smoothstep(.3, .75, w2.add(w1.mul(.4))));
-    const trail = smoothstep(.62, .82, nz(vec3(wp.x.mul(1.3).sub(t.mul(.5)), 3.0, wp.z.mul(1.3)))).mul(smoothstep(16.0, 4.0, dI)).mul(.35);
+    const impact = smoothstep(6.0, 1.5, dI).mul(smoothstep(.3, .75, w2.add(w1.mul(.4))));
+    const trail = smoothstep(.62, .82, nz(vec3(wp.x.mul(1.3).sub(t.mul(.5)), 3.0, wp.z.mul(1.3)))).mul(smoothstep(10.0, 3.0, dI)).mul(.14);
     col = mix(col, vec3(.95, .95, .92), clamp(impact.mul(.85).add(trail), 0.0, 1.0));
     const sp = max(dot(Rv, sun.dirU), 0.0); col = col.add(sun.colU.mul(pow(sp, 140.0).mul(2.0)));
-    return vec4(min(col, vec3(.95)), smoothstep(0.0, .18, depth));
+    return vec4(min(col, vec3(.95)), smoothstep(0.0, .1, depth).mul(mix(float(.8), float(.98), smoothstep(.1, 1.2, depth))));
   })();
   const pg = new THREE.PlaneGeometry(50, 50, 1, 1); pg.rotateX(-Math.PI / 2);
   const pm = addMesh(pg, poolMat, -9); pm.position.set(poolC.x, lvl + .08, poolC.z);

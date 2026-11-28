@@ -47,13 +47,13 @@ export function createScenery(scene, info) {
   // ---- Klippe: wenige dunkle Basaltblöcke am Wandfuß und auf Absätzen ----
   const F = info.falls, R = rng(4242), dgrey = (r) => 0x2b2a28 + 0;
   const cliffRocks = [];
-  for (let a = 0; a < 30000 && cliffRocks.length < 70; a++) {
+  for (let a = 0; a < 30000 && cliffRocks.length < 28; a++) {
     const x = F.x - 60 + R() * 110, z = F.z - 120 + R() * 240, sl = slopeAt(x, z), y = heightAt(x, z);
     if (sl > .42 && Math.hypot(x - F.x, z - F.z) > 11) cliffRocks.push([x, y, z]);
   }
   const rocks = new THREE.InstancedMesh(rockGeo(1, .3, 7), new THREE.MeshStandardNodeMaterial({ color: 0xffffff, roughness: 1, emissive: 0x1d1c1b, flatShading: true }), cliffRocks.length);
   const m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), e1 = new THREE.Euler(), col = new THREE.Color(), V = new THREE.Vector3(), Sc = new THREE.Vector3();
-  cliffRocks.forEach(([x, y, z], i) => { const r = .5 + R() * R() * 1.6; e1.set((R() - .5) * .5, R() * 6, (R() - .5) * .5); qq.setFromEuler(e1); m4.compose(V.set(x, y + r * .1, z), qq, Sc.set(r, r * (.8 + R() * .7), r * (.8 + R() * .5))); rocks.setMatrixAt(i, m4); col.setHSL(.07, .06, .1 + R() * .08); rocks.setColorAt(i, col); });
+  cliffRocks.forEach(([x, y, z], i) => { const r = .5 + R() * R() * 1.6; e1.set((R() - .5) * .5, R() * 6, (R() - .5) * .5); qq.setFromEuler(e1); m4.compose(V.set(x, y - r * .25, z), qq, Sc.set(r, r * (.8 + R() * .7), r * (.8 + R() * .5))); rocks.setMatrixAt(i, m4); col.setHSL(.07, .06, .1 + R() * .08); rocks.setColorAt(i, col); });
   rocks.frustumCulled = false; scene.add(rocks);
 }
 
