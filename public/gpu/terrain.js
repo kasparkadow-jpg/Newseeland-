@@ -142,10 +142,10 @@ export function createTerrain(scene, data) {
     // Taranaki-Falls: dunkle rotbraune Lava-Klippe mit senkrechten Rissen und orangem Flechtenbewuchs
     const fz = float(1).sub(smoothstep(95.0, 170.0, length(wp.xz.sub(vec2(-1905.0, 336.0)))));
     const col2 = nz(vec3(wp.x.add(wp.z).mul(.9), wp.y.mul(.03), 3.0)), col3 = nz(vec3(wp.x.add(wp.z).mul(1.9), wp.y.mul(.16), 7.0));
-    const lavaC = mix(vec3(.045, .035, .032), vec3(.11, .06, .045), smoothstep(.3, .9, col2).mul(.35).add(col3.mul(.25)));
+    const lavaC = mix(vec3(.05, .045, .042), vec3(.13, .1, .085), smoothstep(.3, .9, col2).mul(.35).add(col3.mul(.25)));
     const lichen = smoothstep(.62, .8, nz(wp.mul(vec3(.6, .35, .6)).add(vec3(9.0, 2.0, 4.0)))).mul(.6);
-    const mossP = smoothstep(.3, .8, nz(wp.mul(vec3(.45, .22, .45)).add(vec3(4.0, 7.0, 1.0)))).mul(.5);
-    const lavaCol = mix(mix(lavaC, vec3(.34, .15, .06), lichen.mul(.1)), vec3(.055, .1, .035), mossP).mul(col3.mul(.35).add(.8));
+    const mossP = smoothstep(.45, .85, nz(wp.mul(vec3(.45, .22, .45)).add(vec3(4.0, 7.0, 1.0)))).mul(.22);
+    const lavaCol = mix(mix(lavaC, vec3(.34, .15, .06), lichen.mul(.55)), vec3(.055, .1, .035), mossP).mul(col3.mul(.35).add(.8));
     // Gewichte
     const flat = smoothstep(.12, .03, slope);
     const rockW = smoothstep(.2, .42, slope.add(nB.sub(.5).mul(.1)));
@@ -158,11 +158,10 @@ export function createTerrain(scene, data) {
     const grass = mix(vec3(.045, .095, .03), vec3(.14, .22, .06), nB.mul(.6).add(nC.mul(.4))).mul(cellVar.mul(.3).add(.85));
     col = mix(col, grass, lush.mul(.9));
     // Kiesbett unter dem Becken: Flussschotter aus grauen, braunen, rostigen Steinen
-    const zc = float(340.8).add(wp.x.add(1944.7).negate().mul(.2)), dzr = abs(wp.z.sub(zc));
-    const apron = float(1).sub(smoothstep(9.0, 16.0, dzr)).mul(smoothstep(-1941.0, -1949.0, wp.x)).mul(float(1).sub(smoothstep(-2015.0, -2035.0, wp.x)));
+    const apron = smoothstep(.86, .98, wet).mul(smoothstep(-950.0, -1100.0, wp.x));
     const cb1 = nz(wp.mul(vec3(2.6, 2.6, 2.6))), cb2 = nz(wp.mul(vec3(7.5, 7.5, 7.5)).add(vec3(3.0, 1.0, 8.0))), cb3 = nz(wp.mul(vec3(18.0, 18.0, 18.0)));
     const stone = smoothstep(.42, .58, cb1.mul(.6).add(cb2.mul(.4)));
-    const cobC = mix(mix(vec3(.2, .2, .2), vec3(.45, .45, .44), cb2), mix(vec3(.26, .22, .19), vec3(.46, .42, .36), cb3), smoothstep(.45, .7, cb1)).mul(stone.mul(.45).add(.62)).mul(cb3.mul(.3).add(.85));
+    const cobC = mix(mix(vec3(.3, .3, .3), vec3(.62, .62, .6), cb2), mix(vec3(.36, .31, .27), vec3(.6, .56, .5), cb3), smoothstep(.45, .7, cb1)).mul(stone.mul(.45).add(.62)).mul(cb3.mul(.3).add(.85));
     col = mix(col, cobC, apron.mul(.94));
 
 

@@ -47,7 +47,7 @@ export function createScenery(scene, info) {
   // ---- Klippe: wenige dunkle Basaltblöcke am Wandfuß und auf Absätzen ----
   const F = info.falls, R = rng(4242), dgrey = (r) => 0x2b2a28 + 0;
   const cliffRocks = [];
-  for (let a = 0; a < 30000 && cliffRocks.length < 28; a++) {
+  for (let a = 0; a < 30000 && cliffRocks.length < 0; a++) {
     const x = F.x - 60 + R() * 110, z = F.z - 120 + R() * 240, sl = slopeAt(x, z), y = heightAt(x, z);
     if (sl > .42 && Math.hypot(x - F.x, z - F.z) > 11) cliffRocks.push([x, y, z]);
   }
