@@ -161,7 +161,9 @@ export function createTerrain(scene, data) {
     // heller Sinter (Kieselsäure) um die Emerald Lakes: Creme, Ocker, rostige Schlieren
     const sinterC = mix(vec3(.30, .24, .13), vec3(.50, .42, .24), nB.mul(.6).add(nC.mul(.4))).mul(nC.mul(.3).add(.8));
     const sinterR = mix(sinterC, vec3(.62, .34, .12), smoothstep(.62, .85, nz(wp.mul(.28).add(vec3(3.0, 1.0, 5.0)))).mul(.5));
-    col = mix(col, sinterR, smoothstep(.05, .7, wet).mul(.92));
+    const creekZ = smoothstep(-950.0, -1100.0, wp.x);                       // Westen: Nässe = dunkle Moos-/Moorerde, kein Sinter
+    const moss = mix(vec3(.06, .07, .035), vec3(.14, .13, .06), nB.mul(.7).add(nC.mul(.3)));
+    col = mix(col, mix(sinterR, moss, creekZ), smoothstep(.05, .7, wet).mul(mix(.92, .8, creekZ)));
     // dunkles Vulkanufer am Blue Lake
     const blc = vec2(data.info.blueLake.x, data.info.blueLake.z), blr = data.info.blueLake.r;
     col = mix(col, vec3(.05, .045, .04).mul(nC.mul(.5).add(.7)), float(1).sub(smoothstep(blr * 1.0, blr * 1.7, length(wp.xz.sub(blc)))).mul(.75));

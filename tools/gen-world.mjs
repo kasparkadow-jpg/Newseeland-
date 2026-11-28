@@ -187,7 +187,7 @@ lap('Wege');
 
 // ---------- Taranaki Falls: Lavastrom-Rand (Felskante), Bach über die Ebene, Plunge-Pool ----------
 const FALLS = { x: -1870, z: 330, drop: 27 };
-const CREEK = [[-1150, 140], [-1330, 205], [-1500, 262], [-1680, 308], [-1790, 326], [-1868, 330], [-1940, 340], [-2020, 356], [-2130, 390], [-2270, 436], [-2430, 506], [-2610, 596], [-2810, 726], [-3010, 886]];
+const CREEK = [[-1140, 40], [-1330, 150], [-1500, 205], [-1680, 262], [-1790, 305], [-1868, 330], [-1940, 340], [-2020, 356], [-2130, 390], [-2270, 436], [-2430, 506], [-2610, 596], [-2810, 726], [-3010, 886]];
 const ROAD = [[-1340, 700], [-1450, 672], [-1560, 640], [-1660, 606], [-1760, 572], [-1815, 548]];
 const PATH2 = [[-1815, 548], [-1860, 520], [-1893, 478], [-1928, 436], [-1960, 400], [-1985, 372]];
 const STAIRS = { b: [-1928, 436], t: [-1893, 478] };
@@ -237,6 +237,16 @@ for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
   }
 }
 console.log('Wasserfall: Kante bei', lip.map(v => v.toFixed(0)).join(','), ' Fuß', foot.map(v => v.toFixed(0)).join(','), ' Fallhöhe', (lip[2] - foot[2]).toFixed(1), 'm; Pool', poolC.map(v => v.toFixed(0)).join(','), poolBed.toFixed(1));
+// Kleiner See Nr. 3: Becken nachträglich sauber einarbeiten (Gelände dort war fast eben -> Wasser wirkte weiß)
+{
+  const p = POOLS[2], L = 788.2;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const x = (i + .5) * CELL - HALF, z = (j + .5) * CELL - HALF; if (Math.abs(x - p.x) > 60 || Math.abs(z - p.z) > 60) continue;
+    const q = poolQ(p, x, z); if (q > 1.9) continue;
+    const bowl = L - 3.6 * (1 - sm(.2, .95, q)), rim = L + .55 + .25 * sm(1.1, 1.8, q), target = q < 1 ? bowl : rim, w = 1 - sm(1.25, 1.9, q);
+    H[j * N + i] += (target - H[j * N + i]) * w * (q < 1 ? 1 : .9);
+  }
+}
 lap('Wasserfall');
 
 for (const [n, c] of Object.entries({ Ngauruhoe: NG, Ruapehu: RU, Tongariro: TO, 'South Crater': SC, 'Central Crater': CC, 'Emerald-Terrasse': EM })) { let mx = -1e9; for (let dj = -40; dj <= 40; dj++) for (let di = -40; di <= 40; di++) { const i = Math.round((c.x + HALF) / CELL) + di, j = Math.round((c.z + HALF) / CELL) + dj; if (i >= 0 && j >= 0 && i < N && j < N) mx = Math.max(mx, H[j * N + i]); } console.log('  ' + n.padEnd(18), 'max ca.', (mx + 900).toFixed(0), 'm ü. M.'); }

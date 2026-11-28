@@ -89,3 +89,7 @@ export function distToPath(x, z) {
 }
 // deterministischer Zufall (alle Spieler sehen dieselbe Welt)
 export function rng(seed) { let a = seed | 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+// Spielbereich (Rest der Karte bleibt als Kulisse sichtbar)
+export const PLAY = { x0: -2300, x1: 1850, z0: -1050, z1: 1700 };
+export const inPlay = (x, z, m = 0) => x > PLAY.x0 + m && x < PLAY.x1 - m && z > PLAY.z0 + m && z < PLAY.z1 - m;

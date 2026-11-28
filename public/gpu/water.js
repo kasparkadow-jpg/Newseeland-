@@ -1,6 +1,6 @@
 // Seen: Emerald Lakes (leuchtend aqua mit Farbverlauf Cremerand -> Mint -> Türkis), Blue Lake (tiefblau). Spiegelung, Sonnenglitzer, Wellen.
 import * as THREE from 'three/webgpu';
-import { Fn, float, vec2, vec3, vec4, sin, cos, mix, smoothstep, clamp, dot, normalize, pow, max, reflect, abs, positionWorld, cameraPosition, texture, mx_noise_float, If, Discard, saturate, length } from 'three/tsl';
+import { Fn, float, vec2, vec3, vec4, sin, cos, mix, smoothstep, clamp, dot, normalize, pow, max, reflect, abs, min, positionWorld, cameraPosition, texture, mx_noise_float, If, Discard, saturate, length } from 'three/tsl';
 import { sun, timeU, buildSkyFn } from './sky.js';
 import { W } from './world.js';
 
@@ -21,7 +21,7 @@ export function createWater(scene, info, heightTex) {
     const mat = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false });
     mat.colorNode = Fn(() => {
       const wp = positionWorld, wy = wp.y;
-      const water = wy.sub(terrainH(wp.xz));                          // Wassertiefe in Metern (> 0: unter dem Spiegel)
+      const water = wy.sub(.06).sub(terrainH(wp.xz));                          // Wassertiefe in Metern (> 0: unter dem Spiegel)
       // großzügige Maske (die Uferlinie bestimmt das Gelände)
       const dx = wp.x.sub(cx), dz = wp.z.sub(cz), cr = Math.cos(rot), sr = Math.sin(rot);
       const q = length(vec2(dx.mul(cr).add(dz.mul(sr)).div(a), dx.mul(-sr).add(dz.mul(cr)).div(b)));
@@ -31,8 +31,8 @@ export function createWater(scene, info, heightTex) {
       const wv = (p2) => nz(vec3(p2.x.add(t.mul(.12)), t.mul(.05), p2.y)).add(nz(vec3(p2.x.mul(2.3).sub(t.mul(.17)), t.mul(.06), p2.y.mul(2.3).add(5.0))).mul(.5)).add(nz(vec3(p2.x.mul(5.1), t.mul(.2), p2.y.mul(5.1).sub(t.mul(.25)))).mul(.2));
       const qq = wp.xz.mul(emerald ? .9 : .35), h0 = wv(qq), amp = emerald ? .1 : .16;
       const Nw = normalize(vec3(wv(qq.add(vec2(e, 0.0))).sub(h0).div(e).mul(amp), 1.0, wv(qq.add(vec2(0.0, e))).sub(h0).div(e).mul(amp)));
-      const F = pow(float(1).sub(max(dot(Nw, V), 0.0)), 5.0).mul(emerald ? .45 : .8).add(.02);
-      const Rv = reflect(V.negate(), Nw), sky = reflFn(normalize(vec3(Rv.x, max(Rv.y, .02), Rv.z)));
+      const F = pow(float(1).sub(max(dot(Nw, V), 0.0)), 5.0).mul(emerald ? .3 : .6).add(.02);
+      const Rv = reflect(V.negate(), Nw), sky = min(reflFn(normalize(vec3(Rv.x, max(Rv.y, .02), Rv.z))), vec3(.85, .8, .85));
       // Farbverlauf nach Tiefe: Cremerand -> Mint -> Aqua -> tiefes Türkis
       const d = water.mul(S.scale).mul(1.5);
       let col = mix(C(S.rim), C(S.shallow), smoothstep(.04, .55, d));
@@ -44,21 +44,21 @@ export function createWater(scene, info, heightTex) {
       const swirl = nz(vec3(wp.x.mul(.22).add(warp), t.mul(.025), wp.z.mul(.22).sub(warp)));
       col = mix(col, col.mul(1.28).add(vec3(.03, .07, .05)), smoothstep(.5, .85, swirl).mul(emerald ? .6 : .2));
       col = mix(col, col.mul(.82), smoothstep(.55, .15, swirl).mul(.35));
-      col = mix(col, sky, F.mul(emerald ? .7 : .9));
+      col = mix(col, sky, F.mul(emerald ? .5 : .8));
       // Schaum/Salzkruste, wellenartig auslaufend
       const lap = water.sub(float(.05).add(sin(t.mul(1.3).add(wp.x.mul(.8)).add(wp.z.mul(.6))).mul(.04)));
       const foam = smoothstep(.14, .0, lap).mul(smoothstep(.3, .7, nz(vec3(wp.x.mul(4.0), t.mul(.25), wp.z.mul(4.0))))).mul(emerald ? .7 : .4);
       col = mix(col, vec3(.96, .95, .86), foam);
       // Sonnenglitzer
       const sp = max(dot(Rv, sun.dirU), 0.0);
-      col = col.add(sun.colU.mul(pow(sp, 160.0).mul(8.0).add(pow(sp, 18.0).mul(.35))));
-      if (emerald) col = col.add(col.mul(.2));                          // leuchtet von innen
-      return vec4(col, smoothstep(0.0, .035, water));
+      col = col.add(sun.colU.mul(pow(sp, 160.0).mul(2.5).add(pow(sp, 18.0).mul(.12))));
+      if (emerald) col = col.add(col.mul(.12));                          // leuchtet von innen
+      return vec4(min(col, vec3(.95)), smoothstep(0.0, .12, water));
     })();
     return mat;
   };
   const meshes = [];
-  const add = (x, y, z, w, mat) => { const g = new THREE.PlaneGeometry(w, w, 1, 1); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, mat); m.position.set(x, y, z); m.frustumCulled = false; m.renderOrder = -10; scene.add(m); meshes.push(m); };
+  const add = (x, y, z, w, mat) => { const g = new THREE.PlaneGeometry(w, w, 1, 1); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, mat); m.position.set(x, y + .06, z); m.frustumCulled = false; m.renderOrder = -10; scene.add(m); meshes.push(m); };
   for (const p of info.pools) add(p.x, p.y, p.z, Math.max(p.a, p.b) * 3.9, make(p.color || 'emerald', p.x, p.z, p.a, p.b, p.rot, p.y));
   const b = info.blueLake; add(b.x, b.y, b.z, b.r * 3.8, make('blue', b.x, b.z, b.r * 1.2, b.r * 1.2, 0, b.y));
   return { meshes };

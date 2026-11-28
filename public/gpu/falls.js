@@ -1,6 +1,6 @@
 // Taranaki Falls: Bach über die Ebene, Wasserfall über die Lavakante, Plunge-Pool, Gischt
 import * as THREE from 'three/webgpu';
-import { Fn, float, vec2, vec3, vec4, sin, mix, smoothstep, clamp, dot, normalize, pow, max, reflect, positionWorld, cameraPosition, texture, mx_noise_float, If, Discard, uv, attribute, length, instancedBufferAttribute, fract, cos } from 'three/tsl';
+import { Fn, float, vec2, vec3, vec4, sin, mix, smoothstep, clamp, dot, normalize, pow, max, reflect, min, positionWorld, cameraPosition, texture, mx_noise_float, If, Discard, uv, attribute, length, instancedBufferAttribute, fract, cos } from 'three/tsl';
 import { sun, timeU, buildSkyFn } from './sky.js';
 import { W, heightAt, rng } from './world.js';
 
@@ -47,8 +47,8 @@ export function createFalls(scene, info, heightTex) {
     const V = normalize(cameraPosition.sub(wp));
     const Nw = normalize(vec3(ripple.sub(.5).mul(.5), 1.0, flow(1.7).sub(.5).mul(.5)));
     const Fr = pow(float(1).sub(max(dot(Nw, V), 0.0)), 5.0).mul(.4).add(.04);
-    const Rv = reflect(V.negate(), Nw), sky = reflFn(normalize(vec3(Rv.x, max(Rv.y, .02), Rv.z)));
-    let col = mix(vec3(.30, .38, .30), vec3(.12, .26, .24), smoothstep(.04, .5, depth));   // flach: Kies/Moos, tiefer: grünlich dunkel
+    const Rv = reflect(V.negate(), Nw), sky = min(reflFn(normalize(vec3(Rv.x, max(Rv.y, .02), Rv.z))), vec3(.75, .72, .76));
+    let col = mix(vec3(.26, .28, .21), vec3(.07, .17, .15), smoothstep(.04, .5, depth));   // flach: Kies/Moos, tiefer: grünlich dunkel
     col = mix(col, sky, Fr);
     const fm = attribute('aFoam', 'float');
     col = mix(col, vec3(.96, .95, .92), smoothstep(.55, .9, ripple.add(fm.mul(.6))).mul(.2).add(fm.mul(.1)).mul(float(1).sub(across.mul(.3))));
@@ -56,72 +56,89 @@ export function createFalls(scene, info, heightTex) {
     return vec4(col, smoothstep(0.0, .07, depth).mul(smoothstep(1.0, .8, across)).mul(.92));
   })();
   const addMesh = (g, m, ro = -9) => { const me = new THREE.Mesh(g, m); me.frustumCulled = false; me.renderOrder = ro; scene.add(me); return me; };
-  addMesh(ribbon(0, Math.max(2, lipK - 1), 3.6), streamMat);
-  addMesh(ribbon(Math.min(creek.length - 2, footK + 3), creek.length - 1, 4.6), streamMat);
+  addMesh(ribbon(0, Math.max(2, lipK - 1), 2.6), streamMat);
+  addMesh(ribbon(Math.min(creek.length - 2, footK + 3), creek.length - 1, 3.4), streamMat);
 
-  // ---- Wasserfall: Streifen, der der Felskante folgt ----
-  const wf = (() => {
-    const lipX = F.x + 6, dx = poolC.x - lipX; // Richtung nach Westen (-x)
-    const n = 60, pos = [], uvs = [], idx = [], hw = 2.7; const z0 = F.z, z1 = footP[1];
+  // ---- Wasserfall: zwei Schleier, die der Felskante folgen (Hauptstrahl + breiter, dünner Schleier) ----
+  const curtain = (hw, zoff, seed, speed) => {
+    const lipX = F.x + 6, dx = poolC.x - lipX, n = 64, pos = [], uvs = [], idx = [], z0 = F.z + zoff, z1 = footP[1] + zoff;
     for (let i = 0; i <= n; i++) {
-      const s = i / n, x = lipX - Math.abs(dx) * .72 * s * 1.0, z = z0 + (z1 - z0) * s;
-      // Hang aus Höhenfeld: Wasser liegt 0.5 m über dem Fels, am Fuß in den Pool auslaufend
-      let y = heightAt(x, z) + .55; y = Math.max(y, footY - .1);
+      const s = i / n, x = lipX - Math.abs(dx) * .72 * s, z = z0 + (z1 - z0) * s;
+      let y = heightAt(x, z) + .45 + .25 * Math.sin(s * 9 + seed); y = Math.max(y, footY - .1);
       pos.push(x, y, z - hw, x, y, z + hw); uvs.push(0, s, 1, s);
       if (i < n) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
     }
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx); return g;
-  })();
-  const fallMat = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false });
-  fallMat.colorNode = Fn(() => {
-    const u = uv(), t = timeU, wp = positionWorld;
-    const streak = nz(vec3(u.x.mul(9.0).add(sin(u.y.mul(6.0).add(t)).mul(.25)), u.y.mul(3.0).sub(t.mul(3.2)), 2.0)).mul(.65).add(nz(vec3(u.x.mul(21.0), u.y.mul(7.0).sub(t.mul(5.0)), 5.0)).mul(.35));
-    const edge = smoothstep(1.0, .55, u.x.sub(.5).abs().mul(2.0));
-    const lit = vec3(.78, .86, .88), warm = vec3(1.0, .82, .66), sh = vec3(.33, .45, .5);
-    let col = mix(sh, lit, smoothstep(.25, .8, streak));
-    col = mix(col, warm, pow(max(dot(normalize(vec3(-1.0, .2, 0.0)), sun.dirU), 0.0), 2.0).mul(.12));
-    col = mix(col, vec3(1.0, .99, .96), smoothstep(.55, 1.0, streak).mul(.7).add(smoothstep(.78, 1.0, u.y).mul(.55)));   // Gischtweiß, unten am stärksten
-    const a = edge.mul(smoothstep(.1, .45, streak.add(.35))).mul(.92).mul(smoothstep(.0, .04, u.y));
-    return vec4(col, a);
-  })();
-  addMesh(wf, fallMat, -8);
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx);
+    const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false });
+    m.colorNode = Fn(() => {
+      const u = uv(), t = timeU;
+      const st1 = nz(vec3(u.x.mul(7.0).add(seed), u.y.mul(2.2).sub(t.mul(2.6 * speed)), 2.0)), st2 = nz(vec3(u.x.mul(19.0).add(seed * 2.0), u.y.mul(6.0).sub(t.mul(4.6 * speed)), 5.0)), st3 = nz(vec3(u.x.mul(41.0), u.y.mul(11.0).sub(t.mul(6.0 * speed)), 9.0));
+      const streak = st1.mul(.5).add(st2.mul(.32)).add(st3.mul(.18));
+      const edge = smoothstep(1.0, .45, u.x.sub(.5).abs().mul(2.0).add(st2.sub(.5).mul(.35)));
+      let col = mix(vec3(.42, .5, .5), vec3(.9, .94, .94), smoothstep(.3, .85, streak));       // Wasser im Schatten der Klippe: graublau, Strähnen weiß
+      col = mix(col, vec3(.98, .98, .96), smoothstep(.6, 1.0, u.y).mul(.7).add(smoothstep(.62, .95, streak).mul(.3)));
+      const a = edge.mul(smoothstep(.12, .6, streak.add(.25))).mul(smoothstep(.0, .06, u.y)).mul(float(1).sub(smoothstep(.9, 1.0, u.y).mul(.35)));
+      return vec4(min(col, vec3(.95)), a.mul(.9));
+    })();
+    return addMesh(g, m, -8);
+  };
+  curtain(2.9, 0.0, 1.0, 1.0); curtain(4.6, 1.2, 3.7, .8);
 
-  // ---- Plunge-Pool ----
+  // ---- Plunge-Pool: dunkles, moosiges Becken, klar am Ufer ----
   const poolMat = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false });
   const lvl = footY - .25;
   poolMat.colorNode = Fn(() => {
-    const wp = positionWorld, depth = wp.y.sub(terrainH(wp.xz));
-    If(depth.lessThan(0.0).or(length(wp.xz.sub(vec2(poolC.x, poolC.z))).greaterThan(24.0)), () => { Discard(); });
+    const wp = positionWorld, depth = wp.y.sub(.08).sub(terrainH(wp.xz));
+    If(depth.lessThan(0.0).or(length(wp.xz.sub(vec2(poolC.x, poolC.z))).greaterThan(24.0)).or(cameraPosition.y.lessThan(lvl)), () => { Discard(); });
     const t = timeU, V = normalize(cameraPosition.sub(wp));
     const w1 = nz(vec3(wp.x.mul(.7).add(t.mul(.3)), t.mul(.1), wp.z.mul(.7))), w2 = nz(vec3(wp.x.mul(2.1), t.mul(.35), wp.z.mul(2.1).sub(t.mul(.3))));
-    const Nw = normalize(vec3(w1.sub(.5).mul(.35), 1.0, w2.sub(.5).mul(.35)));
-    const Fr = pow(float(1).sub(max(dot(Nw, V), 0.0)), 5.0).mul(.6).add(.03), Rv = reflect(V.negate(), Nw);
-    const sky = reflFn(normalize(vec3(Rv.x, max(Rv.y, .02), Rv.z)));
-    let col = mix(vec3(.32, .42, .34), vec3(.07, .24, .24), smoothstep(.1, 1.6, depth));
-    col = mix(col, vec3(.03, .13, .16), smoothstep(1.8, 3.4, depth).mul(.8));
+    const Nw = normalize(vec3(w1.sub(.5).mul(.3), 1.0, w2.sub(.5).mul(.3)));
+    const Fr = pow(float(1).sub(max(dot(Nw, V), 0.0)), 5.0).mul(.35).add(.02), Rv = reflect(V.negate(), Nw);
+    const sky = min(reflFn(normalize(vec3(Rv.x, max(Rv.y, .02), Rv.z))), vec3(.7, .66, .72));
+    let col = mix(vec3(.17, .25, .19), vec3(.03, .15, .15), smoothstep(.1, 1.3, depth));      // flach: Kies/Moos, tiefer: dunkles Blaugrün
+    col = mix(col, vec3(.015, .07, .09), smoothstep(1.4, 3.2, depth).mul(.8));
     col = mix(col, sky, Fr);
-    // Schaum, wo der Wasserfall einschlägt, und am Ufer
+    // Schaum: stark an der Einschlagstelle, Schlieren auf dem Becken
     const dI = length(wp.xz.sub(vec2(poolC.x + 8.0, poolC.z)));
-    const impact = smoothstep(9.0, 1.0, dI).mul(smoothstep(.35, .8, w2.add(w1.mul(.4))));
-    const shore = smoothstep(.22, .0, depth).mul(.6).mul(smoothstep(.3, .7, w2));
-    col = mix(col, vec3(.97, .97, .94), clamp(impact.mul(.85).add(shore), 0.0, 1.0));
-    const sp = max(dot(Rv, sun.dirU), 0.0); col = col.add(sun.colU.mul(pow(sp, 140.0).mul(6.0)));
-    return vec4(col, smoothstep(0.0, .06, depth));
+    const impact = smoothstep(8.0, 1.5, dI).mul(smoothstep(.3, .75, w2.add(w1.mul(.4))));
+    const trail = smoothstep(.62, .82, nz(vec3(wp.x.mul(1.3).sub(t.mul(.5)), 3.0, wp.z.mul(1.3)))).mul(smoothstep(16.0, 4.0, dI)).mul(.35);
+    col = mix(col, vec3(.95, .95, .92), clamp(impact.mul(.85).add(trail), 0.0, 1.0));
+    const sp = max(dot(Rv, sun.dirU), 0.0); col = col.add(sun.colU.mul(pow(sp, 140.0).mul(2.0)));
+    return vec4(min(col, vec3(.95)), smoothstep(0.0, .18, depth));
   })();
   const pg = new THREE.PlaneGeometry(50, 50, 1, 1); pg.rotateX(-Math.PI / 2);
-  const pm = addMesh(pg, poolMat, -9); pm.position.set(poolC.x, lvl, poolC.z);
+  const pm = addMesh(pg, poolMat, -9); pm.position.set(poolC.x, lvl + .08, poolC.z);
+
+  // ---- Felsbrocken und Sträucher um Becken und Bachbett ----
+  const R = rng(91), rockPos = [], bushPos = [];
+  for (let a = 0; a < 400 && rockPos.length < 46; a++) {
+    const ang = R() * 6.283, d = 9 + R() * 17, x = poolC.x + Math.cos(ang) * d, z = poolC.z + Math.sin(ang) * d;
+    if (x > F.x - 8) continue; if (Math.hypot(x - (poolC.x + 8), z - poolC.z) < 5) continue;
+    rockPos.push([x, heightAt(x, z), z, .5 + R() * R() * 1.7]);
+  }
+  for (let k = lipK + 8; k < creek.length - 4 && rockPos.length < 90; k += 3) { const q = creek[k]; rockPos.push([q[0] + (R() - .5) * 9, q[2], q[1] + (R() - .5) * 9, .35 + R() * .8]); }
+  for (let a = 0; a < 300 && bushPos.length < 34; a++) {
+    const ang = R() * 6.283, d = 14 + R() * 20, x = poolC.x + Math.cos(ang) * d, z = poolC.z + Math.sin(ang) * d;
+    if (x > F.x - 14) continue; const y = heightAt(x, z); if (y < footY + .3) continue; bushPos.push([x, y, z, .9 + R() * 1.4]);
+  }
+  const rocks = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardNodeMaterial({ color: 0x6a5c50, roughness: 1, emissive: 0x4a4038 }), rockPos.length);
+  const m4 = new THREE.Matrix4(), qt = new THREE.Quaternion(), eu = new THREE.Euler(), cc = new THREE.Color();
+  rockPos.forEach(([x, y, z, r], i) => { eu.set(R() * 3, R() * 6, R() * 3); qt.setFromEuler(eu); m4.compose(new THREE.Vector3(x, y + r * .15, z), qt, new THREE.Vector3(r * (1 + R() * .5), r * (.55 + R() * .4), r * (1 + R() * .4))); rocks.setMatrixAt(i, m4); cc.setHSL(.06 + R() * .05, .12, .55 + R() * .45); rocks.setColorAt(i, cc); });
+  const shrubs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardNodeMaterial({ roughness: 1, emissive: 0x16240d }), bushPos.length);
+  bushPos.forEach(([x, y, z, r], i) => { m4.compose(new THREE.Vector3(x, y + r * .4, z), qt.identity(), new THREE.Vector3(r * 1.3, r * .8, r * 1.3)); shrubs.setMatrixAt(i, m4); cc.setHSL(.24 + R() * .07, .4, .17 + R() * .08); shrubs.setColorAt(i, cc); });
+  rocks.frustumCulled = shrubs.frustumCulled = false; scene.add(rocks, shrubs);
 
   // ---- Gischt am Fuß ----
-  const r = rng(5), pos = [], seed = [], size_ = [], N = 46;
-  for (let i = 0; i < N; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * 6; pos.push(poolC.x + 9 + Math.cos(a) * d * .8, lvl + .3, poolC.z + Math.sin(a) * d); seed.push(r()); size_.push(4 + r() * 4); }
+  const r = rng(5), pos = [], seed = [], size_ = [], N = 90;
+  for (let i = 0; i < N; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * 7; pos.push(poolC.x + 9 + Math.cos(a) * d * .8, lvl + .3, poolC.z + Math.sin(a) * d); seed.push(r()); size_.push(5 + r() * 6); }
   const P = instancedBufferAttribute(new THREE.InstancedBufferAttribute(new Float32Array(pos), 3)), SD = instancedBufferAttribute(new THREE.InstancedBufferAttribute(new Float32Array(seed), 1)), SZ = instancedBufferAttribute(new THREE.InstancedBufferAttribute(new Float32Array(size_), 1));
   const mat = new THREE.SpriteNodeMaterial({ transparent: true, depthWrite: false });
-  const phase = () => fract(timeU.mul(.18).add(SD));
-  mat.positionNode = Fn(() => { const t = phase(); return P.add(vec3(t.mul(-3.0), t.mul(9.0), sin(SD.mul(30.0).add(timeU.mul(.6))).mul(t.mul(2.0)))); })();
-  mat.scaleNode = Fn(() => vec2(SZ.mul(float(.5).add(phase().mul(1.3)))))();
-  mat.colorNode = Fn(() => vec4(vec3(.92, .9, .9).mul(sun.colU.mul(.5).add(.6)), 1.0))();
-  mat.opacityNode = Fn(() => { const t = phase(), d = length(uv().sub(.5)).mul(2.0); return smoothstep(1.0, .1, d).mul(smoothstep(0.0, .1, t)).mul(float(1).sub(t)).mul(.16); })();
+  const phase = () => fract(timeU.mul(.16).add(SD));
+  mat.positionNode = Fn(() => { const t = phase(); return P.add(vec3(t.mul(-4.0), t.mul(8.0), sin(SD.mul(30.0).add(timeU.mul(.6))).mul(t.mul(2.5)))); })();
+  mat.scaleNode = Fn(() => vec2(SZ.mul(float(.5).add(phase().mul(1.2)))))();
+  mat.colorNode = Fn(() => vec4(vec3(.9, .88, .88).mul(sun.colU.mul(.45).add(.55)), 1.0))();
+  mat.opacityNode = Fn(() => { const t = phase(), d = length(uv().sub(.5)).mul(2.0); return smoothstep(1.0, .1, d).mul(smoothstep(0.0, .1, t)).mul(float(1).sub(t)).mul(.13); })();
   const sp = new THREE.Sprite(mat); sp.count = N; sp.frustumCulled = false; sp.renderOrder = 5; scene.add(sp);
   return { lvl };
 }
