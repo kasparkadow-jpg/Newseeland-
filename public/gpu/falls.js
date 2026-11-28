@@ -58,7 +58,8 @@ export function createFalls(scene, info, heightTex) {
   })();
   const addMesh = (g, m, ro = -9) => { const me = new THREE.Mesh(g, m); me.frustumCulled = false; me.renderOrder = ro; scene.add(me); return me; };
   addMesh(ribbon(0, Math.max(2, lipK - 1), 2.6), streamMat);
-  addMesh(ribbon(Math.min(creek.length - 2, footK + 3), creek.length - 1, 3.4), streamMat);
+  let startB = footK; while (startB < creek.length - 2 && Math.hypot(creek[startB][0] - poolC.x, creek[startB][1] - poolC.z) < 15) startB++;
+  addMesh(ribbon(startB, creek.length - 1, 3.4), streamMat);
 
   // ---- Wasserfall: zwei Schleier, die der Felskante folgen (Hauptstrahl + breiter, dünner Schleier) ----
   const curtain = (hw, zoff, seed, speed) => {
@@ -88,10 +89,10 @@ export function createFalls(scene, info, heightTex) {
 
   // ---- Plunge-Pool: dunkles, moosiges Becken, klar am Ufer ----
   const poolMat = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false });
-  const lvl = footY - .25;
+  const lvl = F.pool.lvl ?? footY - .25;
   poolMat.colorNode = Fn(() => {
     const wp = positionWorld, depth = wp.y.sub(.08).sub(terrainH(wp.xz));
-    If(depth.lessThan(0.0).or(length(wp.xz.sub(vec2(poolC.x, poolC.z))).greaterThan(24.0)).or(cameraPosition.y.lessThan(lvl)), () => { Discard(); });
+    If(depth.lessThan(0.0).or(length(wp.xz.sub(vec2(poolC.x, poolC.z))).greaterThan(19.0)).or(cameraPosition.y.lessThan(lvl)), () => { Discard(); });
     const t = timeU, V = normalize(cameraPosition.sub(wp));
     const w1 = nz(vec3(wp.x.mul(.7).add(t.mul(.3)), t.mul(.1), wp.z.mul(.7))), w2 = nz(vec3(wp.x.mul(2.1), t.mul(.35), wp.z.mul(2.1).sub(t.mul(.3))));
     const Nw = normalize(vec3(w1.sub(.5).mul(.3), 1.0, w2.sub(.5).mul(.3)));

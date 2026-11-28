@@ -8,6 +8,7 @@ import { createTerrain, terrainQ } from './terrain.js';
 import { createWater } from './water.js';
 import { createFalls } from './falls.js';
 import { createScenery, createTrail } from './scenery.js';
+import { createForest } from './forest.js';
 import { Flora, floraQ } from './flora.js';
 import { createProps } from './props.js';
 import { createSteam } from './steam.js';
@@ -69,6 +70,7 @@ async function boot() {
   createWater(scene, data.info, data.heightTex);
   createFalls(scene, data.info, data.heightTex);
   createScenery(scene, data.info);
+  console.log('Wald', JSON.stringify(createForest(scene, data.info)));
   const trailInfo = createTrail(scene, data.info); console.log('Wanderweg', JSON.stringify(trailInfo));
   const flora = new Flora(scene);
   // Lichter für normale Materialien (Schilder, Figuren)

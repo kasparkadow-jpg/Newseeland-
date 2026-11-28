@@ -152,7 +152,7 @@ export class Flora {
       tus.push([x, z, veg]);
     }
     const fd = Math.hypot(x0 + CELL / 2 + 1900, z0 + CELL / 2 - 336), fall = Math.max(0, 1 - fd / 700);   // Wasserfall-Gebiet: deutlich mehr Büsche
-    const bAtt = Math.ceil(bdens * CELL * CELL * 2.5 * (1 + fall * 7));
+    const bAtt = Math.ceil(bdens * CELL * CELL * 2.5 * (fall > .05 ? .15 : 1));
     for (let a = 0; a < bAtt; a++) {
       const x = x0 + r() * CELL, z = z0 + r() * CELL, veg = maskAt(x, z, 1), sl = slopeAt(x, z);
       if (veg < .5 || r() > veg * 1.1 * (1 - Math.min(1, sl / .5)) || inLake(x, z, 14) || maskAt(x, z, 3) > .12) continue;

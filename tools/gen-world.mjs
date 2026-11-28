@@ -209,21 +209,24 @@ const creekPts = [];
   for (const q of creekPts) { let m = 0, c = 0; for (let a = -1; a <= 1; a++) { m += hAt(q[0] + a * 2, q[1]); c++; } const h0 = m / c - .95; q[2] = Math.min(h0, prev - .04); prev = q[2]; }
 }
 const creekD = (x, z) => { let d = 1e9, bi = 0, bt = 0; for (let k = 0; k < creekPts.length - 1; k++) { const a = creekPts[k], b = creekPts[k + 1], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)), dd = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); if (dd < d) { d = dd; bi = k; bt = t; } } return [d, creekPts[bi][2] * (1 - bt) + creekPts[bi + 1][2] * bt]; };
+// Plunge-Pool am Fuß der Kante: rundes Becken mit Damm ringsum (Pegel PL); der Bacheinschnitt danach schneidet den Abfluss
+let lipK = 0; { let best = 0; for (let k = 1; k < creekPts.length; k++) { const dd = creekPts[k - 1][2] - creekPts[k][2]; if (dd > best && Math.abs(creekPts[k][0] - FALLS.x) < 120) { best = dd; lipK = k; } } }
+const lip = creekPts[lipK - 1], foot = creekPts[Math.min(creekPts.length - 1, lipK + 3)];
+const poolC = [foot[0] - 6, foot[1] + 1], PL = foot[2] - .45, poolBed = PL - 3.4;
+for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+  const x = (i + .5) * CELL - HALF, z = (j + .5) * CELL - HALF, d = Math.hypot(x - poolC[0], z - poolC[1]); if (d > 36) continue;
+  if (x > poolC[0] + 8 && d > 13) continue;
+  const wob = 1 + .12 * Math.sin(Math.atan2(z - poolC[1], x - poolC[0]) * 3 + 1) + .05 * noise(x / 9, z / 9), q = d / (14.5 * wob);
+  const target = q < 1 ? PL - 3.4 * (1 - sm(.1, .95, q)) : PL + .65 - .25 * sm(1.4, 2.1, q), w = 1 - sm(1.6, 2.4, q);
+  H[j * N + i] += (target - H[j * N + i]) * w;
+}
 for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
   const x = (i + .5) * CELL - HALF, z = (j + .5) * CELL - HALF; if (x > -1100 || x < -3050 || z < 100 || z > 940) continue;
   const [d, bed] = creekD(x, z); if (d > 26) continue;
   const bank = bed + .35 + Math.max(0, d - 2.6) * .9, k = H[j * N + i];
   if (bank < k) H[j * N + i] = bank;
 }
-// Plunge-Pool am Fuß der Kante und Wasserfall-Maße
-const lipI = creekPts.findIndex(q => q[2] < creekPts[0][2] - 1 && Math.hypot(q[0] - FALLS.x, q[1] - FALLS.z) < 110 && q[0] < frontX(q[1]) + 6);
-let lipK = 0; { let best = 0; for (let k = 1; k < creekPts.length; k++) { const dd = creekPts[k - 1][2] - creekPts[k][2]; if (dd > best && Math.abs(creekPts[k][0] - FALLS.x) < 120) { best = dd; lipK = k; } } }
-const lip = creekPts[lipK - 1], foot = creekPts[Math.min(creekPts.length - 1, lipK + 3)];
-const poolC = [foot[0] - 7, foot[1] + 2], poolBed = foot[2] - 3.4;
-for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-  const x = (i + .5) * CELL - HALF, z = (j + .5) * CELL - HALF, d = Math.hypot(x - poolC[0], z - poolC[1]); if (d > 20) continue;
-  const v = poolBed + Math.pow(d / 17, 2) * 3.4 + (d > 17 ? (d - 17) * .9 : 0); if (v < H[j * N + i]) H[j * N + i] = v;
-}
+console.log('Wasserfall: Kante', lip.map(v => v.toFixed(0)).join(','), 'Fuß', foot.map(v => v.toFixed(0)).join(','), 'Pool', poolC.map(v => v.toFixed(0)).join(','), 'Pegel', PL.toFixed(1));
 // Kleiner See Nr. 3: Becken nachträglich sauber einarbeiten (Gelände dort war fast eben -> Wasser wirkte weiß)
 {
   const p = POOLS[2], L = 788.2;
@@ -300,7 +303,7 @@ const world = { size: SIZE, n: N, hmax: HMAX, hoff: -100, datum: 900,
   path: pathPts.filter((_, i) => i % 2 === 0).map(p => [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10]),
   path2: PATH2, road: ROAD,
   creek: creekPts.map(q => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10, Math.round(q[2] * 100) / 100]),
-  falls: { x: Math.round(lip[0] * 10) / 10, z: Math.round(lip[1] * 10) / 10, lipY: Math.round(lip[2] * 100) / 100, footY: Math.round(foot[2] * 100) / 100, pool: { x: Math.round(poolC[0] * 10) / 10, z: Math.round(poolC[1] * 10) / 10, bed: Math.round(poolBed * 100) / 100 }, nx: -1, nz: 0 },
+  falls: { x: Math.round(lip[0] * 10) / 10, z: Math.round(lip[1] * 10) / 10, lipY: Math.round(lip[2] * 100) / 100, footY: Math.round(foot[2] * 100) / 100, pool: { x: Math.round(poolC[0] * 10) / 10, z: Math.round(poolC[1] * 10) / 10, bed: Math.round(poolBed * 100) / 100, lvl: Math.round(PL * 100) / 100 }, nx: -1, nz: 0 },
   places: { fallsArea: { x: FALLS.x, z: FALLS.z }, ngauruhoe: NG, ruapehu: RU, tongariro: TO, emerald: EM, southCrater: SC, centralCrater: CC, blueLake: BL, redCrater: { x: 170, z: -225 } } };
 // Seehöhen: Wasserspiegel knapp unter dem Beckenrand
 for (const p of world.pools) {   // Wasserspiegel knapp unter der Terrasse (Rand 1,3-fach)

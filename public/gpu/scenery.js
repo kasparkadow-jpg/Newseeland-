@@ -44,57 +44,17 @@ export function createScenery(scene, info) {
   const e = road[road.length - 1], pb = road[road.length - 2], ang = Math.atan2(e[0] - pb[0], e[1] - pb[1]);
   const lot = new THREE.Mesh(ribbon([[e[0] - Math.sin(ang) * 2, e[1] - Math.cos(ang) * 2], [e[0] + Math.sin(ang) * 7, e[1] + Math.cos(ang) * 7]], 7.5, .13, 3), roadMat); lot.renderOrder = -5; lot.frustumCulled = false; scene.add(lot);
 
-  // ---- Üppiges Wasserfall-Gebiet: Laubbäume, Nadelbäume, Moos-Felsen und Sträucher an der Klippe ----
-  const F = info.falls, creek = info.creek, R = rng(4242);
-  const mat = (c, e, o = {}) => new THREE.MeshStandardNodeMaterial({ color: c, roughness: 1, emissive: e, flatShading: true, ...o });
-  const dcreek = (x, z) => { let d = 1e9; for (let k = 0; k < creek.length; k += 2) { const dd = Math.hypot(x - creek[k][0], z - creek[k][1]); if (dd < d) d = dd; } return d; };
-  const nearFall = (x, z) => 1 - Math.min(1, Math.hypot(x - F.x, z - F.z) / 420);
-  const broad = [], conif = [];
-  for (let a = 0; a < 40000 && (broad.length < 300 || conif.length < 130); a++) {
-    const x = -2300 + R() * 760, z = 120 + R() * 560, y = heightAt(x, z);
-    if (slopeAt(x, z) > .38 || inLake(x, z, 4) || maskAt(x, z, 3) > .08) continue;
-    if (Math.hypot(x - F.x, z - F.z) < 30 || Math.hypot(x - F.pool.x, z - F.pool.z) < 30 || distPoly(x, z, road) < 9) continue;
-    const dc = dcreek(x, z); if (dc < 6) continue;
-    const dens = Math.max(nearFall(x, z) * 1.05, Math.max(0, 1 - dc / 110) * .9); if (R() > .08 + dens * .92) continue;
-    (R() < .3 && conif.length < 130 ? conif : broad).push([x, y, z]);
-    if (broad.length >= 300 && conif.length >= 130) break;
+  // ---- Klippe: wenige dunkle Basaltblöcke am Wandfuß und auf Absätzen ----
+  const F = info.falls, R = rng(4242), dgrey = (r) => 0x2b2a28 + 0;
+  const cliffRocks = [];
+  for (let a = 0; a < 30000 && cliffRocks.length < 70; a++) {
+    const x = F.x - 60 + R() * 110, z = F.z - 120 + R() * 240, sl = slopeAt(x, z), y = heightAt(x, z);
+    if (sl > .42 && Math.hypot(x - F.x, z - F.z) > 11) cliffRocks.push([x, y, z]);
   }
-  const cg = rockGeo(1, .22, 3), conG = coneGeo();
-  const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(.08, .16, 1, 6).translate(0, .5, 0), mat(0x5a4b3b, 0x2b241c, { flatShading: false }), broad.length + conif.length);
-  const crowns = new THREE.InstancedMesh(cg, mat(0xffffff, 0x1a2a10), broad.length * 6);
-  const cones = new THREE.InstancedMesh(conG, mat(0xffffff, 0x10200c), conif.length * 4);
+  const rocks = new THREE.InstancedMesh(rockGeo(1, .3, 7), new THREE.MeshStandardNodeMaterial({ color: 0xffffff, roughness: 1, emissive: 0x1d1c1b, flatShading: true }), cliffRocks.length);
   const m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), e1 = new THREE.Euler(), col = new THREE.Color(), V = new THREE.Vector3(), Sc = new THREE.Vector3();
-  broad.forEach(([x, y, z], i) => {
-    const h = 1.8 + R() * 3.2; e1.set((R() - .5) * .15, R() * 6, (R() - .5) * .15); qq.setFromEuler(e1);
-    m4.compose(V.set(x, y - .1, z), qq, Sc.set(1, h, 1)); trunks.setMatrixAt(i, m4);
-    const tone = .5 + R() * .5;
-    for (let c = 0; c < 6; c++) {
-      const r = (.75 + R() * .55) * (1 + h * .1), a = R() * 6.28, d = c ? (.5 + R() * .6) * r : 0;
-      e1.set(R() * 3, R() * 6, R() * 3); qq.setFromEuler(e1);
-      m4.compose(V.set(x + Math.cos(a) * d, y + h * .78 + (c ? (R() - .25) * 1.3 : .3) + (c > 3 ? .5 : 0), z + Math.sin(a) * d), qq, Sc.set(r, r * .75, r)); crowns.setMatrixAt(i * 6 + c, m4);
-      col.setHSL(.24 + R() * .06, .45 + R() * .15, .1 + tone * .14 + R() * .06); crowns.setColorAt(i * 6 + c, col);
-    }
-  });
-  conif.forEach(([x, y, z], k) => {
-    const i = broad.length + k, h = 4 + R() * 5; qq.identity(); m4.compose(V.set(x, y - .1, z), qq, Sc.set(1, h * .35, 1)); trunks.setMatrixAt(i, m4);
-    for (let c = 0; c < 4; c++) { const t = c / 4, r = (1.5 - t * .9) * (1 + h * .09), hh = h * (.4 + .12 * (1 - t)); m4.compose(V.set(x, y + h * (.2 + t * .62), z), qq, Sc.set(r, hh, r)); cones.setMatrixAt(k * 4 + c, m4); col.setHSL(.33 + R() * .03, .4, .07 + (1 - t) * .04 + R() * .03); cones.setColorAt(k * 4 + c, col); }
-  });
-  trunks.count = broad.length + conif.length; trunks.frustumCulled = crowns.frustumCulled = cones.frustumCulled = false; scene.add(trunks, crowns, cones);
-
-  // Klippe: dunkle Basaltblöcke mit Moos, Sträucher auf Absätzen und am oberen Rand
-  const cliffRocks = [], ledge = [];
-  for (let a = 0; a < 30000 && (cliffRocks.length < 190 || ledge.length < 120); a++) {
-    const x = F.x - 70 + R() * 120, z = F.z - 130 + R() * 260, sl = slopeAt(x, z), y = heightAt(x, z);
-    if (Math.hypot(x - F.x, z - F.z) < 6 + 3 && R() < .8) continue;
-    if (sl > .5 && cliffRocks.length < 190) cliffRocks.push([x, y, z, sl]); else if (sl > .22 && sl <= .5 && ledge.length < 120) ledge.push([x, y, z]);
-  }
-  const rg = rockGeo(1, .35, 7), rocks = new THREE.InstancedMesh(rg, mat(0xffffff, 0x1d1c1b), cliffRocks.length);
-  cliffRocks.forEach(([x, y, z, sl], i) => { const r = .6 + R() * R() * 2.4; e1.set((R() - .5) * .5, R() * 6, (R() - .5) * .5); qq.setFromEuler(e1); m4.compose(V.set(x, y + r * .1, z), qq, Sc.set(r, r * (.9 + R() * .9), r * (.8 + R() * .5))); rocks.setMatrixAt(i, m4); const moss = R() < .55; col.setHSL(moss ? .26 : .08, moss ? .35 : .15, moss ? .12 + R() * .08 : .1 + R() * .08); rocks.setColorAt(i, col); });
+  cliffRocks.forEach(([x, y, z], i) => { const r = .5 + R() * R() * 1.6; e1.set((R() - .5) * .5, R() * 6, (R() - .5) * .5); qq.setFromEuler(e1); m4.compose(V.set(x, y + r * .1, z), qq, Sc.set(r, r * (.8 + R() * .7), r * (.8 + R() * .5))); rocks.setMatrixAt(i, m4); col.setHSL(.07, .06, .1 + R() * .08); rocks.setColorAt(i, col); });
   rocks.frustumCulled = false; scene.add(rocks);
-  const sg = rockGeo(1, .2, 11), shr = new THREE.InstancedMesh(sg, mat(0xffffff, 0x1a2a10), ledge.length + 60);
-  ledge.forEach(([x, y, z], i) => { const r = .7 + R() * 1.2; qq.identity(); m4.compose(V.set(x, y + r * .35, z), qq, Sc.set(r * 1.3, r * .8, r * 1.3)); shr.setMatrixAt(i, m4); col.setHSL(.24 + R() * .08, .5, .12 + R() * .1); shr.setColorAt(i, col); });
-  for (let k = 0; k < 60; k++) { const z = F.z - 120 + R() * 240, x = F.x + 12 + R() * 40; let xe = x; for (let t = 0; t < 60; t++) { if (slopeAt(x - t * .7, z) > .5) { xe = x - t * .7; break; } } const y = heightAt(xe, z), r = .9 + R() * 1.4; m4.compose(V.set(xe + 1, y + r * .3, z), qq.identity(), Sc.set(r * 1.4, r * .85, r * 1.4)); shr.setMatrixAt(ledge.length + k, m4); col.setHSL(.25 + R() * .07, .5, .13 + R() * .09); shr.setColorAt(ledge.length + k, col); }
-  shr.frustumCulled = false; scene.add(shr);
 }
 
 // ---- Wanderweg (Alpine Crossing): Bohlenweg auf flachen, bewachsenen Abschnitten, Holztreppen an Steilstücken ----
