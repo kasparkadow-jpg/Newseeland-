@@ -18,13 +18,13 @@ export function createFalls(scene, info, heightTex) {
   let startB = lipK; while (startB < creek.length - 2 && creek[startB][0] > PC.x - 6) startB++;
 
   // ---- Bachband: folgt der Sohle, blendet an den Enden aus ----
-  const ribbon = (from, to, hw) => {
+  const ribbon = (from, to, hw, hw2 = hw) => {
     const pos = [], uvs = [], foam = [], fade = [], idx = []; let acc = 0;
     for (let k = from; k <= to; k++) {
       const p = creek[k], a = creek[Math.max(0, k - 1)], b = creek[Math.min(creek.length - 1, k + 1)];
       let tx = b[0] - a[0], tz = b[1] - a[1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
       if (k > from) acc += Math.hypot(p[0] - creek[k - 1][0], p[1] - creek[k - 1][1]);
-      const slope = Math.max(0, (a[2] - b[2]) / (l || 1)), wid = hw * (1 + .22 * Math.sin(k * .37) + .15 * Math.sin(k * .11)), y = p[2] + .62;
+      const slope = Math.max(0, (a[2] - b[2]) / (l || 1)), wid = (hw + (hw2 - hw) * Math.min(1, Math.max(0, (k - from - 12) / 8))) * (1 + .18 * Math.sin(k * .37) + .12 * Math.sin(k * .11)), y = p[2] + .62;
       pos.push(p[0] - tz * wid, y, p[1] + tx * wid, p[0] + tz * wid, y, p[1] - tx * wid);
       const fd = Math.min(1, (k - from) / 2, (to - k) / 2); fade.push(fd, fd); uvs.push(0, acc, 1, acc); const f = Math.min(1, slope * 3.2); foam.push(f, f);
       if (k < to) { const i = (k - from) * 2; idx.push(i, i + 1, i + 2, i + 1, i + 3, i + 2); }
@@ -44,15 +44,16 @@ export function createFalls(scene, info, heightTex) {
     const Nw = normalize(vec3(ripple.sub(.5).mul(.5), 1.0, flow(1.7).sub(.5).mul(.5)));
     const Fr = pow(float(1).sub(max(dot(Nw, V), 0.0)), 5.0).mul(.18).add(.02);
     const Rv = reflect(V.negate(), Nw), sky = min(reflFn(normalize(vec3(Rv.x, max(Rv.y, .02), Rv.z))), vec3(.42, .42, .46));
-    let col = mix(vec3(.12, .2, .16), vec3(.03, .12, .11), smoothstep(.03, .3, depth));
+    let col = mix(vec3(.26, .38, .34), vec3(.05, .17, .15), smoothstep(.04, .5, depth));
     col = mix(col, sky, Fr);
     const fm = attribute('aFoam', 'float');
-    col = mix(col, vec3(.96, .95, .92), smoothstep(.62, .92, ripple.add(fm.mul(.6))).mul(.18).add(fm.mul(.1)));
+    const wild = float(1).sub(smoothstep(.05, .45, depth)), chop = nz(vec3(u.x.mul(14.0), u.y.mul(3.2).sub(t.mul(4.0)), 7.0));
+    col = mix(col, vec3(.97, .96, .93), clamp(smoothstep(.6, .85, chop.add(wild.mul(.28))).mul(.55).add(smoothstep(.62, .92, ripple.add(fm.mul(.6))).mul(.25)).add(fm.mul(.15)), 0.0, .85));
     const sp = max(dot(Rv, sun.dirU), 0.0); col = col.add(sun.colU.mul(pow(sp, 120.0).mul(4.0)));
-    return vec4(col, smoothstep(0.0, .05, depth).mul(smoothstep(1.0, .8, across)).mul(.95).mul(attribute('aFade', 'float')));
+    return vec4(col, smoothstep(0.0, .12, depth).mul(smoothstep(1.0, .86, across)).mul(.92).mul(attribute('aFade', 'float')));
   })();
   addMesh(ribbon(0, Math.max(2, lipK - 1), 4.2), streamMat);
-  addMesh(ribbon(startB, creek.length - 1, 1.9), streamMat);
+  addMesh(ribbon(startB, creek.length - 1, 8.0, 2.6), streamMat);
 
   // ---- Wasserfall: zwei Schleier, die der Felswand folgen und im Becken eintauchen ----
   const endX = PC.x + 2;
@@ -127,7 +128,7 @@ export function createFalls(scene, info, heightTex) {
 
   // ---- Schaum an Steinen im Bach ----
   { const Rr = rng(515), rp = [], tan = [];
-    for (let k = startB + 3; k < Math.min(creek.length - 2, startB + 12); k += 1) { if (Rr() < .45) continue; const p = creek[k], a = creek[k - 1], b = creek[k + 1]; let tx = b[0] - a[0], tz = b[1] - a[1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l; const off = (Rr() - .5) * 2.2, x = p[0] - tz * off, z = p[1] + tx * off, r = .45 + Rr() * .5; rp.push([x, p[2] + .62, z, r]); tan.push(Math.atan2(tx, tz)); }
+    for (let k = startB + 2; k < Math.min(creek.length - 2, startB + 14); k += 1) for (let c = 0; c < 4; c++) { if (Rr() < .3) continue; const p = creek[k], a = creek[k - 1], b = creek[k + 1]; let tx = b[0] - a[0], tz = b[1] - a[1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l; const off = (Rr() - .5) * 11, x = p[0] - tz * off, z = p[1] + tx * off, r = .3 + Rr() * Rr() * .9; rp.push([x, p[2] + .62, z, r]); tan.push(Math.atan2(tx, tz)); }
     if (rp.length) {
       const rm = new THREE.InstancedMesh(rockGeo(1, .12, 21), new THREE.MeshStandardNodeMaterial({ color: 0xffffff, roughness: .9, emissive: 0x24221f, flatShading: true }), rp.length);
       const m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), eu = new THREE.Euler(), V = new THREE.Vector3(), Sc = new THREE.Vector3(), cc = new THREE.Color();
@@ -135,7 +136,7 @@ export function createFalls(scene, info, heightTex) {
       rm.frustumCulled = false; scene.add(rm);
       const fg = new THREE.PlaneGeometry(1, 1); fg.rotateX(-Math.PI / 2);
       const fm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
-      fm.colorNode = Fn(() => vec3(.95, .96, .95).mul(sun.colU.mul(.3).add(.72)))();
+      fm.colorNode = Fn(() => vec3(.93, .95, .95).mul(sun.colU.mul(.12).add(.88)))();
       fm.opacityNode = Fn(() => { const u = uv().sub(.5), t = timeU, d = length(vec2(u.x.mul(1.6), u.y.mul(.8).add(.12)));
         const n = nz(vec3(u.x.mul(9.0), u.y.mul(5.0).add(t.mul(1.4)), 1.0)).mul(.6).add(nz(vec3(u.x.mul(21.0), u.y.mul(11.0).add(t.mul(2.4)), 4.0)).mul(.4));
         return clamp(smoothstep(.62, .12, d).mul(smoothstep(.25, .65, n).mul(.9)).add(smoothstep(.1, .26, d).mul(smoothstep(.62, .3, d)).mul(.45)).mul(smoothstep(.5, .38, length(u))), 0.0, .9); })();

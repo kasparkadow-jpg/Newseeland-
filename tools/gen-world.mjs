@@ -231,7 +231,7 @@ const COB = new Float32Array(N * N);
 for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
   const x = (i + .5) * CELL - HALF, z = (j + .5) * CELL - HALF; if (x > XF + 3 || x < XF - 105 || z < PC[1] - 70 || z > PC[1] + 80) continue;
   const [d] = creekD(x, z); if (d > 30) continue;
-  const fl = FlA(x), hb = fl + 1.0 + (noise(x / 6, z / 6) - .5) * .55 + sm(7, 16, d) * .6, hc = fl + 1.0 * sm(1.1, 4.0, d), T = Math.min(hb, hc);
+  const fl = FlA(x), hb = fl + 1.0 + (noise(x / 6, z / 6) - .5) * .55 + sm(7, 16, d) * .6, hc = fl + (noise(x / 3.2 + 7, z / 3.2) - .5) * .85 * (1 - sm(6, 9.5, d)) + 1.0 * sm(6, 9.5, d), T = Math.min(hb, hc);
   const w = (1 - sm(11, 22, d)) * sm(XF + 3, XF - 8, x) * (1 - sm(XF - 60, XF - 100, x)), o = j * N + i;
   H[o] += (T - H[o]) * w; COB[o] = Math.max(COB[o], w * (1 - sm(XF - 62, XF - 80, x)));
 }
