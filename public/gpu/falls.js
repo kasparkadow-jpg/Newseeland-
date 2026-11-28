@@ -59,7 +59,7 @@ export function createFalls(scene, info, heightTex) {
   const addMesh = (g, m, ro = -9) => { const me = new THREE.Mesh(g, m); me.frustumCulled = false; me.renderOrder = ro; scene.add(me); return me; };
   addMesh(ribbon(0, Math.max(2, lipK - 1), 4.2), streamMat);
   let startB = footK; while (startB < creek.length - 2 && creek[startB][0] > (F.pool.outX ?? -1e9) - 3) startB++;
-  addMesh(ribbon(startB, creek.length - 1, 4.4), streamMat);
+  addMesh(ribbon(startB, creek.length - 1, 2.6), streamMat);
 
   // ---- Wasserfall: zwei Schleier, die der Felskante folgen (Hauptstrahl + breiter, dünner Schleier) ----
   const curtain = (hw, zoff, seed, speed) => {
@@ -172,6 +172,20 @@ export function createFalls(scene, info, heightTex) {
     const fi = new THREE.InstancedMesh(fg, fm, rp.length); fi.frustumCulled = false; fi.renderOrder = -7;
     rp.forEach(([x, y, z, r, wl], i) => { eu.set(0, tan[i], 0); qq.setFromEuler(eu); const L = r * 5.5, Wd = r * 3.4; m4.compose(V.set(x + Math.sin(tan[i]) * L * .3, wl + .06, z + Math.cos(tan[i]) * L * .3), qq, Sc.set(Wd, 1, L)); fi.setMatrixAt(i, m4); });
     scene.add(fi); }
+
+  // ---- Kiesel und Flussschotter auf dem Kiesbett ----
+  if (F.pool.outX != null) {
+    const Rc = rng(2024), ox = F.pool.outX, cp = [];
+    for (let a = 0; a < 16000 && cp.length < 2600; a++) {
+      const x = ox - 4 - Rc() * 78, zc = 340.8 + (-1944.7 - x) * .2, z = zc + (Rc() - .5) * 30, dz = Math.abs(z - zc);
+      if (Rc() > Math.max(0, 1 - Math.max(0, dz - 6) / 10) * Math.min(1, (ox - 6 - x) / 4) * Math.min(1, (x + 2030) / 12)) continue;
+      const big = Rc() < .03, r = big ? .45 + Rc() * .5 : .07 + Rc() * Rc() * .22; cp.push([x, heightAt(x, z), z, r]);
+    }
+    const geo = rockGeo(2, .08, 31), im = new THREE.InstancedMesh(geo, new THREE.MeshStandardNodeMaterial({ color: 0xffffff, roughness: .9, emissive: 0x1e1c1a }), cp.length);
+    const m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), eu = new THREE.Euler(), V = new THREE.Vector3(), Sc = new THREE.Vector3(), cc = new THREE.Color();
+    cp.forEach(([x, y, z, r], i) => { eu.set(Rc() * 3, Rc() * 6, Rc() * 3); qq.setFromEuler(eu); m4.compose(V.set(x, y + r * .15, z), qq, Sc.set(r * 1.2, r * .7, r)); im.setMatrixAt(i, m4); const t = Rc(); if (t < .62) cc.setHSL(.09, .04, .16 + Rc() * .24); else if (t < .92) cc.setHSL(.08, .12, .2 + Rc() * .14); else cc.setHSL(.05, .25, .24 + Rc() * .08); im.setColorAt(i, cc); });
+    im.frustumCulled = false; scene.add(im);
+  }
 
   // ---- Gischt am Fuß ----
   const r = rng(5), pos = [], seed = [], size_ = [], N = 48;

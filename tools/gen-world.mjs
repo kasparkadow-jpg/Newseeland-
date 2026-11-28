@@ -232,6 +232,13 @@ for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
   if (bank < k) H[j * N + i] = bank;
   else if (d < 9) H[j * N + i] = k + (bed + .45 - k) * (1 - sm(5.5, 11, d));   // Hang talseitig anheben: flacher Bachlauf, Wasser schwebt nicht
 }
+// Kiesbett unterhalb des Beckens: breite, flache Schotterfläche, der Bach windet sich flach hindurch
+for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+  const x = (i + .5) * CELL - HALF, z = (j + .5) * CELL - HALF; if (x > OL - 2 || x < OL - 95 || z < poolC[1] - 30 || z > poolC[1] + 50) continue;
+  const [d, bed] = creekD(x, z); if (d > 24) continue;
+  const w = (1 - sm(11, 22, d)) * sm(OL - 2, OL - 9, x) * (1 - sm(OL - 75, OL - 95, x)), tgt = bed + .5 + d * .012 + (noise(x / 5, z / 5) - .5) * .35;
+  if (d > 3.5) H[j * N + i] += (tgt - H[j * N + i]) * w;
+}
 // Abflusskerbe in der Beckenkante
 for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = (i + .5) * CELL - HALF, z = (j + .5) * CELL - HALF, dz = Math.abs(z - poolC[1] - 1); if (x < OL - 1 || x > OL + 7 || dz > 5) continue; const w = 1 - sm(1.8, 5, dz); const v = PL - .12; if (H[j * N + i] > v) H[j * N + i] += (v - H[j * N + i]) * w; }
 console.log('Wasserfall: Kante', lip.map(v => v.toFixed(0)).join(','), 'Fuß', foot.map(v => v.toFixed(0)).join(','), 'Pool', poolC.map(v => v.toFixed(0)).join(','), 'Pegel', PL.toFixed(1));

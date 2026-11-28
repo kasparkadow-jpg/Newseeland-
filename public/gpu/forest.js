@@ -32,6 +32,7 @@ function frondGeo(n = 9, L = 1, segs = 6, droop = 1) {
 
 
 // Schwertblätter: n Blätter, die aus der Mitte strahlen (Tī kōuka / Harakeke / Toetoe)
+function _x(){}
 function bladeGeo(n, len, wid, up, droop, seed = 0) {
   const pos = [], nor = [], col = [], idx = []; let base = 0, segs = 6;
   for (let f = 0; f < n; f++) {

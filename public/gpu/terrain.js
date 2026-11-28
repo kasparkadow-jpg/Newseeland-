@@ -157,6 +157,15 @@ export function createTerrain(scene, data) {
     const lush = float(1).sub(smoothstep(80.0, 430.0, length(wp.xz.sub(vec2(-1905.0, 336.0))))).mul(float(1).sub(rockW.mul(.85)));
     const grass = mix(vec3(.045, .095, .03), vec3(.14, .22, .06), nB.mul(.6).add(nC.mul(.4))).mul(cellVar.mul(.3).add(.85));
     col = mix(col, grass, lush.mul(.9));
+    // Kiesbett unter dem Becken: Flussschotter aus grauen, braunen, rostigen Steinen
+    const zc = float(340.8).add(wp.x.add(1944.7).negate().mul(.2)), dzr = abs(wp.z.sub(zc));
+    const apron = float(1).sub(smoothstep(9.0, 16.0, dzr)).mul(smoothstep(-1941.0, -1949.0, wp.x)).mul(float(1).sub(smoothstep(-2015.0, -2035.0, wp.x)));
+    const cb1 = nz(wp.mul(vec3(2.6, 2.6, 2.6))), cb2 = nz(wp.mul(vec3(7.5, 7.5, 7.5)).add(vec3(3.0, 1.0, 8.0))), cb3 = nz(wp.mul(vec3(18.0, 18.0, 18.0)));
+    const stone = smoothstep(.42, .58, cb1.mul(.6).add(cb2.mul(.4)));
+    const cobC = mix(mix(vec3(.2, .2, .2), vec3(.45, .45, .44), cb2), mix(vec3(.26, .22, .19), vec3(.46, .42, .36), cb3), smoothstep(.45, .7, cb1)).mul(stone.mul(.45).add(.62)).mul(cb3.mul(.3).add(.85));
+    col = mix(col, cobC, apron.mul(.94));
+
+
     // Schnee (Ruapehu, hohe Lagen)
     const ngc = vec2(data.info.places.ngauruhoe.x, data.info.places.ngauruhoe.z), noSnow = float(1).sub(smoothstep(900.0, 1700.0, length(wp.xz.sub(ngc)))).mul(900.0);
     const snowLine = float(1300.0).add(nA.sub(.5).mul(260.0)).add(nB.sub(.5).mul(90.0)).add(noSnow);
