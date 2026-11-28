@@ -67,7 +67,6 @@ export function createProps(scene, info) {
     };
     kiwi(2, .45);
     sign(-1800, 538, 0.9, 'Taranaki Falls', ['Track: 1 hr return', 'Stay on the track. Take care on steps.']);
-    sign(-1884, 490, -2.2, 'Taranaki Falls', ['Lava cliff and waterfall.', 'Stairs ahead. Keep off the cliff edge.']);
   }
   // Schlichte Holzpfosten alle ~26 m
   const P = info.path, spots = []; let acc = 0;

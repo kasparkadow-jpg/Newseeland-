@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu';
 import { Fn, float, vec2, vec3, vec4, sin, mix, smoothstep, clamp, dot, normalize, pow, max, reflect, min, positionWorld, cameraPosition, texture, mx_noise_float, If, Discard, uv, attribute, length, instancedBufferAttribute, fract, cos } from 'three/tsl';
 import { sun, timeU, buildSkyFn } from './sky.js';
 import { W, heightAt, rng } from './world.js';
+import { rockGeo } from './rocks.js';
 
 const nz = (p) => mx_noise_float(p).mul(.5).add(.5);
 
@@ -49,7 +50,7 @@ export function createFalls(scene, info, heightTex) {
     const Fr = pow(float(1).sub(max(dot(Nw, V), 0.0)), 5.0).mul(.4).add(.04);
     const Rv = reflect(V.negate(), Nw), sky = min(reflFn(normalize(vec3(Rv.x, max(Rv.y, .02), Rv.z))), vec3(.75, .72, .76));
     let col = mix(vec3(.26, .28, .21), vec3(.07, .17, .15), smoothstep(.04, .5, depth));   // flach: Kies/Moos, tiefer: grünlich dunkel
-    col = mix(col, sky, Fr);
+    col = mix(col, sky, Fr.mul(.6));
     const fm = attribute('aFoam', 'float');
     col = mix(col, vec3(.96, .95, .92), smoothstep(.55, .9, ripple.add(fm.mul(.6))).mul(.2).add(fm.mul(.1)).mul(float(1).sub(across.mul(.3))));
     const sp = max(dot(Rv, sun.dirU), 0.0); col = col.add(sun.colU.mul(pow(sp, 120.0).mul(5.0)));
@@ -94,9 +95,9 @@ export function createFalls(scene, info, heightTex) {
     const t = timeU, V = normalize(cameraPosition.sub(wp));
     const w1 = nz(vec3(wp.x.mul(.7).add(t.mul(.3)), t.mul(.1), wp.z.mul(.7))), w2 = nz(vec3(wp.x.mul(2.1), t.mul(.35), wp.z.mul(2.1).sub(t.mul(.3))));
     const Nw = normalize(vec3(w1.sub(.5).mul(.3), 1.0, w2.sub(.5).mul(.3)));
-    const Fr = pow(float(1).sub(max(dot(Nw, V), 0.0)), 5.0).mul(.35).add(.02), Rv = reflect(V.negate(), Nw);
+    const Fr = pow(float(1).sub(max(dot(Nw, V), 0.0)), 5.0).mul(.2).add(.02), Rv = reflect(V.negate(), Nw);
     const sky = min(reflFn(normalize(vec3(Rv.x, max(Rv.y, .02), Rv.z))), vec3(.7, .66, .72));
-    let col = mix(vec3(.17, .25, .19), vec3(.03, .15, .15), smoothstep(.1, 1.3, depth));      // flach: Kies/Moos, tiefer: dunkles Blaugrün
+    let col = mix(vec3(.1, .17, .11), vec3(.02, .1, .09), smoothstep(.1, 1.3, depth));      // flach: Kies/Moos, tiefer: dunkles Blaugrün
     col = mix(col, vec3(.015, .07, .09), smoothstep(1.4, 3.2, depth).mul(.8));
     col = mix(col, sky, Fr);
     // Schaum: stark an der Einschlagstelle, Schlieren auf dem Becken
@@ -122,23 +123,23 @@ export function createFalls(scene, info, heightTex) {
     const ang = R() * 6.283, d = 14 + R() * 20, x = poolC.x + Math.cos(ang) * d, z = poolC.z + Math.sin(ang) * d;
     if (x > F.x - 14) continue; const y = heightAt(x, z); if (y < footY + .3) continue; bushPos.push([x, y, z, .9 + R() * 1.4]);
   }
-  const rocks = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardNodeMaterial({ color: 0x6a5c50, roughness: 1, emissive: 0x4a4038 }), rockPos.length);
+  const rocks = new THREE.InstancedMesh(rockGeo(1, .34, 5), new THREE.MeshStandardNodeMaterial({ color: 0xffffff, roughness: 1, emissive: 0x1d1c1b, flatShading: true }), rockPos.length);
   const m4 = new THREE.Matrix4(), qt = new THREE.Quaternion(), eu = new THREE.Euler(), cc = new THREE.Color();
-  rockPos.forEach(([x, y, z, r], i) => { eu.set(R() * 3, R() * 6, R() * 3); qt.setFromEuler(eu); m4.compose(new THREE.Vector3(x, y + r * .15, z), qt, new THREE.Vector3(r * (1 + R() * .5), r * (.55 + R() * .4), r * (1 + R() * .4))); rocks.setMatrixAt(i, m4); cc.setHSL(.06 + R() * .05, .12, .55 + R() * .45); rocks.setColorAt(i, cc); });
+  rockPos.forEach(([x, y, z, r], i) => { eu.set(R() * 3, R() * 6, R() * 3); qt.setFromEuler(eu); m4.compose(new THREE.Vector3(x, y + r * .15, z), qt, new THREE.Vector3(r * (1 + R() * .5), r * (.55 + R() * .4), r * (1 + R() * .4))); rocks.setMatrixAt(i, m4); { const moss = R() < .5; cc.setHSL(moss ? .26 : .07, moss ? .3 : .12, moss ? .1 + R() * .08 : .12 + R() * .1); } rocks.setColorAt(i, cc); });
   const shrubs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardNodeMaterial({ roughness: 1, emissive: 0x16240d }), bushPos.length);
   bushPos.forEach(([x, y, z, r], i) => { m4.compose(new THREE.Vector3(x, y + r * .4, z), qt.identity(), new THREE.Vector3(r * 1.3, r * .8, r * 1.3)); shrubs.setMatrixAt(i, m4); cc.setHSL(.24 + R() * .07, .4, .17 + R() * .08); shrubs.setColorAt(i, cc); });
   rocks.frustumCulled = shrubs.frustumCulled = false; scene.add(rocks, shrubs);
 
   // ---- Gischt am Fuß ----
-  const r = rng(5), pos = [], seed = [], size_ = [], N = 90;
-  for (let i = 0; i < N; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * 7; pos.push(poolC.x + 9 + Math.cos(a) * d * .8, lvl + .3, poolC.z + Math.sin(a) * d); seed.push(r()); size_.push(5 + r() * 6); }
+  const r = rng(5), pos = [], seed = [], size_ = [], N = 48;
+  for (let i = 0; i < N; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * 7; pos.push(poolC.x + 9 + Math.cos(a) * d * .8, lvl + .3, poolC.z + Math.sin(a) * d); seed.push(r()); size_.push(3 + r() * 3.5); }
   const P = instancedBufferAttribute(new THREE.InstancedBufferAttribute(new Float32Array(pos), 3)), SD = instancedBufferAttribute(new THREE.InstancedBufferAttribute(new Float32Array(seed), 1)), SZ = instancedBufferAttribute(new THREE.InstancedBufferAttribute(new Float32Array(size_), 1));
   const mat = new THREE.SpriteNodeMaterial({ transparent: true, depthWrite: false });
   const phase = () => fract(timeU.mul(.16).add(SD));
   mat.positionNode = Fn(() => { const t = phase(); return P.add(vec3(t.mul(-4.0), t.mul(8.0), sin(SD.mul(30.0).add(timeU.mul(.6))).mul(t.mul(2.5)))); })();
   mat.scaleNode = Fn(() => vec2(SZ.mul(float(.5).add(phase().mul(1.2)))))();
   mat.colorNode = Fn(() => vec4(vec3(.9, .88, .88).mul(sun.colU.mul(.45).add(.55)), 1.0))();
-  mat.opacityNode = Fn(() => { const t = phase(), d = length(uv().sub(.5)).mul(2.0); return smoothstep(1.0, .1, d).mul(smoothstep(0.0, .1, t)).mul(float(1).sub(t)).mul(.13); })();
+  mat.opacityNode = Fn(() => { const t = phase(), d = length(uv().sub(.5)).mul(2.0); return smoothstep(1.0, .1, d).mul(smoothstep(0.0, .1, t)).mul(float(1).sub(t)).mul(.075); })();
   const sp = new THREE.Sprite(mat); sp.count = N; sp.frustumCulled = false; sp.renderOrder = 5; scene.add(sp);
   return { lvl };
 }

@@ -144,7 +144,7 @@ export class Flora {
     const meshes = [], x0 = ci * CELL, z0 = cj * CELL, r = rng(ci * 73856093 ^ cj * 19349663 ^ 5);
     const dens = [.22, .05, .012][lod] * floraQ.density, bdens = [.0022, .0008, .0003][lod] * floraQ.density, rdens = 0;   // wenig Bewuchs, keine großen Felsbrocken: Berge und Seen stehen im Mittelpunkt
     const tus = [], bush = [], rock = [];
-    const attempts = Math.ceil(dens * CELL * CELL * 2.2);
+    const fdG = Math.max(0, 1 - Math.hypot(x0 + CELL / 2 + 1905, z0 + CELL / 2 - 336) / 440), attempts = Math.ceil(dens * CELL * CELL * 2.2 * (1 + fdG * 1.6));
     for (let a = 0; a < attempts; a++) {
       const x = x0 + r() * CELL, z = z0 + r() * CELL, veg = maskAt(x, z, 1), red = maskAt(x, z, 0), sl = slopeAt(x, z);
       const p = Math.min(1, veg * 1.15 + .05 + (1 - sl) * .04) * (1 - Math.min(1, sl / .75)) * (1 - red * .7);
@@ -186,11 +186,11 @@ export class Flora {
     make(this.geo.tus[lod], this.mats.tus, tus, ([x, z, veg], n) => {
       const y = heightAt(x, z), s = (.7 + r() * .9) * (lod === 2 ? 1.5 : 1) * (.7 + veg * .6);
       pos.set(x, y - .02, z); e.set((r() - .5) * .18, r() * 6.28, (r() - .5) * .18); q.setFromEuler(e); sc.set(s, s * (.8 + r() * .5), s); tmpM.compose(pos, q, sc);
-      const k = .75 + r() * .5; colr.setRGB(k * (.9 + r() * .2), k, k * (.9 + r() * .15));
+      const k = .75 + r() * .5, g = Math.max(0, 1 - Math.hypot(x - -1905, z - 336) / 440); const dk = 1 - g * .28; colr.setRGB(k * dk * (.9 + r() * .2) * (1 - g * .5), k * dk * (1 + g * .12), k * dk * (.9 + r() * .15) * (1 - g * .7));   // am Wasserfall: grünes Gras
     });
     make(this.geo.bush[(ci + cj) & 1 ? 0 : 1], this.mats.bush, bush, ([x, z, veg], n) => {
       const y = heightAt(x, z), s = .55 + r() * 1.0; pos.set(x, y - .05, z); e.set(0, r() * 6.28, 0); q.setFromEuler(e); sc.set(s, s * (.7 + r() * .5), s); tmpM.compose(pos, q, sc);
-      const kind = r(); if (kind < .55) colr.setRGB(.14, .26, .05); else if (kind < .8) colr.setRGB(.26, .28, .07); else colr.setRGB(.34, .1, .05); colr.multiplyScalar(.85 + r() * .3);
+      const kind = r(); if (kind < .55) colr.setRGB(.14, .26, .05); else if (kind < .8) colr.setRGB(.26, .28, .07); else colr.setRGB(.2, .12, .05); colr.multiplyScalar(.85 + r() * .3);
     });
     for (let v = 0; v < 5; v++) {
       const sub = rock.filter((_, n) => n % 5 === v);

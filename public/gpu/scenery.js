@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { Fn, float, vec3, vec4, mix, smoothstep, uv, mx_noise_float, positionWorld } from 'three/tsl';
 import { heightAt, slopeAt, maskAt, inLake, inPlay, rng } from './world.js';
+import { rockGeo, coneGeo } from './rocks.js';
 
 const nz = (p) => mx_noise_float(p).mul(.5).add(.5);
 
@@ -25,7 +26,7 @@ const distSeg = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = 
 const distPoly = (x, z, P) => { let d = 1e9; for (let i = 0; i < P.length - 1; i++) d = Math.min(d, distSeg(x, z, P[i], P[i + 1])); return d; };
 
 export function createScenery(scene, info) {
-  const road = info.road, p2 = info.path2, st = info.stairs; if (!road || !st) return;
+  const road = info.road; if (!road || !info.falls) return;
 
   // ---- Schotterstraße ----
   const roadMat = new THREE.MeshStandardNodeMaterial({ roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
@@ -43,67 +44,57 @@ export function createScenery(scene, info) {
   const e = road[road.length - 1], pb = road[road.length - 2], ang = Math.atan2(e[0] - pb[0], e[1] - pb[1]);
   const lot = new THREE.Mesh(ribbon([[e[0] - Math.sin(ang) * 2, e[1] - Math.cos(ang) * 2], [e[0] + Math.sin(ang) * 7, e[1] + Math.cos(ang) * 7]], 7.5, .13, 3), roadMat); lot.renderOrder = -5; lot.frustumCulled = false; scene.add(lot);
 
-  // ---- Bohlenweg (Metallrost/Holz) vom Parkplatz zur Treppe ----
-  const bwP = p2.slice(0, 3);
-  const bc = document.createElement('canvas'); bc.width = 128; bc.height = 128; const b2 = bc.getContext('2d');
-  b2.fillStyle = '#4a4b4a'; b2.fillRect(0, 0, 128, 128); b2.strokeStyle = '#2a2b2a'; b2.lineWidth = 3; for (let i = 0; i < 128; i += 16) { b2.beginPath(); b2.moveTo(0, i); b2.lineTo(128, i); b2.stroke(); }
-  b2.fillStyle = '#6d6f6d'; for (let i = 0; i < 128; i += 16) b2.fillRect(0, i + 4, 128, 3);
-  const bt = new THREE.CanvasTexture(bc); bt.wrapS = bt.wrapT = THREE.RepeatWrapping; bt.repeat.set(1, 1 / 6); bt.colorSpace = THREE.SRGBColorSpace; bt.anisotropy = 8;
-  const bwMat = new THREE.MeshStandardNodeMaterial({ map: bt, roughness: .7, emissive: 0x22221f });
-  const bg = ribbon(bwP, .75, .3, 2.5); { const uvs = bg.attributes.uv; for (let i = 0; i < uvs.count; i++) uvs.setY(i, uvs.getY(i) * 6 / 6); }
-  const bw = new THREE.Mesh(bg, bwMat); bw.frustumCulled = false; scene.add(bw);
-  // Seitenbalken
-  const rail = new THREE.MeshStandardNodeMaterial({ color: 0x5a4636, roughness: .9, emissive: 0x241b14 });
-  for (const sgn of [-1, 1]) { const pts = []; for (let i = 0; i < bwP.length - 1; i++) { const a = bwP[i], b = bwP[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / L, nz_ = (b[0] - a[0]) / L, n = Math.round(L / 2.5); for (let k = (i ? 1 : 0); k <= n; k++) pts.push([a[0] + (b[0] - a[0]) * k / n + nx * .8 * sgn, a[1] + (b[1] - a[1]) * k / n + nz_ * .8 * sgn]); }
-    const g = ribbon(pts, .06, .36, 2.5); scene.add(Object.assign(new THREE.Mesh(g, rail), { frustumCulled: false })); }
-
-  // ---- Holztreppe: Kiesstufen mit Querbalken ----
-  {
-    const [bx, bz] = st.b, [tx, tz] = st.t, L = Math.hypot(tx - bx, tz - bz), ux = (tx - bx) / L, uz = (tz - bz) / L, rise = (st.ht - st.hb), n = Math.round(L / .5), ry = Math.atan2(ux, uz);
-    const tread = new THREE.InstancedMesh(new THREE.BoxGeometry(2.5, .5, .5), new THREE.MeshStandardNodeMaterial({ color: 0x9a948a, roughness: 1, emissive: 0x77736a }), n);
-    const beam = new THREE.InstancedMesh(new THREE.BoxGeometry(2.7, .26, .14), new THREE.MeshStandardNodeMaterial({ color: 0x6b5238, roughness: .95, emissive: 0x4d3b2a }), n);
-    const post = new THREE.InstancedMesh(new THREE.BoxGeometry(.13, .5, .13), new THREE.MeshStandardNodeMaterial({ color: 0x57432f, roughness: .95, emissive: 0x211a12 }), n * 2);
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), one = new THREE.Vector3(1, 1, 1);
-    for (let i = 0; i < n; i++) {
-      const t = (i + .5) / n, y = st.hb + rise * (i + 1) / n, cx = bx + ux * L * t, cz = bz + uz * L * t;
-      m.compose(new THREE.Vector3(cx, y - .25 + .005, cz), q, one); tread.setMatrixAt(i, m);
-      m.compose(new THREE.Vector3(cx - ux * .25, y - .1, cz - uz * .25), q, one); beam.setMatrixAt(i, m);
-      for (const s of [-1, 1]) { m.compose(new THREE.Vector3(cx - ux * .25 - uz * 1.28 * s, y - .22, cz - uz * .25 + ux * 1.28 * s), q, one); post.setMatrixAt(i * 2 + (s > 0 ? 1 : 0), m); }
-    }
-    for (const o of [tread, beam, post]) { o.frustumCulled = false; scene.add(o); }
-  }
-
-  // ---- Bäume rund um Treppe, Bach und Wasserfall ----
+  // ---- Üppiges Wasserfall-Gebiet: Laubbäume, Nadelbäume, Moos-Felsen und Sträucher an der Klippe ----
   const F = info.falls, creek = info.creek, R = rng(4242);
-  const trunkG = new THREE.CylinderGeometry(.09, .17, 1, 6); trunkG.translate(0, .5, 0);
-  const crownG = new THREE.IcosahedronGeometry(1, 1);
-  const cand = [];
-  for (let a = 0; a < 9000 && cand.length < 150; a++) {
-    const x = -2160 + R() * 460, z = 180 + R() * 400, y = heightAt(x, z);
-    const dFall = Math.hypot(x - F.x, z - F.z); if (dFall < 22) continue;
-    if (slopeAt(x, z) > .32 || inLake(x, z, 4) || maskAt(x, z, 3) > .08 || maskAt(x, z, 1) < .3) continue;
-    if (distPoly(x, z, p2) < 3.5 || distPoly(x, z, [st.b, st.t]) < 6 || distPoly(x, z, road) < 8) continue;
-    let dc = 1e9; for (let k = 0; k < creek.length; k += 2) { const d = Math.hypot(x - creek[k][0], z - creek[k][1]); if (d < dc) dc = d; } if (dc < 7) continue;
-    if (Math.hypot(x - F.pool.x, z - F.pool.z) < 26) continue;
-    // Häufung nahe Bach/Treppe/Fels, locker in der Ebene
-    const near = Math.max(1 - dc / 90, 1 - Math.hypot(x - st.b[0], z - st.b[1]) / 80, 1 - Math.hypot(x - F.x, z - F.z) / 170);
-    if (R() > .15 + near * .85) continue;
-    cand.push([x, y, z]);
+  const mat = (c, e, o = {}) => new THREE.MeshStandardNodeMaterial({ color: c, roughness: 1, emissive: e, flatShading: true, ...o });
+  const dcreek = (x, z) => { let d = 1e9; for (let k = 0; k < creek.length; k += 2) { const dd = Math.hypot(x - creek[k][0], z - creek[k][1]); if (dd < d) d = dd; } return d; };
+  const nearFall = (x, z) => 1 - Math.min(1, Math.hypot(x - F.x, z - F.z) / 420);
+  const broad = [], conif = [];
+  for (let a = 0; a < 40000 && (broad.length < 300 || conif.length < 130); a++) {
+    const x = -2300 + R() * 760, z = 120 + R() * 560, y = heightAt(x, z);
+    if (slopeAt(x, z) > .38 || inLake(x, z, 4) || maskAt(x, z, 3) > .08) continue;
+    if (Math.hypot(x - F.x, z - F.z) < 30 || Math.hypot(x - F.pool.x, z - F.pool.z) < 30 || distPoly(x, z, road) < 9) continue;
+    const dc = dcreek(x, z); if (dc < 6) continue;
+    const dens = Math.max(nearFall(x, z) * 1.05, Math.max(0, 1 - dc / 110) * .9); if (R() > .08 + dens * .92) continue;
+    (R() < .3 && conif.length < 130 ? conif : broad).push([x, y, z]);
+    if (broad.length >= 300 && conif.length >= 130) break;
   }
-  const trunks = new THREE.InstancedMesh(trunkG, new THREE.MeshStandardNodeMaterial({ color: 0x5b4c3c, roughness: 1, emissive: 0x2b241c }), cand.length);
-  const crowns = new THREE.InstancedMesh(crownG, new THREE.MeshStandardNodeMaterial({ roughness: .95, emissive: 0x16240d }), cand.length * 4);
-  const m = new THREE.Matrix4(), qq = new THREE.Quaternion(), e1 = new THREE.Euler(), col = new THREE.Color();
-  cand.forEach(([x, y, z], i) => {
-    const h = 1.8 + R() * 2.6, lean = (R() - .5) * .18; e1.set(lean, R() * 6, lean * .5); qq.setFromEuler(e1);
-    m.compose(new THREE.Vector3(x, y - .1, z), qq, new THREE.Vector3(1, h, 1)); trunks.setMatrixAt(i, m);
-    for (let c = 0; c < 4; c++) {
-      const r = (1.2 + R() * 1.0) * (1 + h * .12), a = R() * 6.28, d = c ? (.4 + R() * .7) * r : 0;
-      m.compose(new THREE.Vector3(x + Math.cos(a) * d, y + h * (.62 + c * .05) + (c ? (R() - .4) * .8 : .5), z + Math.sin(a) * d), qq.identity(), new THREE.Vector3(r * 1.1, r * .85, r * 1.1));
-      crowns.setMatrixAt(i * 4 + c, m);
-      col.setHSL(.25 + R() * .06, .42 + R() * .1, .17 + R() * .08); crowns.setColorAt(i * 4 + c, col);
+  const cg = rockGeo(1, .22, 3), conG = coneGeo();
+  const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(.08, .16, 1, 6).translate(0, .5, 0), mat(0x5a4b3b, 0x2b241c, { flatShading: false }), broad.length + conif.length);
+  const crowns = new THREE.InstancedMesh(cg, mat(0xffffff, 0x1a2a10), broad.length * 6);
+  const cones = new THREE.InstancedMesh(conG, mat(0xffffff, 0x10200c), conif.length * 4);
+  const m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), e1 = new THREE.Euler(), col = new THREE.Color(), V = new THREE.Vector3(), Sc = new THREE.Vector3();
+  broad.forEach(([x, y, z], i) => {
+    const h = 1.8 + R() * 3.2; e1.set((R() - .5) * .15, R() * 6, (R() - .5) * .15); qq.setFromEuler(e1);
+    m4.compose(V.set(x, y - .1, z), qq, Sc.set(1, h, 1)); trunks.setMatrixAt(i, m4);
+    const tone = .5 + R() * .5;
+    for (let c = 0; c < 6; c++) {
+      const r = (.75 + R() * .55) * (1 + h * .1), a = R() * 6.28, d = c ? (.5 + R() * .6) * r : 0;
+      e1.set(R() * 3, R() * 6, R() * 3); qq.setFromEuler(e1);
+      m4.compose(V.set(x + Math.cos(a) * d, y + h * .78 + (c ? (R() - .25) * 1.3 : .3) + (c > 3 ? .5 : 0), z + Math.sin(a) * d), qq, Sc.set(r, r * .75, r)); crowns.setMatrixAt(i * 6 + c, m4);
+      col.setHSL(.24 + R() * .06, .45 + R() * .15, .1 + tone * .14 + R() * .06); crowns.setColorAt(i * 6 + c, col);
     }
   });
-  trunks.frustumCulled = crowns.frustumCulled = false; scene.add(trunks, crowns);
+  conif.forEach(([x, y, z], k) => {
+    const i = broad.length + k, h = 4 + R() * 5; qq.identity(); m4.compose(V.set(x, y - .1, z), qq, Sc.set(1, h * .35, 1)); trunks.setMatrixAt(i, m4);
+    for (let c = 0; c < 4; c++) { const t = c / 4, r = (1.5 - t * .9) * (1 + h * .09), hh = h * (.4 + .12 * (1 - t)); m4.compose(V.set(x, y + h * (.2 + t * .62), z), qq, Sc.set(r, hh, r)); cones.setMatrixAt(k * 4 + c, m4); col.setHSL(.33 + R() * .03, .4, .07 + (1 - t) * .04 + R() * .03); cones.setColorAt(k * 4 + c, col); }
+  });
+  trunks.count = broad.length + conif.length; trunks.frustumCulled = crowns.frustumCulled = cones.frustumCulled = false; scene.add(trunks, crowns, cones);
+
+  // Klippe: dunkle Basaltblöcke mit Moos, Sträucher auf Absätzen und am oberen Rand
+  const cliffRocks = [], ledge = [];
+  for (let a = 0; a < 30000 && (cliffRocks.length < 190 || ledge.length < 120); a++) {
+    const x = F.x - 70 + R() * 120, z = F.z - 130 + R() * 260, sl = slopeAt(x, z), y = heightAt(x, z);
+    if (Math.hypot(x - F.x, z - F.z) < 6 + 3 && R() < .8) continue;
+    if (sl > .5 && cliffRocks.length < 190) cliffRocks.push([x, y, z, sl]); else if (sl > .22 && sl <= .5 && ledge.length < 120) ledge.push([x, y, z]);
+  }
+  const rg = rockGeo(1, .35, 7), rocks = new THREE.InstancedMesh(rg, mat(0xffffff, 0x1d1c1b), cliffRocks.length);
+  cliffRocks.forEach(([x, y, z, sl], i) => { const r = .6 + R() * R() * 2.4; e1.set((R() - .5) * .5, R() * 6, (R() - .5) * .5); qq.setFromEuler(e1); m4.compose(V.set(x, y + r * .1, z), qq, Sc.set(r, r * (.9 + R() * .9), r * (.8 + R() * .5))); rocks.setMatrixAt(i, m4); const moss = R() < .55; col.setHSL(moss ? .26 : .08, moss ? .35 : .15, moss ? .12 + R() * .08 : .1 + R() * .08); rocks.setColorAt(i, col); });
+  rocks.frustumCulled = false; scene.add(rocks);
+  const sg = rockGeo(1, .2, 11), shr = new THREE.InstancedMesh(sg, mat(0xffffff, 0x1a2a10), ledge.length + 60);
+  ledge.forEach(([x, y, z], i) => { const r = .7 + R() * 1.2; qq.identity(); m4.compose(V.set(x, y + r * .35, z), qq, Sc.set(r * 1.3, r * .8, r * 1.3)); shr.setMatrixAt(i, m4); col.setHSL(.24 + R() * .08, .5, .12 + R() * .1); shr.setColorAt(i, col); });
+  for (let k = 0; k < 60; k++) { const z = F.z - 120 + R() * 240, x = F.x + 12 + R() * 40; let xe = x; for (let t = 0; t < 60; t++) { if (slopeAt(x - t * .7, z) > .5) { xe = x - t * .7; break; } } const y = heightAt(xe, z), r = .9 + R() * 1.4; m4.compose(V.set(xe + 1, y + r * .3, z), qq.identity(), Sc.set(r * 1.4, r * .85, r * 1.4)); shr.setMatrixAt(ledge.length + k, m4); col.setHSL(.25 + R() * .07, .5, .13 + R() * .09); shr.setColorAt(ledge.length + k, col); }
+  shr.frustumCulled = false; scene.add(shr);
 }
 
 // ---- Wanderweg (Alpine Crossing): Bohlenweg auf flachen, bewachsenen Abschnitten, Holztreppen an Steilstücken ----

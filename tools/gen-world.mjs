@@ -190,7 +190,6 @@ const FALLS = { x: -1870, z: 330, drop: 27 };
 const CREEK = [[-1140, 40], [-1330, 150], [-1500, 205], [-1680, 262], [-1790, 305], [-1868, 330], [-1940, 340], [-2020, 356], [-2130, 390], [-2270, 436], [-2430, 506], [-2610, 596], [-2810, 726], [-3010, 886]];
 const ROAD = [[-1340, 700], [-1450, 672], [-1560, 640], [-1660, 606], [-1760, 572], [-1815, 548]];
 const PATH2 = [[-1815, 548], [-1860, 520], [-1893, 478], [-1928, 436], [-1960, 400], [-1985, 372]];
-const STAIRS = { b: [-1928, 436], t: [-1893, 478] };
 const frontX = (z) => FALLS.x - 46 * Math.max(0, 1 - Math.pow((z - FALLS.z) / 96, 2)) + (fbm(z / 24 + 5, 2.5, 3) - .0) * 16;
 for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
   const x = (i + .5) * CELL - HALF, z = (j + .5) * CELL - HALF; if (x > -1500 || x < -2400 || Math.abs(z - FALLS.z) > 130) continue;
@@ -225,18 +224,6 @@ for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
   const x = (i + .5) * CELL - HALF, z = (j + .5) * CELL - HALF, d = Math.hypot(x - poolC[0], z - poolC[1]); if (d > 20) continue;
   const v = poolBed + Math.pow(d / 17, 2) * 3.4 + (d > 17 ? (d - 17) * .9 : 0); if (v < H[j * N + i]) H[j * N + i] = v;
 }
-// Treppe: Rampe in den Hang geschnitten (gleichmäßige Steigung), Böschungen laufen weich aus
-{
-  const [bx, bz] = STAIRS.b, [tx, tz] = STAIRS.t, hb = hAt(bx, bz), ht = hAt(tx, tz), L = Math.hypot(tx - bx, tz - bz), ux = (tx - bx) / L, uz = (tz - bz) / L;
-  STAIRS.hb = hb; STAIRS.ht = ht;
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const x = (i + .5) * CELL - HALF, z = (j + .5) * CELL - HALF; if (Math.abs(x - (bx + tx) / 2) > 60 || Math.abs(z - (bz + tz) / 2) > 70) continue;
-    const t = ((x - bx) * ux + (z - bz) * uz) / L, d = Math.abs(-(x - bx) * uz + (z - bz) * ux); if (d > 9 || t < -.12 || t > 1.12) continue;
-    const hs = hb + (ht - hb) * clamp(t), w = d < 2.0 ? 1 : 1 - sm(2.0, 8.5, d), k = H[j * N + i], e = sm(-.12, .04, t) * (1 - sm(.96, 1.12, t));
-    H[j * N + i] = k + (hs - k) * w * e;
-  }
-}
-console.log('Wasserfall: Kante bei', lip.map(v => v.toFixed(0)).join(','), ' Fuß', foot.map(v => v.toFixed(0)).join(','), ' Fallhöhe', (lip[2] - foot[2]).toFixed(1), 'm; Pool', poolC.map(v => v.toFixed(0)).join(','), poolBed.toFixed(1));
 // Kleiner See Nr. 3: Becken nachträglich sauber einarbeiten (Gelände dort war fast eben -> Wasser wirkte weiß)
 {
   const p = POOLS[2], L = 788.2;
@@ -311,7 +298,7 @@ const world = { size: SIZE, n: N, hmax: HMAX, hoff: -100, datum: 900,
   pools: POOLS.map(p => ({ ...p, y: 0 })),
   blueLake: { x: BL.x, z: BL.z, r: BL.r * .62, y: 676 + 3.2 },
   path: pathPts.filter((_, i) => i % 2 === 0).map(p => [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10]),
-  path2: PATH2, road: ROAD, stairs: STAIRS,
+  path2: PATH2, road: ROAD,
   creek: creekPts.map(q => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10, Math.round(q[2] * 100) / 100]),
   falls: { x: Math.round(lip[0] * 10) / 10, z: Math.round(lip[1] * 10) / 10, lipY: Math.round(lip[2] * 100) / 100, footY: Math.round(foot[2] * 100) / 100, pool: { x: Math.round(poolC[0] * 10) / 10, z: Math.round(poolC[1] * 10) / 10, bed: Math.round(poolBed * 100) / 100 }, nx: -1, nz: 0 },
   places: { fallsArea: { x: FALLS.x, z: FALLS.z }, ngauruhoe: NG, ruapehu: RU, tongariro: TO, emerald: EM, southCrater: SC, centralCrater: CC, blueLake: BL, redCrater: { x: 170, z: -225 } } };
