@@ -221,13 +221,19 @@ for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
   H[j * N + i] += (target - H[j * N + i]) * w;
 }
 { let prev = 1e9; for (const q of creekPts) { const dd = Math.hypot(q[0] - poolC[0], q[1] - poolC[1]); if (q[0] < poolC[0] + 4 && dd < 46) q[2] = Math.min(q[2], PL - .35 + Math.max(0, dd - 14) * .02); if (q[0] < poolC[0]) { q[2] = Math.min(q[2], prev - .02); } prev = Math.min(prev, q[2] + (q[0] < poolC[0] ? 0 : 1e9)); } }
+
+const OL = poolC[0] - 14, DROP = 2.6;   // Abflusskante des Beckens: kleiner zweiter Wasserfall in den Bach
+{ let prev = 1e9; for (const q of creekPts) { if (q[0] < OL + 3) { const t = sm(OL + 1, OL - 4, q[0]); q[2] = Math.min(q[2], PL - .35 - DROP * t, prev - .02); prev = q[2]; } } }
 for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
   const x = (i + .5) * CELL - HALF, z = (j + .5) * CELL - HALF; if (x > -1100 || x < -3050 || z < 100 || z > 940) continue;
+  if (x > OL + 3 && Math.hypot(x - poolC[0], z - poolC[1]) < 32) continue;
   const [d, bed] = creekD(x, z); if (d > 26) continue;
   const bank = bed + .35 + Math.max(0, d - 5.2) * .9, k = H[j * N + i];
   if (bank < k) H[j * N + i] = bank;
   else if (d < 9) H[j * N + i] = k + (bed + .45 - k) * (1 - sm(5.5, 11, d));   // Hang talseitig anheben: flacher Bachlauf, Wasser schwebt nicht
 }
+// Abflusskerbe in der Beckenkante
+for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = (i + .5) * CELL - HALF, z = (j + .5) * CELL - HALF, dz = Math.abs(z - poolC[1] - 1); if (x < OL - 1 || x > OL + 7 || dz > 5) continue; const w = 1 - sm(1.8, 5, dz); const v = PL - .12; if (H[j * N + i] > v) H[j * N + i] += (v - H[j * N + i]) * w; }
 console.log('Wasserfall: Kante', lip.map(v => v.toFixed(0)).join(','), 'Fuß', foot.map(v => v.toFixed(0)).join(','), 'Pool', poolC.map(v => v.toFixed(0)).join(','), 'Pegel', PL.toFixed(1));
 // Kleiner See Nr. 3: Becken nachträglich sauber einarbeiten (Gelände dort war fast eben -> Wasser wirkte weiß)
 {
@@ -305,7 +311,7 @@ const world = { size: SIZE, n: N, hmax: HMAX, hoff: -100, datum: 900,
   path: pathPts.filter((_, i) => i % 2 === 0).map(p => [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10]),
   path2: PATH2, road: ROAD,
   creek: creekPts.map(q => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10, Math.round(q[2] * 100) / 100]),
-  falls: { x: Math.round(lip[0] * 10) / 10, z: Math.round(lip[1] * 10) / 10, lipY: Math.round(lip[2] * 100) / 100, footY: Math.round(foot[2] * 100) / 100, pool: { x: Math.round(poolC[0] * 10) / 10, z: Math.round(poolC[1] * 10) / 10, bed: Math.round(poolBed * 100) / 100, lvl: Math.round(PL * 100) / 100 }, nx: -1, nz: 0 },
+  falls: { x: Math.round(lip[0] * 10) / 10, z: Math.round(lip[1] * 10) / 10, lipY: Math.round(lip[2] * 100) / 100, footY: Math.round(foot[2] * 100) / 100, pool: { x: Math.round(poolC[0] * 10) / 10, z: Math.round(poolC[1] * 10) / 10, bed: Math.round(poolBed * 100) / 100, lvl: Math.round(PL * 100) / 100, outX: Math.round(OL * 10) / 10, drop: DROP }, nx: -1, nz: 0 },
   places: { fallsArea: { x: FALLS.x, z: FALLS.z }, ngauruhoe: NG, ruapehu: RU, tongariro: TO, emerald: EM, southCrater: SC, centralCrater: CC, blueLake: BL, redCrater: { x: 170, z: -225 } } };
 // Seehöhen: Wasserspiegel knapp unter dem Beckenrand
 for (const p of world.pools) {   // Wasserspiegel knapp unter der Terrasse (Rand 1,3-fach)

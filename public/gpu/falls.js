@@ -58,7 +58,7 @@ export function createFalls(scene, info, heightTex) {
   })();
   const addMesh = (g, m, ro = -9) => { const me = new THREE.Mesh(g, m); me.frustumCulled = false; me.renderOrder = ro; scene.add(me); return me; };
   addMesh(ribbon(0, Math.max(2, lipK - 1), 4.2), streamMat);
-  let startB = footK; while (startB < creek.length - 2 && Math.hypot(creek[startB][0] - poolC.x, creek[startB][1] - poolC.z) < 8) startB++;
+  let startB = footK; while (startB < creek.length - 2 && creek[startB][0] > (F.pool.outX ?? -1e9) - 3) startB++;
   addMesh(ribbon(startB, creek.length - 1, 4.4), streamMat);
 
   // ---- Wasserfall: zwei Schleier, die der Felskante folgen (Hauptstrahl + breiter, dünner Schleier) ----
@@ -89,12 +89,30 @@ export function createFalls(scene, info, heightTex) {
   };
   curtain(3.4, 0.0, 1.0, 1.0); curtain(4.4, 0.8, 3.7, .8);
 
+  // ---- Kleiner Abfluss-Wasserfall vom Becken in den Bach ----
+  if (F.pool.outX != null) {
+    const ox = F.pool.outX, oz = poolC.z + 1, top = (F.pool.lvl) + .2, bot = creek[startB][2] + .75, n = 14, pos = [], uvs = [], idx = [], hw = 2.6;
+    for (let i = 0; i <= n; i++) { const t = i / n, x = ox + 2.5 - 7.5 * t, y = top - (top - bot) * Math.pow(t, 1.6); pos.push(x, y, oz - hw * (1 + .15 * t), x, y, oz + hw * (1 + .15 * t)); uvs.push(0, t, 1, t); if (i < n) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx);
+    const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false });
+    m.colorNode = Fn(() => { const u = uv(), t = timeU; const st = nz(vec3(u.x.mul(10.0), u.y.mul(3.0).sub(t.mul(3.0)), 2.0)).mul(.6).add(nz(vec3(u.x.mul(26.0), u.y.mul(8.0).sub(t.mul(5.0)), 6.0)).mul(.4));
+      const edge = smoothstep(1.0, .6, u.x.sub(.5).abs().mul(2.0)); let c = mix(vec3(.45, .55, .55), vec3(.95, .97, .96), smoothstep(.3, .8, st).add(smoothstep(.55, 1.0, u.y).mul(.5)));
+      return vec4(min(c, vec3(.96)), edge.mul(smoothstep(.15, .5, st.add(.3))).mul(.88)); })();
+    addMesh(g, m, -8);
+    // Schaumteppich am Fuß
+    const fg = new THREE.PlaneGeometry(1, 1); fg.rotateX(-Math.PI / 2);
+    const fm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+    fm.colorNode = Fn(() => vec3(.95, .96, .95).mul(sun.colU.mul(.3).add(.72)))();
+    fm.opacityNode = Fn(() => { const u = uv().sub(.5), t = timeU, d = length(u.mul(vec2(1.0, 1.4))), n = nz(vec3(u.x.mul(12.0), u.y.mul(9.0).add(t.mul(1.2)), 3.0)); return clamp(smoothstep(.5, .1, d).mul(smoothstep(.3, .7, n)).mul(1.1), 0.0, .85); })();
+    const fo = new THREE.Mesh(fg, fm); fo.scale.set(9, 1, 9); fo.position.set(ox - 6, bot - .55 + .12, oz); fo.renderOrder = -7; fo.frustumCulled = false; scene.add(fo);
+  }
+
   // ---- Plunge-Pool: dunkles, moosiges Becken, klar am Ufer ----
   const poolMat = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false });
   const lvl = (F.pool.lvl ?? footY - .45) + .27;
   poolMat.colorNode = Fn(() => {
     const wp = positionWorld, depth = wp.y.sub(.08).sub(terrainH(wp.xz));
-    If(depth.lessThan(0.0).or(length(wp.xz.sub(vec2(poolC.x, poolC.z))).greaterThan(19.0)).or(cameraPosition.y.lessThan(lvl)), () => { Discard(); });
+    If(depth.lessThan(0.0).or(length(wp.xz.sub(vec2(poolC.x, poolC.z))).greaterThan(19.0)).or(wp.x.lessThan(float((F.pool.outX ?? -1e9) - 0.5))).or(cameraPosition.y.lessThan(lvl)), () => { Discard(); });
     const t = timeU, V = normalize(cameraPosition.sub(wp));
     const w1 = nz(vec3(wp.x.mul(.7).add(t.mul(.3)), t.mul(.1), wp.z.mul(.7))), w2 = nz(vec3(wp.x.mul(2.1), t.mul(.35), wp.z.mul(2.1).sub(t.mul(.3))));
     const Nw = normalize(vec3(w1.sub(.5).mul(.3), 1.0, w2.sub(.5).mul(.3)));
