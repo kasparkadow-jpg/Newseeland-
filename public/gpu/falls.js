@@ -128,12 +128,7 @@ export function createFalls(scene, info, heightTex) {
     push(x, z, r);
     if (big) for (let c = 0; c < 6; c++) { const an = Rc() * 6.28, dd = r * (1.1 + Rc() * 1.6); push(x + Math.cos(an) * dd, z + Math.sin(an) * dd, .06 + Rc() * .2); }
   }
-  if (cp.length) {
-    const im = new THREE.InstancedMesh(pebbleGeo(2, .11, 31), new THREE.MeshStandardNodeMaterial({ color: 0xffffff, roughness: .75, emissive: 0x24221f }), cp.length);
-    const m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), eu = new THREE.Euler(), V = new THREE.Vector3(), Sc = new THREE.Vector3(), cc = new THREE.Color();
-    cp.forEach(([x, y, z, r, el], i) => { eu.set(Rc() * 3, Rc() * 6, Rc() * 3); qq.setFromEuler(eu); m4.compose(V.set(x, y + r * .1, z), qq, Sc.set(r * el, r * (.75 + Rc() * .3), r * (.85 + Rc() * .25))); im.setMatrixAt(i, m4); const t = Rc(); if (t < .65) cc.setHSL(.58, .04, .2 + Rc() * .22); else if (t < .92) cc.setHSL(.09, .1, .17 + Rc() * .12); else cc.setHSL(.05, .3, .22 + Rc() * .06); im.setColorAt(i, cc); });
-    im.frustumCulled = false; scene.add(im);
-  }
+  info.pebbleSpots = cp;   // Kiesel: gescannte Namaqualand-Steine (scan.js)
 
   // ---- Schaum an Steinen im Bach ----
   { const Rr = rng(515), rp = [], tan = [];
