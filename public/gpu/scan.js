@@ -14,14 +14,19 @@ export async function createScanned(scene, info, density = 1) {
   // ---- Felsblöcke: im Bach, am Becken, am Wandfuß ----
   const rocks = [];
   for (const [x, y, z, rr, wl] of (info.rockSpots || [])) rocks.push([x, heightAt(x, z) - .12, z, rr * 1.05, r() * 6.28, (r() - .5) * .25, (r() - .5) * .25]);
-  for (let a = 0; a < 4000 && rocks.length < 160 * density; a++) {
-    const x = F.x - 110 + r() * 140, z = F.z - 70 + r() * 150, sl = slopeAt(x, z), y = heightAt(x, z);
-    if (inLake(x, z, 2) || maskAt(x, z, 3) > .1) continue;
-    const dp = Math.hypot(x - F.pool.x, z - F.pool.z), wall = sl > .55 && x < F.x - 4;
-    if (dp < 12 && y < F.pool.lvl + .2) continue;                         // nicht ins Becken
-    if (!(wall || (dp > 12 && dp < 26) || (maskAt(x, z, 2) > .6 && x < F.pool.x - 10 && r() < .5))) continue;
-    if (wetSpot(x, z) && maskAt(x, z, 2) < .6) continue;
-    rocks.push([x, y - .15, z, .6 + Math.pow(r(), 2.2) * 2.4, r() * 6.28, (r() - .5) * .35, (r() - .5) * .35]);
+  // Gruppen: ein größerer Felsen mit einigen kleineren daneben, nur auf flachem Boden, leicht eingesunken
+  const flat = (x, z) => slopeAt(x, z) < .3 && !inLake(x, z, 2) && maskAt(x, z, 3) < .1 && !(Math.hypot(x - F.pool.x, z - F.pool.z) < 14 && heightAt(x, z) < F.pool.lvl + .3);
+  const cluster = (x, z, big, n, spread, out) => {
+    if (!flat(x, z)) return false; const yaw = r() * 6.28;
+    out.push([x, heightAt(x, z) - big * .22, z, big, yaw, (r() - .5) * .2, (r() - .5) * .2]);
+    for (let i = 0; i < n; i++) { const an = r() * 6.28, d = big * (.9 + r() * spread), px = x + Math.cos(an) * d, pz = z + Math.sin(an) * d; if (!flat(px, pz)) continue; const sc = big * (.25 + r() * .4); out.push([px, heightAt(px, pz) - sc * .25, pz, sc, r() * 6.28, (r() - .5) * .3, (r() - .5) * .3]); }
+    return true;
+  };
+  for (let a = 0; a < 4000 && rocks.length < 90 * density; a++) {
+    const x = F.pool.x - 70 + r() * 110, z = F.pool.z - 45 + r() * 90;
+    const wet = maskAt(x, z, 2) > .6, bank = Math.hypot(x - F.pool.x, z - F.pool.z) > 15 && Math.hypot(x - F.pool.x, z - F.pool.z) < 35;
+    if (!(wet || bank)) continue;
+    cluster(x, z, .7 + Math.pow(r(), 2) * 1.5, 2 + Math.floor(r() * 3), 1.4, rocks);
   }
   boulder[0].mat.color.setRGB(.72, .74, .8);
   instanced(scene, boulder[0], rocks, { emissive: .05 });
@@ -31,25 +36,14 @@ export async function createScanned(scene, info, density = 1) {
     pk.forEach(([x, y, z, rr], i) => groups[i % groups.length].push([x, y + rr * .1, z, Math.max(1.4, rr * 17), r() * 6.28, (r() - .5) * .5, (r() - .5) * .5]));
     stones.forEach((m, i) => { if (groups[i].length) instanced(scene, m, groups[i], { emissive: .06 }); }); }
   // ---- Bemooste Felsen (7 Formen) am Becken, Ufer und Wandfuß ----
-  { const groups = mossy.map(() => []);
-    for (let a = 0; a < 5000 && groups.reduce((n, g) => n + g.length, 0) < 150 * density; a++) {
-      const x = F.x - 120 + r() * 150, z = F.z - 80 + r() * 160, sl = slopeAt(x, z), y = heightAt(x, z), dp = Math.hypot(x - F.pool.x, z - F.pool.z);
-      if (inLake(x, z, 2) || maskAt(x, z, 3) > .1 || (dp < 13 && y < F.pool.lvl + .3) || Math.abs(z - F.pool.z) < 4 && x > F.pool.x - 20) continue;
-      if (!(dp < 34 || (sl > .45 && x < F.x - 3))) continue;
-      groups[Math.floor(r() * groups.length)].push([x, y - .12, z, .8 + Math.pow(r(), 2) * 2.2, r() * 6.28, (r() - .5) * .3, (r() - .5) * .3]);
+  { const items = [];
+    for (let a = 0; a < 6000 && items.length < 70 * density; a++) {
+      const x = F.x - 150 + r() * 190, z = F.z - 100 + r() * 200, d = (() => { let m = 1e9; for (let k = 0; k < creek.length; k += 3) { const dx = x - creek[k][0]; if (dx > 70 || dx < -70) continue; m = Math.min(m, Math.hypot(dx, z - creek[k][1])); } return m; })();
+      if (!(d > 6 && d < 40) || Math.hypot(x - F.x, z - F.z) < 25) continue;
+      if (r() > .35) continue; cluster(x, z, 1.0 + r() * 1.3, 1 + Math.floor(r() * 3), 1.2, items);
     }
+    const groups = mossy.map(() => []); items.forEach((it, i) => groups[i % groups.length].push(it));
     mossy.forEach((m, i) => { if (groups[i].length) instanced(scene, m, groups[i], { emissive: .05 }); }); }
-  // ---- Felswand: Felsplatten (rock_face) in die Wand gesetzt ----
-  { const items = [], base = F.pool.lvl, top = F.lipY;
-    for (let z = F.z - 75; z <= F.z + 80; z += 6) {
-      if (Math.abs(z - F.pool.z) < 8) continue;
-      for (let y = base - .5; y < top - 3; y += 4.2) {
-        let x = F.x + 8; while (x > F.x - 60 && heightAt(x, z) > y) x -= .5;
-        if (heightAt(x - 2, z) > y + 2 && x > F.x - 59) continue;
-        { const sc = 1.3 + r() * .3; items.push([x - 1.3, y + (r() - .5) * .8, z + (r() - .5) * 1.5, sc, -Math.PI / 2 + (r() - .5) * .25, 0, 0]); }
-      }
-    }
-    face.forEach(m => instanced(scene, m, items.slice(0, 220), { emissive: .05 })); }
   // ---- Totholz ----
   const logs = [];
   for (let a = 0; a < 6000 && logs.length < 22; a++) {
