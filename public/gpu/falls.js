@@ -142,7 +142,7 @@ export function createFalls(scene, info, heightTex) {
       const rm = new THREE.InstancedMesh(pebbleGeo(2, .1, 21), new THREE.MeshStandardNodeMaterial({ color: 0xffffff, roughness: .7, emissive: 0x24221f }), rp.length);
       const m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), eu = new THREE.Euler(), V = new THREE.Vector3(), Sc = new THREE.Vector3(), cc = new THREE.Color();
       rp.forEach(([x, y, z, r, wl], i) => { eu.set((Rr() - .5) * .4, Rr() * 6, (Rr() - .5) * .4); qq.setFromEuler(eu); m4.compose(V.set(x, y + r * .05, z), qq, Sc.set(r * 1.1, r * .9, r)); rm.setMatrixAt(i, m4); cc.setHSL(.58, .04, .22 + Rr() * .18); rm.setColorAt(i, cc); });
-      rm.frustumCulled = false; scene.add(rm);
+      info.rockSpots = rp;   // Felsen aus den gescannten Modellen (models.js)
       const fg = new THREE.PlaneGeometry(1, 1); fg.rotateX(-Math.PI / 2);
       const fm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
       fm.colorNode = Fn(() => vec3(.93, .95, .95).mul(sun.colU.mul(.12).add(.88)))();

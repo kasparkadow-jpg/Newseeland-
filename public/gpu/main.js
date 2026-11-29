@@ -10,6 +10,7 @@ import { createFalls } from './falls.js';
 import { createScenery, createTrail } from './scenery.js';
 import { createForest } from './forest.js';
 import { createFish } from './fish.js';
+import { createScanned } from './scan.js';
 import { Flora, floraQ } from './flora.js';
 import { createProps } from './props.js';
 import { createSteam } from './steam.js';
@@ -70,6 +71,7 @@ async function boot() {
   const terrain = createTerrain(scene, data);
   createWater(scene, data.info, data.heightTex);
   createFalls(scene, data.info, data.heightTex);
+  createScanned(scene, data.info, T0.dens > .5 ? 1 : .5).then(r => console.log('Scans', JSON.stringify(r)));
   const fishUpdate = params.has("nofish") ? (() => { }) : createFish(scene, data.info);
   createScenery(scene, data.info);
   console.log('Wald', JSON.stringify(createForest(scene, data.info)));
