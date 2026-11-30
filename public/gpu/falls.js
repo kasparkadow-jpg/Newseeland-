@@ -59,14 +59,14 @@ export function createFalls(scene, info, heightTex) {
   // ---- Wasserfall: zwei Schleier, die der Felswand folgen und im Becken eintauchen ----
   let endX = PC.x + 2; { const zz = PC.z; let x = F.x; while (x > PC.x - 12 && heightAt(x, zz) > L + .25) x -= .5; endX = x - 1.4; }   // Wandfuß am Wasser
   const curtain = (hw, zoff, seed, speed) => {
-    const lipP = creek[Math.max(0, lipK - 1)], pos = [], uvs = [], idx = [], bot = L - .55, stepX = .12; let acc = 0, px = 0, py = 0, cnt = 0;
+    const lipP = creek[Math.max(0, lipK - 1)], pos = [], uvs = [], idx = [], bot = L - .55, stepX = .12; let acc = 0, px = 0, py = 0, cnt = 0, py2 = null; const steepArr = [];
     // Profil der Wand in Strömungsrichtung: der Schleier liegt direkt auf der Oberfläche (leicht davor), von der Kante bis ins Wasser
     for (let x = lipP[0]; x >= endX - .01; x -= stepX) {
       const f = (lipP[0] - x) / Math.max(1, lipP[0] - endX), zc = lipP[1] + (PC.z - lipP[1]) * f + zoff;
       let y = Math.max(heightAt(x, zc) + .1, bot); if (cnt === 0) y = lipP[2] + .62;
       const xo = x - .28 - .0 * f;   // knapp vor der Wand
       if (cnt) acc += Math.hypot(xo - px, y - py); px = xo; py = y;
-      const widen = 1 + .22 * f;
+      const widen = 1 + .22 * f, steepV = Math.min(1, Math.abs(y - (py2 ?? y)) / .25); py2 = y; steepArr.push(steepV, steepV);
       pos.push(xo, y, zc - hw * widen, xo, y, zc + hw * widen); uvs.push(0, acc);
       cnt++; if (cnt > 1) { const i = (cnt - 2) * 2; idx.push(i, i + 1, i + 2, i + 1, i + 3, i + 2); }
     }
@@ -75,17 +75,19 @@ export function createFalls(scene, info, heightTex) {
     const uv2 = []; for (let i = 0; i < pos.length / 6; i++) { const s = uvs[i * 2 + 1]; uv2.push(0, s, 1, s); }
     uvs.length = 0; uvs.push(...uv2);
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx);
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); for (let i = 1; i < steepArr.length - 2; i += 2) { const v = Math.max(steepArr[i - 2] ?? 0, steepArr[i], steepArr[i + 2] ?? 0); steepArr[i] = steepArr[i - 1] = v; }
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setAttribute('aSteep', new THREE.Float32BufferAttribute(steepArr, 1)); g.setIndex(idx);
     const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false });
     m.colorNode = Fn(() => {
-      const u = uv(), t = timeU;
+      const u = uv(), t = timeU, stp = attribute('aSteep', 'float');
       const st1 = nz(vec3(u.x.mul(7.0).add(seed), u.y.mul(2.2).sub(t.mul(2.6 * speed)), 2.0)), st2 = nz(vec3(u.x.mul(19.0).add(seed * 2.0), u.y.mul(6.0).sub(t.mul(4.6 * speed)), 5.0)), st3 = nz(vec3(u.x.mul(41.0), u.y.mul(11.0).sub(t.mul(6.0 * speed)), 9.0));
       const streak = st1.mul(.5).add(st2.mul(.32)).add(st3.mul(.18));
       const edge = smoothstep(1.0, .45, u.x.sub(.5).abs().mul(2.0).add(st2.sub(.5).mul(.35)));
       let col = mix(vec3(.42, .5, .5), vec3(.9, .94, .94), smoothstep(.3, .85, streak));
       col = mix(col, vec3(.98, .98, .96), smoothstep(.6, 1.0, u.y).mul(.7).add(smoothstep(.62, .95, streak).mul(.3)));
       const a = edge.mul(smoothstep(.12, .6, streak.add(.25))).mul(smoothstep(.0, .06, u.y)).mul(float(1).sub(smoothstep(.93, 1.0, u.y).mul(.3)));
-      return vec4(min(col, vec3(.95)), a.mul(.9));
+      col = mix(mix(col, vec3(.55, .66, .66), .35), col, stp);
+      return vec4(min(col, vec3(.95)), a.mul(.9).mul(mix(float(.55), float(1.0), stp)));
     })();
     return addMesh(g, m, -8);
   };

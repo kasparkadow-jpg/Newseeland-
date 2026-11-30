@@ -155,7 +155,9 @@ export function createTerrain(scene, data) {
     const lavaCol = mix(mix(basalt, vec3(.36, .17, .08), rust.mul(.18)), vec3(.05, .1, .035), mossP.mul(.1));
     // Gewichte
     const flat = smoothstep(.12, .03, slope);
-    const rockW = smoothstep(.2, .42, slope.add(nB.sub(.5).mul(.1)));
+    const FL = data.info.falls;
+    const ledgeBox = smoothstep(FL.pool.lvl + 1.2, FL.pool.lvl + 2.4, wp.y).mul(smoothstep(FL.lipY + .5, FL.lipY - 1.0, wp.y)).mul(smoothstep(FL.x + 5.0, FL.x + 1.0, wp.x)).mul(smoothstep(FL.x - 55.0, FL.x - 45.0, wp.x).oneMinus().oneMinus()).mul(smoothstep(90.0, 70.0, abs(wp.z.sub(FL.z))));
+    const rockW = max(smoothstep(.2, .42, slope.add(nB.sub(.5).mul(.1))), ledgeBox);
     let col = mix(ash, sand, flat.mul(float(1).sub(veg)).mul(.6));
     col = mix(col, scor, smoothstep(.15, .65, red).mul(float(1).sub(rockW.mul(.6))));
     col = mix(col, tus, veg.mul(float(1).sub(rockW)).mul(smoothstep(.2, .5, veg.add(nB.sub(.5).mul(.5)))));
