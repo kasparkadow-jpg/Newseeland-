@@ -26,7 +26,7 @@ const params = new URLSearchParams(location.search);
 const TEST = params.has('test') || params.get('loop') === '0';
 const diag = $('diag');
 const say = (t) => { diag.style.display = 'block'; diag.textContent += (typeof t === 'string' ? t : (t && (t.stack || t.message)) || String(t)) + '\n'; console.log(t); };
-addEventListener('error', e => say('Fehler: ' + e.message + ' (' + (e.filename || '').split('/').pop() + ':' + e.lineno + ')'));
+addEventListener('error', e => { if (!e.filename && !e.lineno) { console.warn('Script error (ohne Details)', e.message); return; } say('Fehler: ' + e.message + ' (' + (e.filename || '').split('/').pop() + ':' + e.lineno + ')'); });
 addEventListener('unhandledrejection', e => say('Fehler: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)));
 const touch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
 const setBar = (f, txt) => { const b = document.querySelector('#bar i'); if (b) b.style.width = Math.round(f * 100) + '%'; if (txt) $('status').textContent = txt; };
@@ -72,7 +72,7 @@ async function boot() {
   const terrain = createTerrain(scene, data);
   createWater(scene, data.info, data.heightTex);
   createFalls(scene, data.info, data.heightTex);
-  createScanned(scene, data.info, T0.dens > .5 ? 1 : .5).then(r => console.log('Scans', JSON.stringify(r)));
+  createScanned(scene, data.info, T0.dens > .5 ? 1 : .5).then(r => console.log('Scans', JSON.stringify(r))).catch(e => console.warn('Scans fehlgeschlagen', e));
   const fishUpdate = params.has("nofish") ? (() => { }) : createFish(scene, data.info);
   createScenery(scene, data.info);
   console.log('Wald', JSON.stringify(createForest(scene, data.info)));

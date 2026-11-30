@@ -7,7 +7,9 @@ export async function createScanned(scene, info, density = 1) {
   const F = info.falls, creek = info.creek; if (!F || !creek) return;
   const R = rng(9090), r = () => R();
   let boulder, trunk, grass, stones, mossy, face, fern, cabbage, pack;
-  try { [boulder, trunk, grass, stones, mossy, face, fern, cabbage, pack] = await Promise.all([loadGlb('/models/boulder_01_game.glb'), loadGlb('/models/dead_tree_trunk_02_game.glb'), loadGlb('/models/grass_medium_02_game.glb'), loadGlb('/models/namaqualand_stones_01_game.glb'), loadGlb('/models/rock_moss_set_02_game.glb'), loadGlb('/models/rock_face_01_game.glb'), loadGlb('/models/tree_fern_1_game.glb', { height: 5 }), loadGlb('/models/realistic_hd_cabbage_tree_950_game.glb', { height: 5 }), loadGlb('/models/low_poly_forest_tree_pack_game.glb')]); } catch (e) { console.warn('Modelle nicht geladen', e); return; }
+  const safe = (u, o) => loadGlb(u, o).catch(e => { console.warn('Modell fehlt', u, e); return []; });
+  try { [boulder, trunk, grass, stones, mossy, face, fern, cabbage, pack] = await Promise.all([safe('/models/boulder_01_game.glb'), safe('/models/dead_tree_trunk_02_game.glb'), safe('/models/grass_medium_02_game.glb'), safe('/models/namaqualand_stones_01_game.glb'), safe('/models/rock_moss_set_02_game.glb'), safe('/models/rock_face_01_game.glb'), safe('/models/tree_fern_1_game.glb', { height: 5 }), safe('/models/realistic_hd_cabbage_tree_950_game.glb', { height: 5 }), safe('/models/low_poly_forest_tree_pack_game.glb')]); } catch (e) { console.warn('Modelle nicht geladen', e); return; }
+  try {
   const dc = (x, z) => { let d = 1e9; for (let k = 0; k < creek.length; k += 2) { const dx = x - creek[k][0]; if (dx > 60 || dx < -60) continue; d = Math.min(d, Math.hypot(dx, z - creek[k][1])); } return d; };
   const near = (x, z, rad) => Math.hypot(x - F.x + 20, z - F.z) < rad;
 
@@ -75,4 +77,5 @@ export async function createScanned(scene, info, density = 1) {
     tall.forEach((m, i) => per[i].length && instanced(scene, m, per[i], { alphaTest: .45, emissive: .05 }));
   }
   return { rocks: rocks.length, logs: logs.length, tufts: tufts.map(l => l.length) };
+  } catch (e) { console.warn('Scans teilweise nicht geladen', e); }
 }
