@@ -61,6 +61,7 @@ async function boot() {
   setBar(.08, 'Gelände wird geladen …');
   const data = await loadWorld(f => setBar(.08 + f * .4));
   setBar(.46, 'Gestein wird geformt …'); await new Promise(r => setTimeout(r, 0));
+  { const t = await new THREE.TextureLoader().loadAsync('/models/aerial_rocks_01_diff.jpg'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; data.cliffTex = t; }
   data.gravel = makeGravelTextures(touch ? 512 : 1024);
   setBar(.5, 'Himmel und Licht …');
   updateSun(+(params.get('sunel') || 9), +(params.get('sunaz') || -62));

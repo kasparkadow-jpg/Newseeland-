@@ -6,8 +6,8 @@ import { heightAt, slopeAt, maskAt, inLake, rng, wetSpot } from './world.js';
 export async function createScanned(scene, info, density = 1) {
   const F = info.falls, creek = info.creek; if (!F || !creek) return;
   const R = rng(9090), r = () => R();
-  let boulder, trunk, grass, stones, mossy, face;
-  try { [boulder, trunk, grass, stones, mossy, face] = await Promise.all([loadGlb('/models/boulder_01_game.glb'), loadGlb('/models/dead_tree_trunk_02_game.glb'), loadGlb('/models/grass_medium_02_game.glb'), loadGlb('/models/namaqualand_stones_01_game.glb'), loadGlb('/models/rock_moss_set_02_game.glb'), loadGlb('/models/rock_face_01_game.glb')]); } catch (e) { console.warn('Modelle nicht geladen', e); return; }
+  let boulder, trunk, grass, stones, mossy, face, fern, cabbage, pack;
+  try { [boulder, trunk, grass, stones, mossy, face, fern, cabbage, pack] = await Promise.all([loadGlb('/models/boulder_01_game.glb'), loadGlb('/models/dead_tree_trunk_02_game.glb'), loadGlb('/models/grass_medium_02_game.glb'), loadGlb('/models/namaqualand_stones_01_game.glb'), loadGlb('/models/rock_moss_set_02_game.glb'), loadGlb('/models/rock_face_01_game.glb'), loadGlb('/models/tree_fern_1_game.glb', { height: 5 }), loadGlb('/models/realistic_hd_cabbage_tree_950_game.glb', { height: 5 }), loadGlb('/models/low_poly_forest_tree_pack_game.glb')]); } catch (e) { console.warn('Modelle nicht geladen', e); return; }
   const dc = (x, z) => { let d = 1e9; for (let k = 0; k < creek.length; k += 2) { const dx = x - creek[k][0]; if (dx > 60 || dx < -60) continue; d = Math.min(d, Math.hypot(dx, z - creek[k][1])); } return d; };
   const near = (x, z, rad) => Math.hypot(x - F.x + 20, z - F.z) < rad;
 
@@ -63,5 +63,16 @@ export async function createScanned(scene, info, density = 1) {
     const s = 4 + r() * 5; tufts[Math.floor(r() * 3)].push([x, y - .02, z, s, r() * 6.28, (r() - .5) * .2, (r() - .5) * .2]);
   }
   tufts.forEach((list, i) => { if (grass[i] && list.length) instanced(scene, grass[i], list, { alphaTest: .45, emissive: .06 }); });
+  // ---- Neuseeländische Bäume: Baumfarn, Kohlbaum (Tī kōuka), hohe Waldbäume ----
+  const sp = info.spots || { podo: [], tfern: [], cabbage: [] };
+  if (info.useScans) {
+    const grp = (meshes, list, hmin, hmax) => { const items = list.map(([x, y, z]) => [x, y - .05, z, hmin + r() * (hmax - hmin), r() * 6.28, (r() - .5) * .06, (r() - .5) * .06]); meshes.forEach(m => instanced(scene, m, items, { alphaTest: .45, emissive: .05 })); };
+    grp(fern, sp.tfern, .55, 1.0); grp(cabbage, sp.cabbage, .6, 1.1);
+    // Waldbäume aus dem Paket (hohe Einzelbäume, jeweils auf Höhe 1 normiert)
+    const tall = pack.filter(m => { m.geo.computeBoundingBox(); return m.geo.boundingBox.max.y - m.geo.boundingBox.min.y > 15; });
+    tall.forEach(m => { const b = m.geo.boundingBox, k = 1 / (b.max.y - b.min.y), cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2; m.geo.translate(-cx, -b.min.y, -cz); m.geo.scale(k, k, k); });
+    const per = tall.map(() => []); sp.podo.forEach((p, i) => per[i % tall.length].push([p[0], p[1] - .1, p[2], 11 + r() * 9, r() * 6.28, 0, 0]));
+    tall.forEach((m, i) => per[i].length && instanced(scene, m, per[i], { alphaTest: .45, emissive: .05 }));
+  }
   return { rocks: rocks.length, logs: logs.length, tufts: tufts.map(l => l.length) };
 }

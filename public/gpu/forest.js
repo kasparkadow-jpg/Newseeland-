@@ -51,6 +51,7 @@ function bladeGeo(n, len, wid, up, droop, seed = 0) {
 
 export function createForest(scene, info) {
   const F = info.falls, creek = info.creek, road = info.road; if (!F || !creek) return;
+  info.useScans = !new URLSearchParams(location.search).has('noscan');
   const R = rng(777);
   const distSeg = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); };
   const dRoad = (x, z) => { let d = 1e9; for (let i = 0; i < road.length - 1; i++) d = Math.min(d, distSeg(x, z, road[i], road[i + 1])); return d; };
@@ -103,10 +104,10 @@ export function createForest(scene, info) {
 
   // Bewachsene Felswand: Farne, Büsche und kleine Bäume auf Absätzen und in Rissen
   { const cf = [], cs = [];
-    for (let a = 0; a < 60000 && (cf.length < 520 || cs.length < 120); a++) {
+    for (let a = 0; a < 60000 && (cf.length < 70 || cs.length < 25); a++) {
       const x = F.x - 70 + R() * 105, z = F.z - 130 + R() * 260, sl = slopeAt(x, z), y = heightAt(x, z);
       if (sl < .5 || (Math.abs(z - F.z) < 6.5 && x > F.pool.x)) continue;
-      if (cf.length < 520 && R() < .6) cf.push([x, y, z]); else if (sl < 1.0 && cs.length < 120 && R() < .3) cs.push([x, y, z]);
+      if (cf.length < 70 && R() < .3) cf.push([x, y, z]); else if (sl < 1.0 && cs.length < 25 && R() < .1) cs.push([x, y, z]);
     }
     const fr = new THREE.InstancedMesh(frondGeo(9, 1.1, 6, 1.2), frondMat, cf.length);
     cf.forEach(([x, y, z], i) => { const sc = .7 + R() * 1.0; put(fr, i, x, y - .05, z, sc, sc, sc, (R() - .5) * .5, R() * 6, (R() - .5) * .5); }); add(fr);
@@ -124,6 +125,7 @@ export function createForest(scene, info) {
         C.setHSL(hue, .34 + R() * .12, .07 + tone * .09 + R() * .04 + t * .03); cr.setColorAt(i * K + c, C);
       }
     }); add(tr, cr); }
+  if (!info.useScans) {
   // Podocarpen (Rimu/Tōtara): hoch, kegelig-locker
   { const bg = blobGeo(1, .25, 5), n = podo.length, K = 6;
     const tr = new THREE.InstancedMesh(new THREE.CylinderGeometry(.1, .24, 1, 6).translate(0, .5, 0), trunkMat, n), cr = new THREE.InstancedMesh(bg, leaf(), n * K);
@@ -134,18 +136,21 @@ export function createForest(scene, info) {
   // Baumfarne (Ponga)
   { const n = tfern.length, tr = new THREE.InstancedMesh(new THREE.CylinderGeometry(.1, .15, 1, 6).translate(0, .5, 0), new THREE.MeshStandardNodeMaterial({ color: 0x3a2f25, roughness: 1, emissive: 0x1d1610 }), n), fr = new THREE.InstancedMesh(frondGeo(11, 2.2, 7, 1.1), frondMat, n);
     tfern.forEach(([x, y, z], i) => { const h = 1.5 + R() * 2.8, s = .8 + R() * .5; put(tr, i, x, y - .1, z, 1, h, 1); put(fr, i, x, y + h, z, s, s, s, 0, R() * 6, 0); }); add(tr, fr); }
+  }
   // Bodenfarne
   { const n = gfern.length, fr = new THREE.InstancedMesh(frondGeo(8, .85, 5, 1.2), frondMat, n);
     gfern.forEach(([x, y, z], i) => { const s = .6 + R() * .9; put(fr, i, x, y + .02, z, s, s, s, 0, R() * 6, 0); }); add(fr); }
   // Mānuka/Kānuka: dichte, feinblättrige Sträucher
   { const bg = blobGeo(1, .3, 9), n = manuka.length, K = 3, cr = new THREE.InstancedMesh(bg, leaf(), n * K);
     manuka.forEach(([x, y, z], i) => { const r = .8 + R() * 1.0; for (let c = 0; c < K; c++) { const a = R() * 6.28, d = c ? r * .6 : 0; put(cr, i * K + c, x + Math.cos(a) * d, y + r * .5 + c * .2, z + Math.sin(a) * d, r * (.9 + R() * .4), r * .75, r * (.9 + R() * .4), 0, R() * 6, 0); C.setHSL(.2 + R() * .05, .38, .14 + R() * .08); cr.setColorAt(i * K + c, C); } }); add(cr); }
+  if (!info.useScans) {
   // Tī kōuka (Kohlbaum): dicker, verzweigter Stamm, Köpfe aus steifen Schwertblättern
   { const bm = new THREE.MeshStandardNodeMaterial({ roughness: .9, side: THREE.DoubleSide, vertexColors: true, emissive: 0x141f09 });
     const n = cabbage.length, H = 3, tr = new THREE.InstancedMesh(new THREE.CylinderGeometry(.14, .26, 1, 7).translate(0, .5, 0), new THREE.MeshStandardNodeMaterial({ color: 0x6a5e4c, roughness: 1, emissive: 0x2a241c }), n * 2), hd = new THREE.InstancedMesh(bladeGeo(34, 1.25, .045, 1.05, .9, 3), bm, n * H);
     cabbage.forEach(([x, y, z], i) => { const h = 2.2 + R() * 2.6; put(tr, i * 2, x, y - .1, z, 1, h, 1); const br = h * .35; put(tr, i * 2 + 1, x, y + h * .6, z, .55, br, .55, .5 * (R() - .5), R() * 6, .6);
       for (let c = 0; c < H; c++) { const a = R() * 6.28, d = c ? .5 + R() * .7 : 0, s = .75 + R() * .5; put(hd, i * H + c, x + Math.cos(a) * d, y + h * (c ? .88 : 1) + c * .25, z + Math.sin(a) * d, s, s, s, 0, R() * 6, 0); } });
     tr.count = n * 2; add(tr, hd); }
+  }
   // Harakeke (Flachs): große, gebogene Blattfächer
   { const bm = new THREE.MeshStandardNodeMaterial({ roughness: .85, side: THREE.DoubleSide, vertexColors: true, emissive: 0x0f1a08 });
     const n = flax.length, fl = new THREE.InstancedMesh(bladeGeo(26, 1.9, .075, .5, 1.1, 8), bm, n);
@@ -156,5 +161,6 @@ export function createForest(scene, info) {
     toetoe.forEach(([x, y, z], i) => { const s = .8 + R() * .6; put(gr, i, x, y + .02, z, s, s, s, 0, R() * 6, 0);
       for (let c = 0; c < 3; c++) { const a = R() * 6.28, d = .15 + R() * .4, h = 1.9 + R() * 1.2, lx = x + Math.cos(a) * d, lz = z + Math.sin(a) * d; put(st, i * 3 + c, lx, y, lz, 1, h, 1, (R() - .5) * .3, 0, (R() - .5) * .3); put(pl, i * 3 + c, lx, y + h, lz, .1, .42, .1, (R() - .5) * .3, 0, (R() - .5) * .3); } });
     add(gr, st, pl); }
+  info.spots = { podo, tfern, cabbage };
   return { cabbage: cabbage.length, flax: flax.length, toetoe: toetoe.length, beech: beech.length, podo: podo.length, tfern: tfern.length, gfern: gfern.length, manuka: manuka.length };
 }

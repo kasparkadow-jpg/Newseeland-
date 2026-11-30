@@ -68,6 +68,7 @@ const pebbles = (p, jitter = .8, cover = .45) => {
 
 
 export function createTerrain(scene, data) {
+  const cliffTex = data.cliffTex;
   const { heightTex, maskTex } = data, gravelAlb = data.gravel.albedo, gravelNrm = data.gravel.normal;
   const group = new THREE.Group(); scene.add(group);
   const half = W.half, size = W.size;
@@ -145,7 +146,13 @@ export function createTerrain(scene, data) {
     const lavaC = mix(vec3(.05, .045, .042), vec3(.13, .1, .085), smoothstep(.3, .9, col2).mul(.35).add(col3.mul(.25)));
     const lichen = smoothstep(.62, .8, nz(wp.mul(vec3(.6, .35, .6)).add(vec3(9.0, 2.0, 4.0)))).mul(.6);
     const mossP = smoothstep(.3, .62, nz(wp.mul(vec3(.5, .16, .5)).add(vec3(4.0, 7.0, 1.0)))).mul(.88);
-    const lavaCol = mix(mix(lavaC, vec3(.34, .15, .06), lichen.mul(.55)), mix(vec3(.05, .11, .03), vec3(.1, .2, .05), col3), mossP).mul(col3.mul(.35).add(.8));
+    // Basaltwand: Felstextur (dreiseitig projiziert), dunkel, mit senkrechten Streifen, Rostflecken und nur wenig Moos in Rissen
+    const tx = texture(cliffTex, vec2(wp.z, wp.y).div(6.5)).rgb, tz = texture(cliffTex, vec2(wp.x, wp.y).div(6.5)).rgb, ty = texture(cliffTex, wp.xz.div(6.5)).rgb;
+    const wx = pow(abs(N.x), 3.0), wz = pow(abs(N.z), 3.0), wyy = pow(abs(N.y), 3.0), wsum = wx.add(wz).add(wyy).add(.001);
+    const rt = tx.mul(wx).add(tz.mul(wz)).add(ty.mul(wyy)).div(wsum);
+    const streak = nz(vec3(wp.x.add(wp.z).mul(1.4), wp.y.mul(.025), 1.0)), grey = dot(rt, vec3(.333)), basalt = mix(rt, vec3(grey), .75).mul(vec3(.24, .235, .25)).mul(streak.mul(.6).add(.55));
+    const rust = smoothstep(.62, .84, nz(vec3(wp.x.add(wp.z).mul(.35), wp.y.mul(.07), 5.0)));
+    const lavaCol = mix(mix(basalt, vec3(.36, .17, .08), rust.mul(.18)), vec3(.05, .1, .035), mossP.mul(.1));
     // Gewichte
     const flat = smoothstep(.12, .03, slope);
     const rockW = smoothstep(.2, .42, slope.add(nB.sub(.5).mul(.1)));
@@ -162,7 +169,7 @@ export function createTerrain(scene, data) {
     const cb1 = nz(wp.mul(vec3(2.6, 2.6, 2.6))), cb2 = nz(wp.mul(vec3(7.5, 7.5, 7.5)).add(vec3(3.0, 1.0, 8.0))), cb3 = nz(wp.mul(vec3(18.0, 18.0, 18.0)));
     const stone = smoothstep(.42, .58, cb1.mul(.6).add(cb2.mul(.4)));
     const cobC = mix(mix(vec3(.3, .3, .3), vec3(.62, .62, .6), cb2), mix(vec3(.36, .31, .27), vec3(.6, .56, .5), cb3), smoothstep(.45, .7, cb1)).mul(stone.mul(.45).add(.62)).mul(cb3.mul(.3).add(.85));
-    col = mix(col, cobC, apron.mul(.94));
+    col = mix(col, cobC, apron.mul(.94)); col = mix(col, lavaCol, rockW.mul(fz));
 
 
     // Schnee (Ruapehu, hohe Lagen)
@@ -176,7 +183,7 @@ export function createTerrain(scene, data) {
     const sinterR = mix(sinterC, vec3(.62, .34, .12), smoothstep(.62, .85, nz(wp.mul(.28).add(vec3(3.0, 1.0, 5.0)))).mul(.5));
     const creekZ = smoothstep(-950.0, -1100.0, wp.x);                       // Westen: Nässe = dunkle Moos-/Moorerde, kein Sinter
     const moss = mix(vec3(.06, .07, .035), vec3(.14, .13, .06), nB.mul(.7).add(nC.mul(.3)));
-    col = mix(col, mix(sinterR, moss, creekZ), smoothstep(.05, .7, wet).mul(mix(.92, .8, creekZ)));
+    col = mix(col, mix(sinterR, moss, creekZ), smoothstep(.05, .7, wet).mul(mix(.92, .8, creekZ)).mul(float(1).sub(rockW.mul(.97))));
     // dunkles Vulkanufer am Blue Lake
     const blc = vec2(data.info.blueLake.x, data.info.blueLake.z), blr = data.info.blueLake.r;
     col = mix(col, vec3(.05, .045, .04).mul(nC.mul(.5).add(.7)), float(1).sub(smoothstep(blr * 1.0, blr * 1.7, length(wp.xz.sub(blc)))).mul(.75));
