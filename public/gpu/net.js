@@ -4,7 +4,7 @@ import { heightAt } from './world.js';
 
 export class Net {
   constructor(scene, getState, setSpawnShift) {
-    this.scene = scene; this.getState = getState; this.others = new Map(); this.id = -1; this.roster = []; this.ws = null; this.retry = 0; this.full = false; this.acc = 0; this.name = ''; this.onRoster = () => { };
+    this.scene = scene; this.getState = getState; this.others = new Map(); this.id = -1; this.roster = []; this.ws = null; this.retry = 0; this.full = false; this.acc = 0; this.name = ''; this.onRoster = () => { }; this.onEv = () => { }; this.onShared = () => { }; this.onOpen = () => { }; this.car = { x: 458, z: -338, yaw: .6, driver: -1, pass: [], v: 0 }; this.carGot = false; this.extra = {};
     try { this.name = localStorage.getItem('rangerName') || ''; } catch (_) { }
     this.connect();
   }
@@ -12,17 +12,20 @@ export class Net {
     if (location.protocol === 'file:' || !location.host) return;
     let ws; try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'); } catch (_) { return; }
     this.ws = ws;
-    ws.onopen = () => { this.retry = 0; ws.send(JSON.stringify({ t: 'hello', name: this.name })); this.onRoster(); };
+    ws.onopen = () => { this.retry = 0; ws.send(JSON.stringify({ t: 'hello', name: this.name })); this.onRoster(); this.onOpen(); };
     ws.onmessage = e => {
       let m; try { m = JSON.parse(e.data); } catch (_) { return; }
       if (m.t === 'welcome') { this.id = m.id; this.spawnSlot = m.id; this.onRoster(); }
       else if (m.t === 'roster') this.syncRoster(m.players);
       else if (m.t === 'full') { this.full = true; this.onRoster(); }
-      else if (m.t === 'snap') for (const s of m.p) { const o = this.others.get(s.id); if (!o) continue; o.tx = s.x; o.ty = s.y; o.tz = s.z; o.tyaw = s.yaw; if (!o.seen) { o.seen = true; o.x = s.x; o.y = s.y; o.z = s.z; o.yaw = s.yaw; o.g.visible = true; } }
+      else if (m.t === 'ev') this.onEv(m);
+      else if (m.t === 'shared') this.onShared(m);
+      else if (m.t === 'snap') { if (m.c) { this.car = m.c; this.carGot = true; } for (const s of m.p) { const o = this.others.get(s.id); if (!o) continue; o.tx = s.x; o.ty = s.y; o.tz = s.z; o.tyaw = s.yaw; o.ic = s.ic; o.dr = s.dr; o.th = s.th; if (!o.seen) { o.seen = true; o.x = s.x; o.y = s.y; o.z = s.z; o.yaw = s.yaw; o.g.visible = true; } } }
     };
     ws.onclose = () => { for (const o of this.others.values()) this.scene.remove(o.g); this.others.clear(); this.roster = []; this.id = -1; this.onRoster(); if (!this.full) setTimeout(() => this.connect(), Math.min(10000, 1500 * (++this.retry))); };
     ws.onerror = () => { try { ws.close(); } catch (_) { } };
   }
+  send(o) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(o)); }
   setName(n) { this.name = n; try { localStorage.setItem('rangerName', n); } catch (_) { } if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify({ t: 'hello', name: n })); }
   syncRoster(list) {
     this.roster = list; const ids = new Set(list.map(p => p.id));
@@ -54,10 +57,10 @@ export class Net {
       let d = o.tyaw - o.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); o.yaw += d * k;
       o.spd += ((Math.hypot(o.x - px, o.z - pz) / Math.max(dt, 1e-3)) - o.spd) * Math.min(1, dt * 8);
       o.ph += dt * Math.min(9, o.spd * 3.0); const sw = Math.sin(o.ph) * Math.min(.9, o.spd * .3);
-      o.g.position.set(o.x, o.y - 1.7, o.z); o.g.rotation.y = o.yaw + Math.PI;
+      o.g.position.set(o.x, o.y - 1.7, o.z); o.g.rotation.y = o.yaw + Math.PI; o.g.visible = !o.ic;
       o.legs[0].rotation.x = sw; o.legs[1].rotation.x = -sw; o.arms[0].rotation.x = -sw * .8; o.arms[1].rotation.x = sw * .8;
     }
     this.acc += dt;
-    if (this.acc >= .1 && this.ws && this.ws.readyState === 1 && this.id >= 0) { this.acc = 0; const r = v => Math.round(v * 100) / 100; this.ws.send(JSON.stringify({ t: 's', x: r(me.x), y: r(me.y), z: r(me.z), yaw: r(me.yaw), pitch: r(me.pitch), sw: 0 })); }
+    if (this.acc >= .1 && this.ws && this.ws.readyState === 1 && this.id >= 0) { this.acc = 0; const r = v => Math.round(v * 100) / 100; this.ws.send(JSON.stringify({ t: 's', x: r(me.x), y: r(me.y), z: r(me.z), yaw: r(me.yaw), pitch: r(me.pitch), sw: 0, ic: me.ic ? 1 : 0, dr: me.dr || null, th: me.th ? 1 : 0 })); }
   }
 }

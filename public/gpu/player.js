@@ -5,7 +5,7 @@ export class Player {
   constructor(dom, hudHint) {
     this.x = 300; this.z = -330; this.yaw = 0; this.pitch = 0; this.y = 0; this.eye = 1.7; this.bob = 0; this.speed = 0;
     this.keys = {}; this.joy = { id: null, x0: 0, y0: 0, dx: 0, dy: 0 }; this.look = { id: null, x: 0, y: 0 };
-    this.dom = dom; this.locked = false; this.moving = false; this.runFlag = false; this.stepAcc = 0; this.onStep = null;
+    this.dom = dom; this.locked = false; this.moving = false; this.runFlag = false; this.stepAcc = 0; this.onStep = null; this.mode = 'walk'; this.speedMul = 1; this.ropeBoost = 0; this.freeze = false; this.ic = 0; this.dr = null; this.th = 0; this.view = null;
     this.touch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
     addEventListener('keydown', e => { this.keys[e.code] = true; if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); });
     addEventListener('keyup', e => { this.keys[e.code] = false; });
@@ -29,9 +29,10 @@ export class Player {
   }
   showJoy(on, x = 0, y = 0) { const j = document.getElementById('joy'); if (!j) return; j.style.display = on ? 'block' : 'none'; if (on) { j.style.left = x + 'px'; j.style.top = y + 'px'; this.moveKnob(0, 0); } }
   moveKnob(dx, dy) { const k = document.getElementById('knob'); if (k) k.style.transform = `translate(${dx * 38}px,${dy * 38}px)`; }
-  turn(dx, dy) { this.yaw -= dx; this.pitch = Math.max(-1.35, Math.min(1.35, this.pitch - dy)); }
+  turn(dx, dy) { if (this.freeze) return; if (this.mode === 'car') { this.pitch = Math.max(-1.0, Math.min(.8, this.pitch - dy)); return; } this.yaw -= dx; this.pitch = Math.max(-1.35, Math.min(1.35, this.pitch - dy)); }
   spawn(x, z, yaw = 0) { this.x = x; this.z = z; this.yaw = yaw; this.pitch = 0; this.y = heightAt(x, z) + this.eye; }
   update(dt) {
+    if (this.mode !== 'walk') { this.moving = false; this.speed = 0; return; }
     const k = this.keys;
     let ix = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + this.joy.dx, iz = (k.KeyS || k.ArrowDown ? 1 : 0) - (k.KeyW || k.ArrowUp ? 1 : 0) + this.joy.dy;
     const l = Math.hypot(ix, iz); if (l > 1) { ix /= l; iz /= l; }
@@ -40,7 +41,7 @@ export class Player {
     const mx = cy * ix + sy * iz, mz = -sy * ix + cy * iz;     // Welt-Richtung
     const here = slopeAt(this.x, this.z);
     const wl = waterAt(this.x, this.z), gnd0 = heightAt(this.x, this.z), depth = wl != null ? wl - gnd0 : 0, swim = depth > 1.3;
-    let sp = (run ? 9.0 : 4.0) * (1 - Math.min(.55, here * .55)) * (swim ? .5 : depth > .25 ? .75 : 1);
+    let sp = (run ? 9.0 : 4.0) * this.speedMul * (this.ropeBoost ? 1.2 : 1) * (1 - Math.min(.55, here * (this.ropeBoost ? 0 : .55))) * (swim ? .5 : depth > .25 ? .75 : 1);
     this.moving = l > .05;
     if (this.moving) {
       const step = sp * dt;

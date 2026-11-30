@@ -65,8 +65,11 @@ const server = http.createServer((req, res) => {
   });
 });
 
-const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 2048 });
-const slots = new Array(MAX).fill(null);   // slot -> {ws, name, st}
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4096 });
+const slots = new Array(MAX).fill(null);   // slot -> {ws, name, st, role}
+const ROLES = ['car', 'drone', 'bio', 'guide'];
+const car = { x: 458, z: -338, yaw: 0.6, driver: -1, pass: [], v: 0 };   // Teamfahrzeug (ein Auto für alle)
+const flags = new Set(); let marks = [];   // geteilter Missionsstand, Markierungen der Drohne
 
 const send = (ws, o) => ws.readyState === 1 && ws.send(JSON.stringify(o));
 const num = (v, lim = 1e5) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(-lim, Math.min(lim, v)) : 0);
@@ -80,26 +83,59 @@ wss.on('connection', (ws, req) => {
   slots[slot] = me;
   ws.on('pong', () => { me.alive = true; });
   send(ws, { t: 'welcome', id: slot, color: COLORS[slot], max: MAX });
-  broadcastRoster();
+  broadcastRoster(); sendShared(ws);
 
   ws.on('message', raw => {
     let m; try { m = JSON.parse(raw); } catch { return; }
     if (m.t === 'hello') { const n = cleanName(m.name); if (n) me.name = n; broadcastRoster(); }
-    else if (m.t === 's') me.st = { x: num(m.x), y: num(m.y), z: num(m.z), yaw: num(m.yaw, 10), pitch: num(m.pitch, 3), sw: m.sw ? 1 : 0, mv: num(m.mv, 10) };
+    else if (m.t === 's') me.st = { x: num(m.x), y: num(m.y), z: num(m.z), yaw: num(m.yaw, 10), pitch: num(m.pitch, 3), sw: m.sw ? 1 : 0, mv: num(m.mv, 10), ic: m.ic ? 1 : 0, dr: Array.isArray(m.dr) ? m.dr.slice(0, 3).map(v => num(v)) : null, th: m.th ? 1 : 0 };
+    else if (m.t === 'role') {   // Rolle wählen (jede nur einmal)
+      const r = m.r === null ? null : String(m.r);
+      if (r !== null && (!ROLES.includes(r) || slots.some((q, i) => q && i !== slot && q.role === r))) return send(ws, { t: 'rolefail' });
+      me.role = r; broadcastRoster();
+    }
+    else if (m.t === 'ev') {   // Ereignis (Funk, Heilen, Hupe, Drohnenpaket …) an alle oder an ein Ziel weiterreichen
+      const k = String(m.k || '').slice(0, 14); if (!k) return;
+      const out = { t: 'ev', from: slot, k, d: m.d && typeof m.d === 'object' ? m.d : {} };
+      if (Number.isInteger(m.to) && slots[m.to]) send(slots[m.to].ws, out); else for (const q of slots) if (q && q !== me) send(q.ws, out);
+    }
+    else if (m.t === 'car') {
+      if (m.a === 'enter') {
+        const holder = slots.some(q => q && q.role === 'car');
+        if (car.driver < 0 && (me.role === 'car' || !holder) && !car.pass.includes(slot)) car.driver = slot;
+        else if (car.driver >= 0 && car.driver !== slot && !car.pass.includes(slot) && car.pass.length < 3) car.pass.push(slot);
+      } else if (m.a === 'leave') {
+        if (car.driver === slot) { car.driver = -1; car.pass = []; car.v = 0; } else car.pass = car.pass.filter(i => i !== slot);
+      } else if (m.a === 'state' && car.driver === slot) { car.x = num(m.x); car.z = num(m.z); car.yaw = num(m.yaw, 10); car.v = num(m.v, 40); }
+    }
+    else if (m.t === 'flag') { const k = String(m.k || '').slice(0, 28); if (k && flags.size < 300 && !flags.has(k)) { flags.add(k); sendSharedAll(); } }
+    else if (m.t === 'mark') {
+      if (m.a === 'clear') { marks = marks.filter(q => Math.hypot(q.x - num(m.x), q.z - num(m.z)) > 12); }
+      else { marks.push({ x: num(m.x), z: num(m.z), by: slot }); if (marks.length > 10) marks.shift(); }
+      sendSharedAll();
+    }
   });
-  ws.on('close', () => { if (slots[slot] === me) slots[slot] = null; broadcastRoster(); });
+  ws.on('close', () => {
+    if (slots[slot] === me) slots[slot] = null;
+    if (car.driver === slot) { car.driver = -1; car.pass = []; car.v = 0; } else car.pass = car.pass.filter(i => i !== slot);
+    if (!slots.some(Boolean)) { flags.clear(); marks = []; car.driver = -1; car.pass = []; }   // leerer Server: neue Runde
+    broadcastRoster();
+  });
   ws.on('error', () => ws.terminate());
 });
 
 function broadcastRoster() {
-  const players = slots.map((s, i) => s && { id: i, name: s.name, color: COLORS[i] }).filter(Boolean);
+  const players = slots.map((s, i) => s && { id: i, name: s.name, color: COLORS[i], role: s.role || null }).filter(Boolean);
   for (const s of slots) if (s) send(s.ws, { t: 'roster', players });
 }
 
+const sharedMsg = () => ({ t: 'shared', flags: [...flags], marks });
+function sendShared(ws) { send(ws, sharedMsg()); }
+function sendSharedAll() { const m = sharedMsg(); for (const s of slots) if (s) send(s.ws, m); }
 setInterval(() => {
   const states = slots.map((s, i) => s && s.st && { id: i, ...s.st }).filter(Boolean);
-  if (!states.length) return;
-  for (const s of slots) if (s) send(s.ws, { t: 'snap', p: states });
+  if (!slots.some(Boolean)) return;
+  for (const s of slots) if (s) send(s.ws, { t: 'snap', p: states, c: car });
 }, TICK_MS);
 
 // tote Verbindungen (Handy im Tunnel o. Ä.) aufräumen
