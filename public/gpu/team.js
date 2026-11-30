@@ -33,13 +33,16 @@ export function createTeam(ctx) {
   #roleBadge{position:fixed;left:50%;transform:translateX(-50%);top:max(46px,calc(env(safe-area-inset-top) + 34px));z-index:3;font-size:13px;pointer-events:none;text-shadow:0 1px 4px #000;text-align:center}
   #bars{position:fixed;left:50%;transform:translateX(-50%);bottom:max(40px,calc(env(safe-area-inset-bottom) + 30px));z-index:3;display:flex;gap:10px;pointer-events:none}
   .bar{width:90px;height:7px;border-radius:4px;background:#00000066;overflow:hidden}.bar i{display:block;height:100%;width:100%;background:#7ad87a}
-  #mission{position:fixed;left:12px;top:calc(max(14px,env(safe-area-inset-top)) + 84px);z-index:3;width:min(260px,44vw);font-size:12px;line-height:1.35;text-shadow:0 1px 3px #000;pointer-events:none}
+  #mission{position:fixed;left:12px;top:calc(max(14px,env(safe-area-inset-top)) + 84px);z-index:3;font-size:12px;text-shadow:0 1px 3px #000;pointer-events:none;opacity:.85}
+  #story{position:fixed;left:50%;transform:translateX(-50%);top:calc(max(14px,env(safe-area-inset-top)) + 72px);z-index:7;width:min(92vw,620px);background:#0a0d14ea;border:1px solid #ffffff44;border-radius:16px;padding:12px 18px;display:none;pointer-events:none;font-size:15px;line-height:1.45;text-align:center;animation:tin .4s}
+  #story small{display:block;color:#f0a860;letter-spacing:.08em;margin-bottom:4px;font-size:12px;text-transform:uppercase}#story span{display:block;margin-top:6px;opacity:.7;font-size:13px}
   #mission h4{margin:0 0 3px;font-size:13px}#mission div{margin:2px 0}#mission .done{opacity:.5;text-decoration:line-through}#mission small{opacity:.7;display:block}
   #mini{position:fixed;right:12px;bottom:max(14px,env(safe-area-inset-bottom));width:140px;height:140px;border-radius:50%;z-index:3;border:2px solid #ffffff55;background:#000a;pointer-events:none}
   #radial{position:fixed;inset:0;z-index:9;display:none}
-  .rbtn{position:absolute;width:84px;height:84px;margin:-42px 0 0 -42px;border-radius:50%;border:2px solid var(--c);background:#10141ce8;color:#fff;text-align:center;font-size:11px;line-height:1.15;display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:none}
-  .rbtn i{font-style:normal;font-size:28px;line-height:1}.rbtn.cd{opacity:.4}.rbtn.hot{background:var(--c);color:#111}.rbtn small{opacity:.75;font-size:9px}
-  #rcenter{position:absolute;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:#000a;border:2px solid #ffffff66;color:#fff;font-size:22px;display:flex;align-items:center;justify-content:center}
+  .rbtn{position:absolute;border-radius:50%;border:3px solid var(--c);background:#161b26;color:#fff;text-align:center;font-size:15px;line-height:1.2;display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:manipulation;box-shadow:0 6px 24px #000a;cursor:pointer}.rbtn b{font-weight:650}.rbtn:active{background:var(--c);color:#111}
+  #rtitle{position:absolute;left:0;right:0;top:max(18px,env(safe-area-inset-top));text-align:center;font-size:20px;color:#fff}#rclose{position:absolute;right:max(16px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));width:44px;height:44px;border-radius:50%;background:#ffffff22;color:#fff;font-size:22px;display:flex;align-items:center;justify-content:center}
+  .rbtn i{font-style:normal;line-height:1.1}.rbtn.cd{opacity:.4}.rbtn small{opacity:.75;font-size:12px}
+  #rcenter{position:absolute;border-radius:50%;background:#000c;border:2px solid #ffffff66;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer}
   #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(14px,env(safe-area-inset-bottom)) + 70px);z-index:8;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none;width:min(92vw,520px)}
   .tmsg{background:#0a0d14ee;border:1px solid #ffffff44;border-radius:12px;padding:8px 14px;font-size:14px;text-align:center;animation:tin .25s}.tmsg small{display:block;opacity:.7;font-size:12px}
   @keyframes tin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
@@ -54,7 +57,7 @@ export function createTeam(ctx) {
   const badge = el('div', 'roleBadge'), bars = el('div', 'bars'), mission = el('div', 'mission'), mini = el('canvas', 'mini'), radial = el('div', 'radial'), toastBox = el('div', 'toast'), ctxbtn = el('div', 'ctxbtn'), card = el('div', 'card'), flash = el('div', 'flash'), thHud = el('div', 'thermalHud');
   mini.width = mini.height = 280; bars.innerHTML = '<div class="bar" title="Ausdauer"><i id="bSta"></i></div><div class="bar" style="display:none" id="bBatW"><i id="bBat" style="background:#5ab4ff"></i></div>';
   thHud.innerHTML = '<div style="position:absolute;left:14px;top:90px">THERMAL · FLIR</div>';
-  badge.style.display = mission.style.display = mini.style.display = bars.style.display = 'none';
+  badge.style.display = mission.style.display = mini.style.display = bars.style.display = 'none'; const badge2 = mission;
 
   const toast = (en, de = '', ms = 4200) => { const m = document.createElement('div'); m.className = 'tmsg'; m.innerHTML = en + (de ? `<small>${de}</small>` : ''); toastBox.appendChild(m); while (toastBox.children.length > 3) toastBox.firstChild.remove(); setTimeout(() => m.remove(), ms); };
   const speak = (txt) => { try { const u = new SpeechSynthesisUtterance(txt); u.lang = 'en-GB'; u.rate = .92; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (_) { } };
@@ -73,7 +76,7 @@ export function createTeam(ctx) {
   const car = createCar({ scene, player, net, onSeat: (seat) => { updateCtx(); if (seat >= 0) toast(seat === 0 ? 'You are driving.' : 'You are a passenger.', seat === 0 ? 'Du fährst: WASD / Stick lenken.' : 'Du fährst mit – schau dich um.'); else toast('You got out.', 'Ausgestiegen.'); }, bump: () => blip(90, .15, 'square', .1) });
   const drone = createDrone({ scene, player, net, onDrone: (on, why) => { bars.querySelector('#bBatW').style.display = on ? '' : 'none'; if (why) toast(why); toast(on ? 'Drone airborne.' : 'Drone landed.', on ? 'Drohne fliegt: Stick bewegt, Blick steuert die Höhe.' : '', 2500); updateCtx(); }, setThermal: (v) => { thermalU.value = v ? 1 : 0; thHud.style.display = v ? 'block' : 'none'; } });
   const life = createLife({ scene, player, info, net });
-  net.extra.team = S;
+  life.probe.g.visible = false; net.extra.team = S;
 
   // ---------- Markierungen & Ziele in 3D ----------
   const labelSprite = (txt, col) => { const c = document.createElement('canvas'); c.width = 256; c.height = 96; const x = c.getContext('2d'); x.fillStyle = 'rgba(8,10,18,.7)'; x.beginPath(); x.roundRect(6, 14, 244, 68, 30); x.fill(); x.strokeStyle = col; x.lineWidth = 4; x.stroke(); x.fillStyle = '#fff'; x.font = '600 34px system-ui,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, 128, 50); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteNodeMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false, fog: false })); s.scale.set(9, 3.4, 1); s.renderOrder = 22; scene.add(s); return s; };
@@ -85,48 +88,28 @@ export function createTeam(ctx) {
   };
   const targetObjs = new Map();
 
-  // ---------- Missionen ----------
+  // ---------- Story (keine Aufgabenlisten): Erzähler-Kapitel, die an Orten und Ereignissen ausgelöst werden ----------
   const HK = () => [life.hiker.x, life.hiker.z], PARK = life.park;
-  const marksNear = (p, r) => S.marks.some(m => dist2([m.x, m.z], p) < r);
-  const allNear = (p, r) => people().every(q => dist2([q.x, q.z], p) < r);
-  const MISSIONS = [
-    { id: 'm1', en: 'Lost hiker at Taranaki Falls', de: 'Verirrte Wanderin am Wasserfall', steps: [
-      { r: 'drone', en: 'Find the hiker with the drone and mark her', de: 'Wanderin mit der Drohne finden und markieren', at: HK, ok: () => marksNear(HK(), 40) },
-      { r: 'car', en: 'Drive the team to the hiker', de: 'Das Team zur Wanderin fahren', at: HK, ok: () => car.driverId >= 0 && car.near(HK()[0], HK()[1], 70) },
-      { r: 'guide', en: 'Give the hiker first aid', de: 'Erste Hilfe leisten', at: HK, ok: () => has('hiker:healed') },
-      { r: 'bio', en: 'Take a photo of the hiker', de: 'Beweisfoto machen', at: HK, ok: () => has('photo:hiker') },
-      { r: 'all', en: 'Everyone back to the car park', de: 'Alle zurück zum Parkplatz', at: () => PARK, ok: () => has('hiker:healed') && allNear(PARK, 55) },
-    ] },
-    { id: 'm2', en: 'Wildlife census', de: 'Tierzählung', steps: [
-      { r: 'bio', en: 'Scan three different species', de: 'Drei verschiedene Arten scannen', ok: () => [...S.flags].filter(f => f.startsWith('scan:')).length >= 3 },
-      { r: 'bio', en: 'Photograph a kiwi', de: 'Einen Kiwi fotografieren', ok: () => has('photo:kiwi') },
-      { r: 'drone', en: 'Spot a kiwi with the thermal camera', de: 'Kiwi mit der Wärmebildkamera finden', ok: () => has('thermal:kiwi') },
-      { r: 'car', en: 'Drive to Emerald Lakes', de: 'Zu den Emerald Lakes fahren', at: () => EM, ok: () => car.driverId >= 0 && car.near(EM[0], EM[1], 90) },
-      { r: 'guide', en: 'Radio: "All clear"', de: 'Funk: „Alles klar“', ok: () => has('radio:clear') },
-    ] },
-    { id: 'm3', en: 'Emerald Lakes water test', de: 'Wasserprobe an den Emerald Lakes', steps: [
-      { r: 'car', en: 'Load the sample box into the trunk', de: 'Probenbox in den Kofferraum laden', at: () => [life.probe.x, life.probe.z], ok: () => has('crate:loaded') },
-      { r: 'car', en: 'Deliver the box to Emerald Lakes', de: 'Box zu den Emerald Lakes bringen', at: () => EM, ok: () => has('crate:delivered') },
-      { r: 'bio', en: 'Take an acid water sample', de: 'Saure Wasserprobe nehmen', ok: () => has('sample:acid') },
-      { r: 'drone', en: 'Drop gloves near the lakes', de: 'Schutzhandschuhe am See abwerfen', at: () => EM, ok: () => has('drop:lakes') },
-      { r: 'guide', en: 'Check the weather and radio "Fog is coming"', de: 'Wetter prüfen und Nebel melden', ok: () => has('weather:checked') && has('radio:fog') },
-    ] },
+  const STORY = [
+    { id: 's0', title: 'Evening at Tongariro', en: 'Kia ora, rangers. It is early evening in Tongariro National Park, the oldest national park in New Zealand. A hiker has not come back from Taranaki Falls. Take the car, follow the old track west, and look after each other.', de: 'Kia ora, Ranger. Es ist früher Abend im Tongariro-Nationalpark. Eine Wanderin ist nicht vom Taranaki-Wasserfall zurückgekehrt. Nehmt das Auto, folgt dem Weg nach Westen und passt aufeinander auf.', now: true },
+    { id: 's1', title: 'Emerald Lakes', en: 'The Emerald Lakes. Their colour comes from minerals washed out of the volcano. The water is very acidic, so never touch it. For Māori this whole land is tapu – sacred.', de: 'Die Emerald Lakes. Ihre Farbe stammt von Mineralien aus dem Vulkan. Das Wasser ist sehr sauer – nicht anfassen. Für die Māori ist dieses Land tapu, heilig.', at: EM, r: 120 },
+    { id: 's2', title: 'The long road west', en: 'The track leads west across the old lava plain. Far away you can see Ngāuruhoe, the cone that rises like a perfect volcano. Listen: the wind is the only voice up here.', de: 'Der Weg führt über die alte Lavaebene nach Westen. In der Ferne ragt Ngāuruhoe auf. Hört zu: Hier oben ist nur der Wind zu hören.', at: [-700, -60], r: 220 },
+    { id: 's3', title: 'The car park', en: 'This is the car park of the Taranaki Falls track. Her last radio call came from here. It is getting colder. Stay together and watch the fog.', de: 'Der Parkplatz am Taranaki-Weg. Von hier kam ihr letzter Funkspruch. Es wird kälter. Bleibt zusammen und achtet auf den Nebel.', at: PARK, r: 90 },
+    { id: 's4', title: 'The forest by the stream', en: 'Tree ferns, beech trees and cabbage trees. Somewhere in here a kiwi is sleeping. If you hear a tūī sing, you are not alone.', de: 'Baumfarne, Südbuchen und Kohlbäume. Irgendwo hier schläft ein Kiwi. Wenn ein Tūī singt, seid ihr nicht allein.', at: () => [info.falls.x - 140, info.falls.z + 90], r: 140 },
+    { id: 's5', title: 'Found her', en: 'There she is! A woman in an orange jacket, cold and tired. "Thank goodness," she says. "I slipped near the falls and lost my way."', de: 'Da ist sie! Eine Frau in oranger Jacke, kalt und müde. „Gott sei Dank“, sagt sie. „Ich bin am Wasserfall gerutscht und habe mich verlaufen.“', at: HK, r: 22 },
+    { id: 's6', title: 'Thank you', en: 'She smiles. "Thank you so much. My name is Aroha – that means love in Māori. Please take me back to the car, I would like to see the sunset from the falls one more time." The rangers share their water and a blanket.', de: 'Sie lächelt. „Danke! Ich heiße Aroha – das bedeutet Liebe auf Māori. Bringt mich bitte zum Auto, den Sonnenuntergang am Wasserfall möchte ich noch einmal sehen.“ Die Ranger teilen Wasser und eine Decke.', when: () => has('hiker:healed') },
+    { id: 's7', title: 'Taranaki Falls', en: 'Taranaki Falls. The water pours over an old lava flow, about twenty metres, into a quiet pool. This is why people walk here: the stream is small, the fall is big.', de: 'Der Taranaki-Wasserfall. Das Wasser stürzt über einen alten Lavastrom rund zwanzig Meter in ein stilles Becken. Dafür kommen die Menschen hierher.', at: () => [info.falls.x, info.falls.z], r: 70 },
+    { id: 's8', title: 'The Blue Lake', en: 'The Blue Lake, Te Wai Whakaata – the mirror water. It is tapu. Do not eat, drink or swim here too long. Respect the land and the land respects you.', de: 'Der Blue Lake, Te Wai Whakaata – das Spiegelwasser. Er ist tapu. Esst, trinkt und schwimmt hier nicht länger als nötig. Wer das Land achtet, den achtet das Land.', at: () => [info.blueLake.x, info.blueLake.z], r: 260 },
   ];
-  const missionIdx = () => { let i = 0; while (i < MISSIONS.length && has(MISSIONS[i].id + ':done')) i++; return i; };
-  let missionHtml = '', missionT = 0;
-  const stepDone = (mi, si) => has(`${MISSIONS[mi].id}s${si}`);
-  const stepSkipped = (st) => st.r !== 'all' && !roleHolders().has(st.r);
-  const updateMissions = (dt) => {
-    missionT -= dt; if (missionT > 0) return; missionT = .7;
-    const mi = missionIdx(); if (mi >= MISSIONS.length) { mission.innerHTML = '<h4>🏆 All missions complete!</h4><small>Alle Missionen geschafft – Punkte: ' + S.score + '</small>'; return; }
-    const M = MISSIONS[mi]; let html = `<h4>🎯 ${M.en}</h4><small>${M.de}</small>`, all = true;
-    M.steps.forEach((st, i) => {
-      if (!stepDone(mi, i)) { let ok = false; try { ok = st.ok(); } catch (_) { } if (!ok && stepSkipped(st)) ok = true; if (ok) { setFlag(`${M.id}s${i}`); if (!has('x' + M.id + i)) { S.flags.add('x' + M.id + i); S.score += 100; blip(660, .1); blip(880, .18, 'sine', .1); toast('✔ ' + st.en, st.de, 3000); } } }
-      const d = stepDone(mi, i); if (!d) all = false;
-      const mine = st.r === S.role || st.r === 'all'; html += `<div class="${d ? 'done' : ''}">${ROLE[st.r] ? ROLE[st.r].ic : '👥'} ${st.en}${mine && !d ? ' ◀' : ''}</div>`;
-    });
-    if (all && !has(M.id + ':done')) { setFlag(M.id + ':done'); S.score += 300; toast('🏆 Mission complete: ' + M.en, M.de, 6000); speak('Mission complete. Well done, team!'); }
-    mission.innerHTML = html;
+  const seen = new Set(); let storyT = 0, storyShow = 0, chapter = null;
+  const storyBox = el('div', 'story');
+  const tellStory = (c) => { seen.add(c.id); chapter = c; storyBox.innerHTML = `<small>📖 ${c.title}</small><div>${c.en}</div><span>${c.de}</span>`; storyBox.style.display = 'block'; storyShow = 16; speak(c.en); blip(520, .25, 'sine', .08, 700); };
+  const updateStory = (dt) => {
+    if (storyShow > 0) { storyShow -= dt; if (storyShow <= 0) { storyBox.style.display = 'none'; } }
+    storyT -= dt; if (storyT > 0) return; storyT = .8;
+    if (storyShow > 0) return;
+    for (const c of STORY) { if (seen.has(c.id)) continue; let ok = !!c.now; if (c.at) { const a = typeof c.at === 'function' ? c.at() : c.at; ok = dp(a[0], a[1]) < c.r; } if (c.when) { try { ok = c.when(); } catch (_) { } } if (ok) { tellStory(c); break; } }
+    badge2.textContent = chapter ? '📖 ' + chapter.title : '';
   };
 
   // ---------- Wetter ----------
@@ -152,10 +135,8 @@ export function createTeam(ctx) {
       net.send({ t: 'ev', k: 'pull', to: o.id, d: { x: car.st.x, z: car.st.z } }); toast('🪢 Rope attached – pulling teammate.', 'Seil befestigt, Teammitglied wird gezogen.');
     },
     trunk() {
-      const P = [life.probe.x, life.probe.z];
-      if (!has('crate:loaded') && car.near(P[0], P[1], 12)) { setFlag('crate:loaded'); life.probe.g.visible = false; toast('🧳 Sample box loaded.', 'Probenbox ist im Kofferraum.'); return; }
-      if (has('crate:loaded') && !has('crate:delivered')) { if (car.near(EM[0], EM[1], 70)) { setFlag('crate:delivered'); life.probe.g.visible = true; life.probe.x = car.st.x + 3; life.probe.z = car.st.z; life.probe.g.position.set(life.probe.x, heightAt(life.probe.x, life.probe.z), life.probe.z); toast('📦 Box delivered.', 'Box am See abgeliefert.'); } else toast('Trunk: sample box. Drive to Emerald Lakes.', 'Kofferraum: Probenbox. Fahre zu den Emerald Lakes.'); return; }
-      toast('Trunk is empty.', 'Der Kofferraum ist leer. Die gelbe Kiste liegt am Parkplatz.');
+      if (!car.near(player.x, player.z, 8) && car.meSeat < 0) return toast('Stand next to the car.', 'Stell dich neben das Auto.'), false;
+      S.stamina = 100; S.bag = 3; blip(420, .15, 'square', .06); toast('🧳 Trunk opened: water and blankets.', 'Kofferraum: Wasser und Decken – Ausdauer aufgefüllt, Rucksäcke voll.', 3500);
     },
     drone() { if (drone.on) drone.stop(); else { if (drone.bat < 8) return toast('Battery too low. Charge at the car.', 'Akku zu leer – am Auto laden.'), false; if (player.mode !== 'walk') return toast('Get out of the car first.', 'Erst aussteigen.'), false; drone.start(); } },
     mark() {
@@ -167,7 +148,7 @@ export function createTeam(ctx) {
     dropPkg() {
       if (!drone.on) return toast('Start the drone first.', 'Erst die Drohne starten.'), false;
       const x = drone.x, z = drone.z; life.drop(x, z, Math.max(10, drone.y - heightAt(x, z))); net.send({ t: 'ev', k: 'drop', d: { x, z, h: Math.max(10, drone.y - heightAt(x, z)) } });
-      if (dist2([x, z], EM) < 90) setFlag('drop:lakes'); toast('📦 Package dropped.', 'Paket abgeworfen: Wasser und Handschuhe.', 2500); blip(300, .4, 'sine', .08, 120);
+      toast('📦 Package dropped.', 'Paket abgeworfen: Wasser und Handschuhe.', 2500); blip(300, .4, 'sine', .08, 120);
     },
     battery() {
       if (car.near(player.x, player.z, 8) || car.near(drone.x, drone.z, 8)) { if (drone.on) return toast('Land near the car to charge.', 'Zum Laden neben dem Auto landen.'), false; drone.bat = 100; toast('🔋 Battery fully charged.', 'Akku voll geladen.'); }
@@ -194,7 +175,7 @@ export function createTeam(ctx) {
     lexicon() { showLexicon(); },
     heal() {
       const hk = dp(life.hiker.x, life.hiker.z) < 6, o = nearestOther(6);
-      if (hk && !has('hiker:healed')) { setFlag('hiker:healed'); S.score += 50; blip(520, .3, 'sine', .1, 780); return toast('🩹 First aid given to the hiker. "Thank you!"', 'Wanderin versorgt. „Danke!“', 5000), speak('Thank you so much! I was so cold.'); }
+      if (hk && !has('hiker:healed')) { setFlag('hiker:healed'); blip(520, .3, 'sine', .1, 780); return toast('🩹 First aid given to the hiker. "Thank you!"', 'Wanderin versorgt. „Danke!“', 5000), speak('Thank you so much! I was so cold.'); }
       if (o) { net.send({ t: 'ev', k: 'heal', to: o.id, d: {} }); toast('🩹 Teammate healed.', 'Teammitglied versorgt.', 2500); blip(520, .3, 'sine', .1, 780); return; }
       toast('Nobody within 6 m.', 'Niemand in 6 m Nähe.'); return false;
     },
@@ -251,7 +232,7 @@ export function createTeam(ctx) {
     { const [x, y] = P(info.falls.pool.x, info.falls.pool.z); c.beginPath(); c.arc(x, y, 5, 0, 7); c.fill(); const b = info.blueLake, [bx, by] = P(b.x, b.z); c.beginPath(); c.arc(bx, by, b.r * sc, 0, 7); c.fill(); }
     // Markierungen & Ziele
     c.fillStyle = '#ffd040'; for (const m of S.marks) { const [x, y] = P(m.x, m.z); c.beginPath(); c.moveTo(x, y - 7); c.lineTo(x + 5, y); c.lineTo(x, y + 7); c.lineTo(x - 5, y); c.fill(); }
-    if (R > 300 || Date.now() < S.scoutUntil) { const mi = missionIdx(); if (mi < MISSIONS.length) MISSIONS[mi].steps.forEach((st, i) => { if (!st.at || stepDone(mi, i)) return; const a = st.at(), [x, y] = P(a[0], a[1]); c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, 8 + (Date.now() % 1000) / 160, 0, 7); c.stroke(); c.fillStyle = '#fff'; c.font = '14px sans-serif'; c.fillText('!', x - 2, y + 5); }); }
+    if (R > 300 || Date.now() < S.scoutUntil) { const [x, y] = P(life.hiker.x, life.hiker.z); c.strokeStyle = '#ff8a2a'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, 8 + (Date.now() % 1000) / 160, 0, 7); c.stroke(); }
     // Auto, Spieler
     { const [x, y] = P(car.st.x, car.st.z); c.save(); c.translate(x, y); c.rotate(-car.st.yaw); c.fillStyle = '#e8742a'; c.fillRect(-4, -7, 8, 14); c.restore(); }
     for (const [id, o] of net.others) if (o.seen) { const [x, y] = P(o.x, o.z), r = net.roster.find(q => q.id === id); c.fillStyle = r ? r.color : '#fff'; c.beginPath(); c.arc(x, y, 5, 0, 7); c.fill(); }
@@ -290,25 +271,30 @@ export function createTeam(ctx) {
     rolesBox.innerHTML = ''; const taken = {}; for (const p of net.roster) if (p.id !== net.id && p.role) taken[p.role] = p.name;
     for (const [k, R] of Object.entries(ROLE)) { const d = document.createElement('div'); d.className = 'rolechip' + (S.role === k ? ' sel' : '') + (taken[k] ? ' taken' : ''); d.style.setProperty('--c', R.col); d.innerHTML = `<i>${R.ic}</i><b>${R.de}</b>${R.en}<br><small>${taken[k] ? 'vergeben: ' + taken[k] : R.desc}</small>`; d.onclick = () => chooseRole(S.role === k ? null : k); rolesBox.appendChild(d); }
   };
-  const renderBadge = () => { const R = ROLE[S.role]; badge.innerHTML = R ? `<span style="color:${R.col}">${R.ic} ${R.de}</span> · <i>${R.en}</i> &nbsp;⭐ ${S.score}` : 'Keine Rolle – Menü (langes Drücken) → ↻'; };
+  const renderBadge = () => { const R = ROLE[S.role]; badge.innerHTML = R ? `<span style="color:${R.col}">${R.ic} ${R.de}</span> · <i>${R.en}</i> ` : 'Keine Rolle – Menü (langes Drücken) → ↻'; };
   const prevRoster = net.onRoster; net.onRoster = () => { prevRoster && prevRoster(); if (S.role) { const t = net.roster.find(p => p.id !== net.id && p.role === S.role); if (t) { S.role = null; } } renderRoles(); renderBadge(); };
   renderRoles(); renderBadge();
 
   // ---------- Rad-Menü ----------
   const hide = () => { radial.style.display = 'none'; radial.innerHTML = ''; S.menuOpen = false; player.freeze = false; };
   let held = false;
-  const openMenu = (cx, cy, items, title) => {
+  const openMenu = (cx, cy, items) => {
     S.menuOpen = true; player.freeze = true; radial.innerHTML = ''; radial.style.display = 'block';
-    const R = ROLE[S.role], col = R ? R.col : '#fff'; radial.style.setProperty('--c', col);
-    const W2 = innerWidth, H2 = innerHeight, rad = Math.min(112, Math.min(W2, H2) * .27); cx = Math.max(rad + 50, Math.min(W2 - rad - 50, cx)); cy = Math.max(rad + 50, Math.min(H2 - rad - 50, cy));
-    const bg = document.createElement('div'); bg.style.cssText = 'position:absolute;inset:0;background:#0006'; bg.onpointerup = (e) => { if (!held) hide(); held = false; }; radial.appendChild(bg);
-    const center = document.createElement('div'); center.id = 'rcenter'; center.style.left = cx + 'px'; center.style.top = cy + 'px'; center.textContent = items === RADIO ? '◀' : (R ? R.ic : '↻'); center.onpointerup = (e) => { e.stopPropagation(); held = false; if (items === RADIO) { hide(); openMenu(cx, cy, MENU[S.role]); } else if (!R || S.role) { rolePicker(cx, cy); } }; radial.appendChild(center);
+    const R = ROLE[S.role], col = R ? R.col : '#f0a860'; radial.style.setProperty('--c', col);
+    const W2 = innerWidth, H2 = innerHeight, vm = Math.min(W2, H2); cx = W2 / 2; cy = H2 / 2;   // immer groß in der Bildschirmmitte
+    const bs = Math.max(104, Math.min(164, vm * .26)), rad = Math.min(vm * .34, bs * 1.18 + 20), n = items.length;
+    const bg = document.createElement('div'); bg.style.cssText = 'position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,#10141cdd,#05070bf2)'; bg.onclick = () => hide(); radial.appendChild(bg);
+    const title = document.createElement('div'); title.id = 'rtitle'; title.innerHTML = items === RADIO ? '📻 Funk · <i>Radio</i>' : (R ? `${R.ic} ${R.de} · <i>${R.en}</i>` : 'Rolle wählen · <i>Choose your role</i>'); radial.appendChild(title);
+    const x = document.createElement('div'); x.id = 'rclose'; x.textContent = '✕'; x.onclick = () => hide(); radial.appendChild(x);
+    const center = document.createElement('div'); center.id = 'rcenter'; center.style.left = cx + 'px'; center.style.top = cy + 'px'; center.style.width = center.style.height = bs * .86 + 'px'; center.style.margin = `${-bs * .43}px 0 0 ${-bs * .43}px`; center.style.fontSize = bs * .4 + 'px';
+    center.innerHTML = items === RADIO ? '◀' : (R ? R.ic : '↻'); if (items !== RADIO) { const sm = document.createElement('div'); sm.style.cssText = 'font-size:11px;opacity:.7;margin-top:2px'; sm.textContent = 'Rolle wechseln'; center.appendChild(sm); }
+    center.onclick = (e) => { e.stopPropagation(); if (items === RADIO) { hide(); openMenu(cx, cy, MENU[S.role]); } else rolePicker(cx, cy); }; radial.appendChild(center);
     items.forEach((it, i) => {
-      const a = -Math.PI / 2 + i * 2 * Math.PI / items.length, b = document.createElement('div'); b.className = 'rbtn'; b.style.left = cx + Math.cos(a) * rad + 'px'; b.style.top = cy + Math.sin(a) * rad + 'px'; b.style.setProperty('--c', col);
+      const a = -Math.PI / 2 + i * 2 * Math.PI / n, b = document.createElement('div'); b.className = 'rbtn'; b.style.left = cx + Math.cos(a) * rad + 'px'; b.style.top = cy + Math.sin(a) * rad + 'px'; b.style.width = b.style.height = bs + 'px'; b.style.margin = `${-bs / 2}px 0 0 ${-bs / 2}px`; b.style.setProperty('--c', col);
       const cdl = it.cd ? cdOf(it.de) : 0; if (cdl > 0) b.classList.add('cd');
-      b.innerHTML = `<i>${it.ic}</i>${it.de}<small>${it.en}${cdl > 0 ? ' · ' + Math.ceil(cdl) + ' s' : ''}</small>`; b.dataset.i = i;
-      const act = (e) => { e && e.stopPropagation(); held = false; if (it.sub) { hide(); return openMenu(cx, cy, RADIO); } if (cdOf(it.de) > 0) return toast('Not ready yet.', 'Noch nicht bereit (' + Math.ceil(cdOf(it.de)) + ' s).', 1500); hide(); const r = it.fn(); if (r !== false && it.cd) useCd(it.de, it.cd); };
-      b.onpointerup = act; radial.appendChild(b);
+      b.innerHTML = `<i style="font-size:${bs * .36}px">${it.ic}</i><b>${it.de}</b><small>${it.en}${cdl > 0 ? ' · ' + Math.ceil(cdl) + ' s' : ''}</small>`;
+      b.onclick = (e) => { e.stopPropagation(); if (it.sub) { hide(); return openMenu(cx, cy, RADIO); } if (cdOf(it.de) > 0) return toast('Not ready yet.', 'Noch nicht bereit (' + Math.ceil(cdOf(it.de)) + ' s).', 1500); hide(); const r = it.fn(); if (r !== false && it.cd) useCd(it.de, it.cd); };
+      radial.appendChild(b);
     });
   };
   const rolePicker = (cx, cy) => {
@@ -318,17 +304,16 @@ export function createTeam(ctx) {
   const openRoleMenu = (x, y) => { if (!S.started) return; if (!S.role) return rolePicker(x, y); openMenu(x, y, MENU[S.role]); };
   // langes Drücken
   const dom = ctx.dom; let lp = null;
-  dom.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch' || !S.started || S.menuOpen) return; lp = { id: e.pointerId, x: e.clientX, y: e.clientY, t: setTimeout(() => { if (!lp) return; if (player.joy.id === lp.id) return; player.look.id = null; held = true; openMenu(lp.x, lp.y, S.role ? MENU[S.role] : [], ''); if (!S.role) { rolePicker(lp.x, lp.y); } try { navigator.vibrate && navigator.vibrate(20); } catch (_) { } }, 480) }; });
+  dom.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch' || !S.started || S.menuOpen) return; lp = { id: e.pointerId, x: e.clientX, y: e.clientY, t: setTimeout(() => { if (!lp) return; if (player.joy.id === lp.id) return; player.look.id = null; held = true; if (S.role) openMenu(lp.x, lp.y, MENU[S.role]); else rolePicker(lp.x, lp.y); try { navigator.vibrate && navigator.vibrate(20); } catch (_) { } }, 480) }; });
   dom.addEventListener('pointermove', (e) => { if (lp && e.pointerId === lp.id && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 14) { clearTimeout(lp.t); lp = null; } });
   const lpEnd = (e) => { if (lp && e.pointerId === lp.id) { clearTimeout(lp.t); lp = null; } };
   dom.addEventListener('pointerup', lpEnd); dom.addEventListener('pointercancel', lpEnd);
-  document.addEventListener('pointerup', (e) => { if (!S.menuOpen || !held) return; const t = document.elementFromPoint(e.clientX, e.clientY); const b = t && t.closest && t.closest('.rbtn'); if (b) { b.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); } held = false; }, true);
   // Desktop: Q öffnet das Menü, 1–5 wählen
   addEventListener('keydown', (e) => {
     if (!S.started || e.repeat) return;
     if (e.code === 'KeyQ') { if (S.menuOpen) return hide(); try { document.exitPointerLock(); } catch (_) { } openRoleMenu(innerWidth / 2, innerHeight / 2); }
     else if (e.code === 'KeyF') A.carToggle();
-    else if (S.menuOpen && /^Digit[1-5]$/.test(e.code)) { const bs = radial.querySelectorAll('.rbtn'); const b = bs[+e.code.slice(5) - 1]; b && b.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); }
+    else if (S.menuOpen && /^Digit[1-5]$/.test(e.code)) { const bs = radial.querySelectorAll('.rbtn'); const b = bs[+e.code.slice(5) - 1]; b && b.click(); }
     else if (e.code === 'Escape' && S.menuOpen) hide();
   });
   // Kontext-Knopf: Ein-/Aussteigen
@@ -355,13 +340,9 @@ export function createTeam(ctx) {
     // Sichtbarkeit HUD
     const show = S.started; badge.style.display = mission.style.display = mini.style.display = bars.style.display = show ? '' : 'none';
     statusT -= dt; if (statusT <= 0) { statusT = .25; const bs = document.getElementById('bSta'); if (bs) { bs.style.width = S.stamina + '%'; bs.style.background = S.stamina < 25 ? '#e85a4a' : '#7ad87a'; } const bb = document.getElementById('bBat'); if (bb) { bb.style.width = drone.bat + '%'; bb.style.background = drone.bat < 20 ? '#e85a4a' : '#5ab4ff'; } renderBadge(); updateCtx(); drawMini(w); if (w.ph !== 'clear' && w.f > 0) { } }
-    updateMissions(dt);
+    updateStory(dt);
     // Thermal-Mission
     thermalChecked -= dt; if (drone.thermal && drone.on && thermalChecked <= 0) { thermalChecked = .5; const tt = life.nearestVisible(camera, 60, .8); if (tt && tt.id === 'kiwi') setFlag('thermal:kiwi'); }
-    // Wanderin-Pfeil etc. Ziele im Spiel (Aufklärung)
-    const scouting = drone.anyFlying() || Date.now() < S.scoutUntil, mi = missionIdx();
-    const want = new Set(); if (scouting && mi < MISSIONS.length) MISSIONS[mi].steps.forEach((st, i) => { if (!st.at || stepDone(mi, i)) return; const key = mi + ':' + i; want.add(key); let o = targetObjs.get(key); if (!o) { o = { b: beam(0x9fe8ff), s: labelSprite(ROLE[st.r] ? ROLE[st.r].ic + ' ' + (st.en.length > 20 ? st.en.slice(0, 19) + '…' : st.en) : '👥 ' + st.en.slice(0, 18), '#9fe8ff') }; targetObjs.set(key, o); } const a = st.at(), y = heightAt(a[0], a[1]); o.b.position.set(a[0], y + 30, a[1]); o.s.position.set(a[0], y + 34, a[1]); o.b.visible = o.s.visible = true; });
-    for (const [k, o] of targetObjs) if (!want.has(k)) o.b.visible = o.s.visible = false;
     if (S.crateOpen) S.crateOpen = null;
     // Kisten einsammeln (Versorgungspaket)
     for (const c of life.crates) if (c.label === 'supply' && !c.falling && !c.taken && Math.hypot(c.x - player.x, c.z - player.z) < 3 && player.mode === 'walk') { c.taken = true; c.g.visible = false; S.stamina = 100; toast('📦 Supply package: water and gloves.', 'Versorgungspaket aufgenommen: Ausdauer aufgefüllt.', 3500); blip(800, .15); }
