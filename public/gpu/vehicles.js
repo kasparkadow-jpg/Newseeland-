@@ -63,8 +63,8 @@ export function createCar(ctx) {
       let thr = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) - joy.dy, steer = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + joy.dx;
       thr = Math.max(-1, Math.min(1, thr)); steer = Math.max(-1, Math.min(1, steer));
       if (turboT > 0) turboT -= dt;
-      const turbo = turboT > 0, vmax = turbo ? 22 : 13;
-      if (thr > 0) st.v += thr * (turbo ? 15 : 8) * dt; else if (thr < 0) st.v += thr * (st.v > 0 ? 15 : 5) * dt;
+      const turbo = turboT > 0, vmax = turbo ? 34 : 21;
+      if (thr > 0) st.v += thr * (turbo ? 20 : 12) * dt; else if (thr < 0) st.v += thr * (st.v > 0 ? 15 : 5) * dt;
       st.v -= st.v * .3 * dt; if (Math.abs(thr) < .05) st.v *= 1 - 1.4 * dt;
       st.v = Math.max(-5, Math.min(vmax, st.v));
       st.yaw -= steer * 1.55 * Math.min(1, Math.abs(st.v) / 4) * Math.sign(st.v) * dt;

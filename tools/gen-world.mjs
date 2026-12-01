@@ -279,7 +279,7 @@ const roadsOut = [];
     while (heap.length) {
       const [f, i, j] = pop(); if (i === ti && j === tj) break; if (f - Math.hypot(ti - i, tj - j) * G * CELL > dist[key(i, j)] + 1e-3 && false) continue;
       for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) { if (!di && !dj) continue; const ni = i + di, nj = j + dj; if (ni < 1 || nj < 1 || ni >= GN - 1 || nj >= GN - 1 || blocked(ni, nj)) continue;
-        const sl = Math.max(slopeG(ni, nj), Math.abs(gh(ni, nj) - gh(i, j)) / (Math.hypot(di, dj) * G * CELL)), st = Math.hypot(di, dj) * G * CELL; const c = st * (1 + Math.pow(sl / .16, 2) * 5 + (sl > .5 ? 400 : 0) + (inWaterG(ni, nj) ? 3 : 0));
+        const sl = Math.max(slopeG(ni, nj), Math.abs(gh(ni, nj) - gh(i, j)) / (Math.hypot(di, dj) * G * CELL)), st = Math.hypot(di, dj) * G * CELL; const c = st * (1 + Math.pow(sl / .22, 2) * 3 + (sl > .5 ? 400 : 0) + (inWaterG(ni, nj) ? 3 : 0));
         const nd = dist[key(i, j)] + c; if (nd < dist[key(ni, nj)]) { dist[key(ni, nj)] = nd; prev[key(ni, nj)] = key(i, j); push([nd + Math.hypot(ti - ni, tj - nj) * G * CELL, ni, nj]); } }
     }
     const out = []; let k = key(ti, tj); if (prev[k] < 0 && !(ti === si && tj === sj)) return null; while (k >= 0) { out.push([wx(k % GN), wx(Math.floor(k / GN))]); k = prev[k]; } return out.reverse();
@@ -291,16 +291,16 @@ const roadsOut = [];
   for (const [A, B] of routes) {
     const raw = astar(A, B); if (!raw) { console.log('Straße fehlt:', A, B); continue; }
     // glätten (gleitender Mittelwert) und auf 6 m verdichten
-    let pts = raw.map(p => [p[0], p[1]]); for (let it = 0; it < 6; it++) pts = pts.map((p, i) => i === 0 || i === pts.length - 1 ? p : [(pts[i - 1][0] + p[0] * 2 + pts[i + 1][0]) / 4, (pts[i - 1][1] + p[1] * 2 + pts[i + 1][1]) / 4]);
+    let pts = raw.map(p => [p[0], p[1]]); for (let it = 0; it < 14; it++) pts = pts.map((p, i) => i === 0 || i === pts.length - 1 ? p : [(pts[i - 1][0] + p[0] * 2 + pts[i + 1][0]) / 4, (pts[i - 1][1] + p[1] * 2 + pts[i + 1][1]) / 4]);
     const dense = []; for (let i = 0; i < pts.length - 1; i++) { const L = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]), n = Math.max(1, Math.round(L / 5)); for (let k = 0; k < n; k++) dense.push([pts[i][0] + (pts[i + 1][0] - pts[i][0]) * k / n, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * k / n]); } dense.push(pts[pts.length - 1]);
     // Höhenprofil: gleitender Mittelwert (Planum), Gefälle begrenzen
-    let hp = dense.map(p => hAt(p[0], p[1])); for (let it = 0; it < 5; it++) hp = hp.map((v, i) => { let a = 0, c = 0; for (let k = -6; k <= 6; k++) { const j = i + k; if (j >= 0 && j < hp.length) { a += hp[j]; c++; } } return a / c; });
+    let hp = dense.map(p => hAt(p[0], p[1])); for (let it = 0; it < 3; it++) hp = hp.map((v, i) => { let a = 0, c = 0; for (let k = -4; k <= 4; k++) { const j = i + k; if (j >= 0 && j < hp.length) { a += hp[j]; c++; } } return a / c; });
     for (let i = 1; i < hp.length; i++) hp[i] = Math.max(hp[i - 1] - .2 * 5, Math.min(hp[i - 1] + .2 * 5, hp[i]));
     for (let i = hp.length - 2; i >= 0; i--) hp[i] = Math.max(hp[i + 1] - .2 * 5, Math.min(hp[i + 1] + .2 * 5, hp[i]));
     // in das Gelände schneiden/auffüllen
-    const R0 = 3.4, R1 = 230;
+    const R0 = 3.4, R1 = 80;
     dense.forEach((p, k) => { const r = Math.ceil(R1 / CELL) + 1, ci = Math.floor((p[0] + HALF) / CELL), cj = Math.floor((p[1] + HALF) / CELL); for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) { const i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i >= N || j >= N) continue; const x = (i + .5) * CELL - HALF, z = (j + .5) * CELL - HALF, d = Math.hypot(x - p[0], z - p[1]); if (d > R1) continue; const o = j * N + i; if (d < ROADM[o]) ROADM[o] = d; if (poolQ(POOLS[0], x, z) < 1.6 || poolQ(POOLS[1], x, z) < 1.6 || poolQ(POOLS[2], x, z) < 1.6 || Math.hypot(x - FALLS.x, z - FALLS.z) < 150 || Math.hypot(x - BL.x, z - BL.z) < BL.r * .7) continue;
-      const tgt = hp[k] + (d <= R0 ? 0 : Math.min(40, (d - R0) * .11)), w = d <= 11 ? 1 - sm(R0, 11, d) * .3 : .7 * (1 - sm(11, R1, d));   // breites offenes Tal statt Schlucht: Berge zwischen den Stationen werden abgetragen
+      const tgt = hp[k] + (d <= R0 ? 0 : Math.min(25, (d - R0) * .22)), w = d <= 11 ? 1 - sm(R0, 11, d) * .3 : .8 * (1 - sm(11, R1, d));   // breites offenes Tal statt Schlucht: Berge zwischen den Stationen werden abgetragen
       if (H[o] > tgt) H[o] += (tgt - H[o]) * w; else if (d <= 11) H[o] += (tgt - H[o]) * w; } });
     roadsOut.push(dense.map(p => [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10]));
     console.log('Straße', A, '->', B, (dense.length * 5 / 1000).toFixed(1), 'km');
