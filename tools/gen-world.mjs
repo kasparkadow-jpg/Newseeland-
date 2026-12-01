@@ -298,8 +298,10 @@ const roadsOut = [];
     for (let i = 1; i < hp.length; i++) hp[i] = Math.max(hp[i - 1] - .2 * 5, Math.min(hp[i - 1] + .2 * 5, hp[i]));
     for (let i = hp.length - 2; i >= 0; i--) hp[i] = Math.max(hp[i + 1] - .2 * 5, Math.min(hp[i + 1] + .2 * 5, hp[i]));
     // in das Gelände schneiden/auffüllen
-    const R0 = 3.4, R1 = 11;
-    dense.forEach((p, k) => { const r = Math.ceil(R1 / CELL) + 1, ci = Math.floor((p[0] + HALF) / CELL), cj = Math.floor((p[1] + HALF) / CELL); for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) { const i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i >= N || j >= N) continue; const x = (i + .5) * CELL - HALF, z = (j + .5) * CELL - HALF, d = Math.hypot(x - p[0], z - p[1]); if (d > R1) continue; const o = j * N + i, w = 1 - sm(R0, R1, d); if (poolQ(POOLS[0], x, z) < 1.6) continue; H[o] += (hp[k] - H[o]) * w; if (d < ROADM[o]) ROADM[o] = d; } });
+    const R0 = 3.4, R1 = 230;
+    dense.forEach((p, k) => { const r = Math.ceil(R1 / CELL) + 1, ci = Math.floor((p[0] + HALF) / CELL), cj = Math.floor((p[1] + HALF) / CELL); for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) { const i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i >= N || j >= N) continue; const x = (i + .5) * CELL - HALF, z = (j + .5) * CELL - HALF, d = Math.hypot(x - p[0], z - p[1]); if (d > R1) continue; const o = j * N + i; if (d < ROADM[o]) ROADM[o] = d; if (poolQ(POOLS[0], x, z) < 1.6 || poolQ(POOLS[1], x, z) < 1.6 || poolQ(POOLS[2], x, z) < 1.6 || Math.hypot(x - FALLS.x, z - FALLS.z) < 150 || Math.hypot(x - BL.x, z - BL.z) < BL.r * .7) continue;
+      const tgt = hp[k] + (d <= R0 ? 0 : Math.min(40, (d - R0) * .11)), w = d <= 11 ? 1 - sm(R0, 11, d) * .3 : .7 * (1 - sm(11, R1, d));   // breites offenes Tal statt Schlucht: Berge zwischen den Stationen werden abgetragen
+      if (H[o] > tgt) H[o] += (tgt - H[o]) * w; else if (d <= 11) H[o] += (tgt - H[o]) * w; } });
     roadsOut.push(dense.map(p => [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10]));
     console.log('Straße', A, '->', B, (dense.length * 5 / 1000).toFixed(1), 'km');
   }
