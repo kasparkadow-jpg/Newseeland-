@@ -60,11 +60,11 @@ export function createFalls(scene, info, heightTex) {
   let endX = PC.x + 2; { const zz = PC.z; let x = F.x; while (x > PC.x - 12 && heightAt(x, zz) > L + .25) x -= .5; endX = x - 1.4; }   // Wandfuß am Wasser
   const curtain = (hw, zoff, seed, speed) => {
     const lipP = creek[Math.max(0, lipK - 1)], pos = [], uvs = [], idx = [], bot = L - .55, zc = PC.z + zoff, top = lipP[2] + .62, n = 60, xv = endX;   // senkrechte Bahn am Wandfuß
-    const surf = (y) => { let x = lipP[0] + 6; while (x > xv - 8 && heightAt(x, zc) > y) x -= .25; return x; };   // Wandoberfläche in Höhe y
+    const surf = (y) => { let x = lipP[0] + 4; while (x > xv - 12 && heightAt(x, zc) > y) x -= .2; return x; };   // Wandoberfläche in Höhe y
     let acc = 0, px = 0, py = 0; const steepArr = [];
     for (let i = 0; i <= n; i++) {
-      const s = i / n, y = top - (top - bot) * s, arc = Math.pow(Math.max(0, 1 - s / .12), 2);   // oben kurzer Bogen von der Kante, dann senkrecht
-      let x = xv + (lipP[0] - xv) * arc; x = Math.min(x, surf(y) - .3); if (i === n) x = xv;
+      const s = i / n, y = top - (top - bot) * s;
+      let x = surf(y) - .3; if (i === n) x = Math.min(x, xv);   // liegt direkt auf der Wand
       if (i) acc += Math.hypot(x - px, y - py); px = x; py = y;
       const widen = 1 + .12 * s; pos.push(x, y, zc - hw * widen, x, y, zc + hw * widen); uvs.push(0, acc, 1, acc); steepArr.push(1, 1);
       if (i) { const k = (i - 1) * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
