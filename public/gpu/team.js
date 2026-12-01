@@ -21,8 +21,6 @@ const EM = [430, -240], HELP_MS = 2500;
 export function createTeam(ctx) {
   const { scene, camera, player, net, info, $, sound, thermalU } = ctx;
   const S = { role: null, flags: new Set(), marks: [], stamina: 100, score: 0, cd: {}, scoutUntil: 0, lure: null, bag: 3, ropes: [], crateOpen: null, started: false, menuOpen: false, pull: null, tripleDone: false };
-  try { S.role = localStorage.getItem('rangerRole') || null; if (!ROLE[S.role]) S.role = null; } catch (_) { }
-  { const rq = new URLSearchParams(location.search).get('role'); if (rq && ROLE[rq]) S.role = rq; }
   const online = () => net.ws && net.ws.readyState === 1 && net.id >= 0;
 
   // ---------- CSS / DOM ----------
@@ -94,7 +92,7 @@ export function createTeam(ctx) {
   let wxPrev = 'clear';
   const applyWeather = (dt) => {
     const w = wx(); if (ctx.sky) { const f = Math.max(0, w.f); ctx.sky.fogDensity.value = .00022 * (1 + f * f * 9); ctx.cloud.value = .1 + .3 * f; }
-    if (w.ph !== wxPrev) { if (w.ph === 'warn' && !roleHolders().has('guide')) toast('⚠ Fog is coming.', 'Nebel zieht auf – bleibt zusammen!'); if (w.ph === 'fog') { toast('Thick fog. Stay close to the car!', 'Dichter Nebel – Ausdauer sinkt schneller.'); } wxPrev = w.ph; }
+    if (w.ph !== wxPrev) { if (w.ph === 'warn') toast('⚠ Fog is coming.', 'Nebel zieht auf – bleibt zusammen!'); if (w.ph === 'fog') { toast('Thick fog. Stay close to the car!', 'Dichter Nebel – Ausdauer sinkt schneller.'); } wxPrev = w.ph; }
     return w;
   };
 
@@ -237,51 +235,38 @@ export function createTeam(ctx) {
     else if (m.k === 'radio') { const R = [['Need help!', 'Hilfe!'], ['Where are you?', 'Wo seid ihr?'], ['All clear.', 'Alles klar.'], ['Hiker found!', 'Wanderin gefunden!'], ['Fog is coming!', 'Nebel zieht auf!']][d.i | 0] || ['…', '']; toast('📻 ' + who + ': ' + R[0], R[1], 4000); speak(R[0]); blip(1200, .05, 'square', .05); }
   };
   net.onShared = (m) => { for (const f of m.flags || []) S.flags.add(f); S.marks = m.marks || []; syncMarks(); };
-  net.onOpen = () => { if (S.role) net.send({ t: 'role', r: S.role }); };
 
   // ---------- Rollenwahl (Startbildschirm) ----------
-  const rolesBox = document.createElement('div'); rolesBox.id = 'roles';
-  const startEl = $('start'); const nameEl = $('name'); if (startEl && nameEl) nameEl.parentNode.insertBefore(rolesBox, nameEl);
-  const titleRole = document.createElement('p'); titleRole.style.cssText = 'margin:14px 0 0;opacity:.8;font-size:14px'; titleRole.innerHTML = 'Wähle deine Rolle · <i>Choose your role</i>'; if (rolesBox.parentNode) rolesBox.parentNode.insertBefore(titleRole, rolesBox);
-  const chooseRole = (r) => { S.role = r; try { localStorage.setItem('rangerRole', r || ''); } catch (_) { } net.send({ t: 'role', r }); renderRoles(); renderBadge(); };
-  const renderRoles = () => {
-    rolesBox.innerHTML = ''; const taken = {}; for (const p of net.roster) if (p.id !== net.id && p.role) taken[p.role] = p.name;
-    for (const [k, R] of Object.entries(ROLE)) { const d = document.createElement('div'); d.className = 'rolechip' + (S.role === k ? ' sel' : '') + (taken[k] ? ' taken' : ''); d.style.setProperty('--c', R.col); d.innerHTML = `<i>${R.ic}</i><b>${R.de}</b>${R.en}<br><small>${taken[k] ? 'vergeben: ' + taken[k] : R.desc}</small>`; d.onclick = () => chooseRole(S.role === k ? null : k); rolesBox.appendChild(d); }
-  };
-  const renderBadge = () => { const R = ROLE[S.role]; badge.innerHTML = R ? `<span style="color:${R.col}">${R.ic} ${R.de}</span> · <i>${R.en}</i> ` : 'Keine Rolle – Menü (langes Drücken) → ↻'; };
-  const prevRoster = net.onRoster; net.onRoster = () => { prevRoster && prevRoster(); if (S.role) { const t = net.roster.find(p => p.id !== net.id && p.role === S.role); if (t) { S.role = null; } } renderRoles(); renderBadge(); };
-  renderRoles(); renderBadge();
+  const renderBadge = () => { badge.innerHTML = ''; };
 
   // ---------- Rad-Menü ----------
   const hide = () => { radial.style.display = 'none'; radial.innerHTML = ''; S.menuOpen = false; player.freeze = false; };
   let held = false;
-  const openMenu = (cx, cy, items) => {
+  const CATS = [{ k: 'car', ic: '🚗', de: 'Auto', en: 'Car' }, { k: 'drone', ic: '🛸', de: 'Drohne', en: 'Drone' }, { k: 'bio', ic: '🔬', de: 'Natur', en: 'Nature' }, { k: 'guide', ic: '⛑️', de: 'Team', en: 'Team' }];
+  const openMenu = (cx, cy, items, cat) => {
     S.menuOpen = true; player.freeze = true; radial.innerHTML = ''; radial.style.display = 'block';
-    const R = ROLE[S.role], col = R ? R.col : '#f0a860'; radial.style.setProperty('--c', col);
+    const R = cat ? ROLE[cat] : null, col = R ? R.col : '#f0a860'; radial.style.setProperty('--c', col);
     const W2 = innerWidth, H2 = innerHeight, vm = Math.min(W2, H2); cx = W2 / 2; cy = H2 / 2;   // immer groß in der Bildschirmmitte
-    const bs = Math.max(104, Math.min(164, vm * .26)), rad = Math.min(vm * .34, bs * 1.18 + 20), n = items.length;
+    const n = items.length, bs = Math.max(104, Math.min(n > 4 ? 164 : 160, vm * (n > 4 ? .26 : .25))), rad = Math.min(vm * (n > 4 ? .34 : .3), bs * 1.18 + 20);
     const bg = document.createElement('div'); bg.style.cssText = 'position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,#10141cdd,#05070bf2)'; bg.onclick = () => hide(); radial.appendChild(bg);
-    const title = document.createElement('div'); title.id = 'rtitle'; title.innerHTML = items === RADIO ? '📻 Funk · <i>Radio</i>' : (R ? `${R.ic} ${R.de} · <i>${R.en}</i>` : 'Rolle wählen · <i>Choose your role</i>'); radial.appendChild(title);
+    const title = document.createElement('div'); title.id = 'rtitle'; title.innerHTML = items === RADIO ? '📻 Funk · <i>Radio</i>' : (cat ? `${R.ic} ${R.de} · <i>${R.en}</i>` : 'Menü · <i>Menu</i>'); radial.appendChild(title);
     const x = document.createElement('div'); x.id = 'rclose'; x.textContent = '✕'; x.onclick = () => hide(); radial.appendChild(x);
-    const center = document.createElement('div'); center.id = 'rcenter'; center.style.left = cx + 'px'; center.style.top = cy + 'px'; center.style.width = center.style.height = bs * .86 + 'px'; center.style.margin = `${-bs * .43}px 0 0 ${-bs * .43}px`; center.style.fontSize = bs * .4 + 'px';
-    center.innerHTML = items === RADIO ? '◀' : (R ? R.ic : '↻'); if (items !== RADIO) { const sm = document.createElement('div'); sm.style.cssText = 'font-size:11px;opacity:.7;margin-top:2px'; sm.textContent = 'Rolle wechseln'; center.appendChild(sm); }
-    center.onclick = (e) => { e.stopPropagation(); if (items === RADIO) { hide(); openMenu(cx, cy, MENU[S.role]); } else rolePicker(cx, cy); }; radial.appendChild(center);
+    const back = !!cat;
+    const center = document.createElement('div'); center.id = 'rcenter'; center.style.left = cx + 'px'; center.style.top = cy + 'px'; center.style.width = center.style.height = bs * .8 + 'px'; center.style.margin = `${-bs * .4}px 0 0 ${-bs * .4}px`; center.style.fontSize = bs * .34 + 'px';
+    center.innerHTML = back ? '◀<div style="font-size:11px;opacity:.7;margin-top:2px">zurück</div>' : '🧭'; center.onclick = (e) => { e.stopPropagation(); if (back) { hide(); openMenu(cx, cy, TOP); } else hide(); }; radial.appendChild(center);
     items.forEach((it, i) => {
-      const a = -Math.PI / 2 + i * 2 * Math.PI / n, b = document.createElement('div'); b.className = 'rbtn'; b.style.left = cx + Math.cos(a) * rad + 'px'; b.style.top = cy + Math.sin(a) * rad + 'px'; b.style.width = b.style.height = bs + 'px'; b.style.margin = `${-bs / 2}px 0 0 ${-bs / 2}px`; b.style.setProperty('--c', col);
+      const a = -Math.PI / 2 + i * 2 * Math.PI / n, b = document.createElement('div'); b.className = 'rbtn'; b.style.left = cx + Math.cos(a) * rad + 'px'; b.style.top = cy + Math.sin(a) * rad + 'px'; b.style.width = b.style.height = bs + 'px'; b.style.margin = `${-bs / 2}px 0 0 ${-bs / 2}px`; b.style.setProperty('--c', it.cat ? ROLE[it.cat].col : col);
       const cdl = it.cd ? cdOf(it.de) : 0; if (cdl > 0) b.classList.add('cd');
       b.innerHTML = `<i style="font-size:${bs * .36}px">${it.ic}</i><b>${it.de}</b><small>${it.en}${cdl > 0 ? ' · ' + Math.ceil(cdl) + ' s' : ''}</small>`;
-      b.onclick = (e) => { e.stopPropagation(); if (it.sub) { hide(); return openMenu(cx, cy, RADIO); } if (cdOf(it.de) > 0) return toast('Not ready yet.', 'Noch nicht bereit (' + Math.ceil(cdOf(it.de)) + ' s).', 1500); hide(); const r = it.fn(); if (r !== false && it.cd) useCd(it.de, it.cd); };
+      b.onclick = (e) => { e.stopPropagation(); if (it.cat) { hide(); return openMenu(cx, cy, MENU[it.cat], it.cat); } if (it.sub) { hide(); return openMenu(cx, cy, RADIO, cat); } if (cdOf(it.de) > 0) return toast('Not ready yet.', 'Noch nicht bereit (' + Math.ceil(cdOf(it.de)) + ' s).', 1500); hide(); const r = it.fn(); if (r !== false && it.cd) useCd(it.de, it.cd); };
       radial.appendChild(b);
     });
   };
-  const rolePicker = (cx, cy) => {
-    const items = Object.entries(ROLE).map(([k, R]) => { const t = net.roster.find(p => p.id !== net.id && p.role === k); return { ic: R.ic, de: R.de, en: t ? 'taken' : R.en, fn: () => { if (t) return toast('Role already taken.', 'Rolle ist vergeben.'), false; chooseRole(k); toast(R.ic + ' ' + R.en, 'Neue Rolle: ' + R.de, 2500); } }; });
-    hide(); openMenu(cx, cy, items);
-  };
-  const openRoleMenu = (x, y) => { if (!S.started) return; if (!S.role) return rolePicker(x, y); openMenu(x, y, MENU[S.role]); };
+  const TOP = CATS.map(c => ({ ic: c.ic, de: c.de, en: c.en, cat: c.k }));
+  const openRoleMenu = (x, y) => { if (!S.started) return; openMenu(x, y, TOP); };
   // langes Drücken
   const dom = ctx.dom; let lp = null;
-  dom.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch' || !S.started || S.menuOpen) return; lp = { id: e.pointerId, x: e.clientX, y: e.clientY, t: setTimeout(() => { if (!lp) return; if (player.joy.id === lp.id) return; player.look.id = null; held = true; if (S.role) openMenu(lp.x, lp.y, MENU[S.role]); else rolePicker(lp.x, lp.y); try { navigator.vibrate && navigator.vibrate(20); } catch (_) { } }, 480) }; });
+  dom.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch' || !S.started || S.menuOpen) return; lp = { id: e.pointerId, x: e.clientX, y: e.clientY, t: setTimeout(() => { if (!lp) return; if (player.joy.id === lp.id) return; player.look.id = null; held = true; openRoleMenu(lp.x, lp.y); try { navigator.vibrate && navigator.vibrate(20); } catch (_) { } }, 480) }; });
   dom.addEventListener('pointermove', (e) => { if (lp && e.pointerId === lp.id && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 14) { clearTimeout(lp.t); lp = null; } });
   const lpEnd = (e) => { if (lp && e.pointerId === lp.id) { clearTimeout(lp.t); lp = null; } };
   dom.addEventListener('pointerup', lpEnd); dom.addEventListener('pointercancel', lpEnd);
@@ -308,7 +293,7 @@ export function createTeam(ctx) {
     // Pflichtfelder
     player.th = drone.thermal ? 1 : 0;
     const lureAct = S.lure && performance.now() < S.lure.until ? S.lure : null;
-    life.update(dt, t, drone.thermal || (S.role === 'drone' && false), camPos(), lureAct);
+    life.update(dt, t, drone.thermal, camPos(), lureAct);
     // Abschleppen
     if (S.pull) { S.pull.t -= dt; const k = Math.min(1, dt * 1.2); player.x += (S.pull.x - player.x) * k; player.z += (S.pull.z - player.z) * k; if (S.pull.t <= 0 || Math.hypot(S.pull.x - player.x, S.pull.z - player.z) < 3) S.pull = null; if (player.mode === 'walk') { player.y = heightAt(player.x, player.z) + player.eye; } }
     // Ausdauer
@@ -327,6 +312,6 @@ export function createTeam(ctx) {
     // Skala: Kamera
     camera.userData.t = t;
   };
-  const api = { A, openRoleMenu, S, upd, ROLE, toast, car, drone, life, setStarted(v) { S.started = v; if (v) { renderBadge(); renderRoles(); updateCtx(); if (!S.role) setTimeout(() => toast('Choose a role: long-press the screen (or press Q).', 'Rolle wählen: Bildschirm lange drücken (oder Taste Q).', 7000), 1500); else setTimeout(() => toast(ROLE[S.role].ic + ' You are the ' + ROLE[S.role].en + '. Long-press the screen for your 5 functions.', 'Langes Drücken auf den Bildschirm öffnet dein Rad-Menü.', 8000), 1500); } }, scoutFor(ms) { S.scoutUntil = Date.now() + ms; } };
+  const api = { A, openRoleMenu, S, upd, ROLE, toast, car, drone, life, setStarted(v) { S.started = v; if (v) { updateCtx(); setTimeout(() => toast('Long-press the screen (or press Q) for car, drone and tools.', 'Bildschirm lange drücken (oder Taste Q): Auto, Drohne und Werkzeuge.', 7000), 1500); } }, scoutFor(ms) { S.scoutUntil = Date.now() + ms; } };
   return api;
 }
