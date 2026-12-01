@@ -1,6 +1,6 @@
 // Fahrzeug (Team-Auto), Drohne, Wildtiere, Wanderin, Kisten: alles, womit die Rollen arbeiten
 import * as THREE from 'three/webgpu';
-import { heightAt, slopeAt, inPool, inPlay, waterAt, maskAt, rng } from './world.js';
+import { heightAt, slopeAt, inPool, inPlay, waterAt, maskAt, rng, inSolid } from './world.js';
 
 const M = (c, o = {}) => new THREE.MeshStandardNodeMaterial({ color: c, roughness: .6, ...o });
 const mesh = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return m; };
@@ -70,7 +70,7 @@ export function createCar(ctx) {
       st.v = Math.max(-5, Math.min(vmax, st.v));
       st.yaw -= steer * 1.55 * Math.min(1, Math.abs(st.v) / 4) * Math.sign(st.v) * dt;
       const nx = st.x - Math.sin(st.yaw) * st.v * dt, nz = st.z - Math.cos(st.yaw) * st.v * dt, w = waterAt(nx, nz);
-      if (slopeAt(nx, nz) > .75 || inPool(nx, nz, 3) || !inPlay(nx, nz, 10) || (w != null && w - heightAt(nx, nz) > .45)) { st.v = -st.v * .3; ctx.bump && Math.abs(st.v) > 3 && ctx.bump(); }
+      if (slopeAt(nx, nz) > .75 || inPool(nx, nz, 3) || inSolid(nx, nz, 1.2) || !inPlay(nx, nz, 10) || (w != null && w - heightAt(nx, nz) > .45)) { st.v = -st.v * .3; ctx.bump && Math.abs(st.v) > 3 && ctx.bump(); }
       else { st.x = nx; st.z = nz; }
       sendT += dt; if (sendT > .1 && online()) { sendT = 0; net.send({ t: 'car', a: 'state', x: Math.round(st.x * 100) / 100, z: Math.round(st.z * 100) / 100, yaw: Math.round(st.yaw * 1000) / 1000, v: Math.round(st.v * 10) / 10 }); }
       player.yawOff *= Math.max(0, 1 - dt * .7); player.yaw = st.yaw + player.yawOff;

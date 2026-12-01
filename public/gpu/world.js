@@ -118,3 +118,11 @@ export function wetSpot(x, z) {
   if (info && info.creek) { const C = info.creek; for (let k = 0; k < C.length; k++) { const dx = x - C[k][0]; if (dx > 7 || dx < -7) continue; if (Math.hypot(dx, z - C[k][1]) < 6.5) return true; } }
   return false;
 }
+
+// Feste Hindernisse (Hütte, Stationen): rechteckig, gedreht; r = Spielerradius
+export const solids = [];
+export function addSolid(x, z, hx, hz, yaw = 0) { solids.push({ x, z, hx, hz, c: Math.cos(yaw), s: Math.sin(yaw) }); }
+export function inSolid(x, z, r = .4) {
+  for (const b of solids) { const dx = x - b.x, dz = z - b.z, lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c; if (Math.abs(lx) < b.hx + r && Math.abs(lz) < b.hz + r) return true; }
+  return false;
+}

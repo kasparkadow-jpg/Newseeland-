@@ -1,7 +1,7 @@
 // Spielablauf: 15 Minuten, gemeinsames Inventar (10 Plätze), DOC-Hütte, Auto-Schlüssel, Funk bauen, Hubschrauber, zwei Enden
 import * as THREE from 'three/webgpu';
 import { Fn, vec3, vec4, float, mix, smoothstep, clamp, fract, sin, uv, length, instancedBufferAttribute } from 'three/tsl';
-import { heightAt, slopeAt, inPool, rng } from './world.js';
+import { heightAt, slopeAt, inPool, rng, addSolid } from './world.js';
 import { CRASH } from './wreck.js';
 import { timeU } from './sky.js';
 import { createCar, createDrone, createLife } from './vehicles.js';
@@ -107,7 +107,9 @@ export function createGame(ctx) {
     for (const [x, y, z] of [[1.4, .8, -1], [-2.3, 1.0, -2.2]]) box(.5, .02, .5, M(0x333333), x, y, z);
     { const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#1d4a2e'; x.fillRect(0, 0, 512, 128); x.strokeStyle = '#e9c22a'; x.lineWidth = 6; x.strokeRect(6, 6, 500, 116); x.fillStyle = '#e9c22a'; x.font = 'bold 44px system-ui'; x.textAlign = 'center'; x.fillText('DOC', 256, 66); x.font = '22px system-ui'; x.fillText('Tongariro Hut · Ranger Station', 256, 100); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const sg = mesh(new THREE.PlaneGeometry(2.4, .6), new THREE.MeshStandardNodeMaterial({ map: t, emissive: 0x303030 }), 0, 2.85, 2.72); hut.add(sg); }
     const lamp = new THREE.PointLight(0xffd8a0, 20, 12); lamp.position.set(0, 2, 0); hut.add(lamp);
-    scene.add(hut); }
+    scene.add(hut);
+    // Kollision: Wände, Tür offen (lokal wie gebaut)
+    for (const [lx, lz, hx, hz] of [[0, -2.6, 3, .15], [-3, 0, .15, 2.5], [3, 0, .15, 2.5], [-1.85, 2.6, 1.15, .15], [1.85, 2.6, 1.15, .15]]) { const [wx, wz] = hutW(lx, lz); addSolid(wx, wz, hx, hz, HUT.yaw); } }
   // Gelände unter der Hütte: weicher Untergrund (Hütte steht auf der Ebene)
 
   // ---------- Gegenstände ----------
@@ -120,22 +122,30 @@ export function createGame(ctx) {
     g.frustumCulled = false; scene.add(g); itemObjs[id] = { g, b, pos: null, d };
   }
   const itemPos = (id) => { const g = GS(), dr = g.drops[id]; if (dr) return dr; const d = DEF[id]; if (d.at) return d.at(); return stationPos[d.st](); };
-  const stationProps = () => {   // kleine Kulissen an den drei Stationen
-    for (const st of ['em', 'bl', 'wf']) { const [x, z] = stationPos[st](); const g = new THREE.Group(); g.position.set(x, heightAt(x, z), z);
-      const post = mesh(new THREE.BoxGeometry(.14, 2.2, .14), M(0x6a4a30), 0, 1.1, 0); const sign = mesh(new THREE.BoxGeometry(1.4, .5, .08), M(0x1d4a2e, { emissive: 0x08180e }), 0, 2.0, 0); const base = mesh(new THREE.BoxGeometry(1.8, .12, 1.4), M(0x5a4430), 0, .06, 0.9);
-      g.add(post, sign, base); scene.add(g); }
-  }; stationProps();
+  const stationProps = () => {   // je ein kleines Gebäude neben dem Fundort (Tür zum Fundort gerichtet)
+    const cabinMat = (c) => M(c, { emissive: new THREE.Color(c).multiplyScalar(.18).getHex() });
+    for (const st of ['em', 'bl', 'wf']) { const [x, z] = stationPos[st](); const cx = x, cz = z - 3.6, g = new THREE.Group(); g.position.set(cx, heightAt(cx, cz), cz);
+      const wallM = cabinMat(st === 'em' ? 0x8a6a48 : st === 'bl' ? 0x3f8a58 : 0x8a6a48), roofM = M(0x3a3a3c), b = (sx, sy, sz, m, bx, by, bz) => g.add(mesh(new THREE.BoxGeometry(sx, sy, sz), m, bx, by, bz));
+      b(3.6, .15, 2.8, M(0x6a5a48), 0, .08, 0); b(3.4, 2.3, .12, wallM, 0, 1.25, -1.4); b(.12, 2.3, 2.8, wallM, -1.7, 1.25, 0); b(.12, 2.3, 2.8, wallM, 1.7, 1.25, 0); b(1.0, 2.2, .12, wallM, -1.1, 1.25, 1.4); b(1.0, 2.2, .12, wallM, 1.1, 1.25, 1.4); b(3.9, .14, 3.2, roofM, 0, 2.5, 0);
+      if (st === 'em') { for (let k = -2; k <= 2; k++) b(.06, 1.0, .06, M(0x6a4a30), k * .8 + 0.3, .6, 2.6); b(3.2, .05, .05, M(0x6a4a30), 0, 1.1, 2.6); }   // Geländer der Aussichtsplattform
+      scene.add(g); addSolid(cx, cz, 1.8, 1.4, 0);
+      const post = mesh(new THREE.BoxGeometry(.14, 2.2, .14), M(0x6a4a30), x - cx, 1.1, z - cz), sign = mesh(new THREE.BoxGeometry(1.4, .5, .08), M(0x1d4a2e, { emissive: 0x08180e }), x - cx, 2.0, z - cz); g.add(post, sign); }
+  };
+  stationProps();
 
   // ---------- Hubschrauber ----------
   const heli = new THREE.Group(); const rotors = [];
-  { const red = M(0xc83a2a, { roughness: .4, emissive: 0x2a0a08 }), white = M(0xf0f0ee, { emissive: 0x303030 }), glass = M(0x203040, { roughness: .1, metalness: .5 });
-    const body = mesh(new THREE.SphereGeometry(1.6, 18, 14), red); body.scale.set(.95, .85, 1.7); body.position.y = 1.8; heli.add(body);
-    heli.add(mesh(new THREE.SphereGeometry(1.2, 14, 10), glass, 0, 2.1, -1.8)); heli.children[1].scale.set(.9, .75, .8);
-    const tail = mesh(new THREE.CylinderGeometry(.18, .38, 5.4, 10), red, 0, 2.25, 4.1); tail.rotation.x = Math.PI / 2; heli.add(tail);
-    heli.add(mesh(new THREE.BoxGeometry(.1, 1.5, .8), white, 0, 3, 6.5));
-    for (const x of [-1.2, 1.2]) { heli.add(mesh(new THREE.CylinderGeometry(.06, .06, 4.2, 6), white, x, .35, .3)).rotation.x = Math.PI / 2; for (const z of [-1, 1.4]) heli.add(mesh(new THREE.CylinderGeometry(.05, .05, 1.4, 5), white, x, .95, z)); }
-    const rot = mesh(new THREE.CylinderGeometry(4.4, 4.4, .04, 24), new THREE.MeshBasicNodeMaterial({ color: 0xdddddd, transparent: true, opacity: .25, depthWrite: false, fog: false }), 0, 3.7, 0); heli.add(rot); rotors.push(rot);
-    const blade = mesh(new THREE.BoxGeometry(8.8, .05, .3), M(0x222222), 0, 3.72, 0); heli.add(blade); rotors.push(blade);
+  { const white = M(0xf4f4f2, { emissive: 0x2a2a2a, roughness: .5 }), orange = M(0xf07a20, { emissive: 0x3a1a04 }), dark = M(0x1a2430, { roughness: .15, metalness: .4, emissive: 0x05080c }), steel = M(0x8a9096, { metalness: .6, roughness: .4 });
+    const body = mesh(new THREE.SphereGeometry(1.5, 20, 14), white); body.scale.set(1, .9, 1.9); body.position.y = 1.9; heli.add(body);
+    heli.add(mesh(new THREE.BoxGeometry(2.6, .22, 4.4), orange, 0, 1.9, 0));
+    const nose = mesh(new THREE.SphereGeometry(1.1, 16, 12), dark, 0, 2.05, -2.4); nose.scale.set(1, .9, .7); heli.add(nose);
+    const boom = mesh(new THREE.CylinderGeometry(.35, .6, 5.6, 10), white, 0, 2.1, 4.5); boom.rotation.x = Math.PI / 2; heli.add(boom);
+    heli.add(mesh(new THREE.BoxGeometry(.12, 1.8, .9), orange, 0, 3.0, 7.2));
+    const tail = mesh(new THREE.CylinderGeometry(1.3, 1.3, .05, 18), new THREE.MeshBasicNodeMaterial({ color: 0xdddddd, transparent: true, opacity: .2, depthWrite: false, fog: false }), .6, 2.0, 7.4); tail.rotation.z = Math.PI / 2; heli.add(tail);
+    for (const x of [-1.1, 1.1]) { heli.add(mesh(new THREE.BoxGeometry(.14, .14, 4.6), steel, x, .2, .2)); for (const z of [-1.1, 1.3]) heli.add(mesh(new THREE.BoxGeometry(.1, 1.1, .1), steel, x, .75, z)); }
+    heli.add(mesh(new THREE.CylinderGeometry(.12, .16, .6, 8), steel, 0, 3.6, 0));
+    const disk = mesh(new THREE.CylinderGeometry(4.6, 4.6, .04, 28), new THREE.MeshBasicNodeMaterial({ color: 0xdddddd, transparent: true, opacity: .22, depthWrite: false, fog: false }), 0, 3.9, 0); heli.add(disk); rotors.push(disk);
+    const blade = mesh(new THREE.BoxGeometry(9.2, .05, .32), dark, 0, 3.92, 0); heli.add(blade); rotors.push(blade);
     const lamp = new THREE.SpotLight(0xffffff, 3000, 140, .5, .6, 1.2); lamp.position.set(0, 1.2, -2); lamp.target.position.set(0, -4, -30); heli.add(lamp, lamp.target);
     heli.visible = false; scene.add(heli); }
   const lzRing = mesh(new THREE.RingGeometry(9, 10.5, 40), new THREE.MeshBasicNodeMaterial({ color: 0x7affa0, transparent: true, opacity: .6, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); lzRing.rotation.x = -Math.PI / 2; lzRing.visible = false; scene.add(lzRing);
@@ -192,7 +202,8 @@ export function createGame(ctx) {
   const buildRadio = () => {
     if (elapsed() > 13 * 60) return toast('Too late – the cloud is too close.', 'Zu spät, die Aschewolke ist zu nah.');
     // Landeplatz: flachste Stelle 20–35 m neben dem Auto
-    let best = null, bs = 9; for (let a = 0; a < 6.28; a += .5) for (const r of [24, 32]) { const x = car.st.x + Math.cos(a) * r, z = car.st.z + Math.sin(a) * r, s = slopeAt(x, z) + (inPool(x, z, 12) ? 5 : 0); if (s < bs) { bs = s; best = [x, z]; } }
+    let best = null, bs = 9; for (let a = 0; a < 6.28; a += .35) for (const r of [70, 85]) { const x = car.st.x + Math.cos(a) * r, z = car.st.z + Math.sin(a) * r; if (Math.hypot(x - HUT.x, z - HUT.z) < 45 || Math.hypot(x - CRASH.x, z - CRASH.z) < 25) continue; const s = slopeAt(x, z) + (inPool(x, z, 12) ? 5 : 0); if (s < bs) { bs = s; best = [x, z]; } }
+    if (!best) best = [car.st.x + 75, car.st.z];
     send({ a: 'build', x: best[0], z: best[1] }); toast('📻 Radio fixed! Mayday sent.', 'Funk repariert, Notruf gesendet.'); speak('Mayday, mayday. This is Tongariro. Request immediate rescue.'); setTimeout(() => speak('Rescue helicopter is on its way. Three minutes. Go to the landing zone.'), 5500);
   };
   addEventListener('keydown', (e) => { if (!S.started || e.repeat) return; if (e.code === 'KeyE') ctxActionA && ctxActionA.f(); else if (e.code === 'KeyR') ctxActionB && ctxActionB.f(); else if (e.code === 'KeyI') invbtn.click(); else if (e.code === 'KeyV' && drone.on) drone.fpv = !drone.fpv; else if (e.code === 'KeyF') { const r = GS().carOn && car.toggle(); } });

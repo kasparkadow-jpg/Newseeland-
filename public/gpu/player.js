@@ -1,5 +1,5 @@
 // Spielersteuerung: gehen/rennen auf dem Höhenfeld, Maus-/Touch-Blick, Seen sind gesperrt
-import { heightAt, slopeAt, inPool, inWorld, inPlay, waterAt, W } from './world.js';
+import { heightAt, slopeAt, inPool, inWorld, inPlay, waterAt, inSolid, W } from './world.js';
 
 export class Player {
   constructor(dom, hudHint) {
@@ -48,7 +48,7 @@ export class Player {
     if (this.moving) {
       const step = sp * dt;
       const tx = this.x + mx * step, tz = this.z + mz * step;
-      const ok = (x, z) => inWorld(x, z, 40) && inPlay(x, z) && !inPool(x, z, 1.2) && slopeAt(x, z) < 1.55;
+      const ok = (x, z) => inWorld(x, z, 40) && inPlay(x, z) && !inPool(x, z, 1.2) && !inSolid(x, z) && slopeAt(x, z) < 1.55;
       if (ok(tx, tz)) { this.x = tx; this.z = tz; }
       else if (ok(tx, this.z)) this.x = tx; else if (ok(this.x, tz)) this.z = tz;
       this.bob += step * (run ? 2.3 : 2.0); this.stepAcc += step;
