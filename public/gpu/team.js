@@ -204,6 +204,7 @@ export function createTeam(ctx) {
     c.strokeStyle = '#ffffff22'; c.lineWidth = 1; for (const r of [R / 3, 2 * R / 3]) { c.beginPath(); c.arc(0, 0, r * sc, 0, 7); c.stroke(); }
     // Weg
     c.strokeStyle = '#f0a86066'; c.lineWidth = 3; c.beginPath(); (info.path || []).forEach((p, i) => { const [x, y] = P(p[0], p[1]); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke();
+    c.strokeStyle = '#d8c8a0aa'; c.lineWidth = 4; for (const rd of (info.roads || [])) { c.beginPath(); rd.forEach((p, i) => { const [x, y] = P(p[0], p[1]); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke(); }
     c.fillStyle = '#3aa0e855'; for (const p of info.pools) { const [x, y] = P(p.x, p.z); c.beginPath(); c.arc(x, y, Math.max(3, p.a * sc), 0, 7); c.fill(); }
     { const [x, y] = P(info.falls.pool.x, info.falls.pool.z); c.beginPath(); c.arc(x, y, 5, 0, 7); c.fill(); const b = info.blueLake, [bx, by] = P(b.x, b.z); c.beginPath(); c.arc(bx, by, b.r * sc, 0, 7); c.fill(); }
     // Markierungen & Ziele

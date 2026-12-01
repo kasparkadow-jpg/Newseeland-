@@ -264,6 +264,48 @@ console.log('Wasserfall: Kante', lip.map(v => v.toFixed(0)).join(','), 'Fuß', f
   }
 }
 lap('Wasserfall');
+// ---------- Autostraßen (Trampelpfade): Absturzstelle <-> Emerald Lakes <-> Blue Lake, Absturzstelle <-> Wasserfall-Parkplatz ----------
+const ROADM = new Float32Array(N * N).fill(99);
+const roadsOut = [];
+{
+  const G = 4, GN = Math.floor(N / G), gh = (gi, gj) => H[(gj * G + 2) * N + gi * G + 2];   // grobes Raster (16 m)
+  const gx = (x) => Math.round((x + HALF) / (CELL * G)), gz = (z) => Math.round((z + HALF) / (CELL * G)), wx = (i) => (i * G + 2 + .5) * CELL - HALF;
+  const blocked = (i, j) => { const x = wx(i), z = wx(j); for (const p of POOLS) if (poolQ(p, x, z) < 1.8) return true; if (Math.hypot(x - BL.x, z - BL.z) < BL.r * .68) return true; if (Math.hypot(x - poolC[0], z - poolC[1]) < 30) return true; if (Math.abs(x) > 3500 || Math.abs(z) > 3500) return true; return false; };
+  const slopeG = (i, j) => { const a = gh(Math.min(GN - 1, i + 1), j), b = gh(Math.max(0, i - 1), j), c = gh(i, Math.min(GN - 1, j + 1)), d = gh(i, Math.max(0, j - 1)); return Math.hypot(a - b, c - d) / (2 * G * CELL); };
+  const astar = (A, B) => {
+    const si = gx(A[0]), sj = gz(A[1]), ti = gx(B[0]), tj = gz(B[1]), key = (i, j) => j * GN + i, dist = new Float32Array(GN * GN).fill(1e30), prev = new Int32Array(GN * GN).fill(-1), open = [[0, si, sj]]; dist[key(si, sj)] = 0;
+    const heap = open; const push = (e) => { heap.push(e); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+    const pop = () => { const t = heap[0], l = heap.pop(); if (heap.length) { heap[0] = l; let i = 0; for (;;) { let m = i, a = 2 * i + 1, b = a + 1; if (a < heap.length && heap[a][0] < heap[m][0]) m = a; if (b < heap.length && heap[b][0] < heap[m][0]) m = b; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return t; };
+    while (heap.length) {
+      const [f, i, j] = pop(); if (i === ti && j === tj) break; if (f - Math.hypot(ti - i, tj - j) * G * CELL > dist[key(i, j)] + 1e-3 && false) continue;
+      for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) { if (!di && !dj) continue; const ni = i + di, nj = j + dj; if (ni < 1 || nj < 1 || ni >= GN - 1 || nj >= GN - 1 || blocked(ni, nj)) continue;
+        const sl = Math.max(slopeG(ni, nj), Math.abs(gh(ni, nj) - gh(i, j)) / (Math.hypot(di, dj) * G * CELL)), st = Math.hypot(di, dj) * G * CELL; const c = st * (1 + Math.pow(sl / .16, 2) * 5 + (sl > .5 ? 400 : 0) + (inWaterG(ni, nj) ? 3 : 0));
+        const nd = dist[key(i, j)] + c; if (nd < dist[key(ni, nj)]) { dist[key(ni, nj)] = nd; prev[key(ni, nj)] = key(i, j); push([nd + Math.hypot(ti - ni, tj - nj) * G * CELL, ni, nj]); } }
+    }
+    const out = []; let k = key(ti, tj); if (prev[k] < 0 && !(ti === si && tj === sj)) return null; while (k >= 0) { out.push([wx(k % GN), wx(Math.floor(k / GN))]); k = prev[k]; } return out.reverse();
+  };
+  const inWaterG = (i, j) => false;
+  // Stützpunkte
+  const CRASHP = [-400, -100], EMP = [480, -350], BLP = [1215, -620], CARP = [-1815, 548];
+  const routes = [[CRASHP, EMP], [EMP, BLP], [CRASHP, CARP]];
+  for (const [A, B] of routes) {
+    const raw = astar(A, B); if (!raw) { console.log('Straße fehlt:', A, B); continue; }
+    // glätten (gleitender Mittelwert) und auf 6 m verdichten
+    let pts = raw.map(p => [p[0], p[1]]); for (let it = 0; it < 6; it++) pts = pts.map((p, i) => i === 0 || i === pts.length - 1 ? p : [(pts[i - 1][0] + p[0] * 2 + pts[i + 1][0]) / 4, (pts[i - 1][1] + p[1] * 2 + pts[i + 1][1]) / 4]);
+    const dense = []; for (let i = 0; i < pts.length - 1; i++) { const L = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]), n = Math.max(1, Math.round(L / 5)); for (let k = 0; k < n; k++) dense.push([pts[i][0] + (pts[i + 1][0] - pts[i][0]) * k / n, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * k / n]); } dense.push(pts[pts.length - 1]);
+    // Höhenprofil: gleitender Mittelwert (Planum), Gefälle begrenzen
+    let hp = dense.map(p => hAt(p[0], p[1])); for (let it = 0; it < 5; it++) hp = hp.map((v, i) => { let a = 0, c = 0; for (let k = -6; k <= 6; k++) { const j = i + k; if (j >= 0 && j < hp.length) { a += hp[j]; c++; } } return a / c; });
+    for (let i = 1; i < hp.length; i++) hp[i] = Math.max(hp[i - 1] - .2 * 5, Math.min(hp[i - 1] + .2 * 5, hp[i]));
+    for (let i = hp.length - 2; i >= 0; i--) hp[i] = Math.max(hp[i + 1] - .2 * 5, Math.min(hp[i + 1] + .2 * 5, hp[i]));
+    // in das Gelände schneiden/auffüllen
+    const R0 = 3.4, R1 = 11;
+    dense.forEach((p, k) => { const r = Math.ceil(R1 / CELL) + 1, ci = Math.floor((p[0] + HALF) / CELL), cj = Math.floor((p[1] + HALF) / CELL); for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) { const i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i >= N || j >= N) continue; const x = (i + .5) * CELL - HALF, z = (j + .5) * CELL - HALF, d = Math.hypot(x - p[0], z - p[1]); if (d > R1) continue; const o = j * N + i, w = 1 - sm(R0, R1, d); if (poolQ(POOLS[0], x, z) < 1.6) continue; H[o] += (hp[k] - H[o]) * w; if (d < ROADM[o]) ROADM[o] = d; } });
+    roadsOut.push(dense.map(p => [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10]));
+    console.log('Straße', A, '->', B, (dense.length * 5 / 1000).toFixed(1), 'km');
+  }
+}
+lap('Straßen');
+
 
 for (const [n, c] of Object.entries({ Ngauruhoe: NG, Ruapehu: RU, Tongariro: TO, 'South Crater': SC, 'Central Crater': CC, 'Emerald-Terrasse': EM })) { let mx = -1e9; for (let dj = -40; dj <= 40; dj++) for (let di = -40; di <= 40; di++) { const i = Math.round((c.x + HALF) / CELL) + di, j = Math.round((c.z + HALF) / CELL) + dj; if (i >= 0 && j >= 0 && i < N && j < N) mx = Math.max(mx, H[j * N + i]); } console.log('  ' + n.padEnd(18), 'max ca.', (mx + 900).toFixed(0), 'm ü. M.'); }
 // ---------- Ausgabe Höhen (16 Bit, Zeilen-Differenzen) ----------
@@ -304,7 +346,7 @@ const world_bl_r = BL.r * .62; const M = new Uint8Array(N * N * 4); const roadPt
     if (greenZ > .2) red = red * (1 - greenZ * .9);
     // Nässe/Ufer um Seen
     let wet = 0; for (const p of POOLS) wet = Math.max(wet, 1 - sm(1.0, 1.5, poolQ(p, x, z)));      // Sinterzone um die Seen
-    const td = Math.min(trailD(x, z), trailD2(x, z)), trail = Math.max(1 - sm(.9, 2.6, td), 1 - sm(3.4, 5.2, roadD(x, z))) * sm(world_bl_r * 1.08, world_bl_r * 1.25, Math.hypot(x - BL.x, z - BL.z));
+    const td = Math.min(trailD(x, z), trailD2(x, z)), trail = Math.max(1 - sm(.9, 2.6, td), 1 - sm(3.4, 5.2, roadD(x, z)), 1 - sm(2.6, 4.2, ROADM[o])) * sm(world_bl_r * 1.08, world_bl_r * 1.25, Math.hypot(x - BL.x, z - BL.z));
     wet = Math.max(wet, (1 - sm(2.5, 13, dC)) * .85);   // feuchter Boden am Bach (im Westen als Moos/Nässe gedeutet)
     const cb = COB[o]; if (cb > 0) { veg *= 1 - cb; red *= 1 - cb; wet = Math.max(wet, cb); }
     M[o * 4] = red * 255; M[o * 4 + 1] = veg * 255; M[o * 4 + 2] = wet * 255; M[o * 4 + 3] = trail * 255 * (1 - cb);
@@ -328,7 +370,7 @@ const world = { size: SIZE, n: N, hmax: HMAX, hoff: -100, datum: 900,
   pools: POOLS.map(p => ({ ...p, y: 0 })),
   blueLake: { x: BL.x, z: BL.z, r: BL.r * .62, y: 676 + 3.2 },
   path: pathPts.filter((_, i) => i % 2 === 0).map(p => [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10]),
-  path2: PATH2, road: ROAD,
+  path2: PATH2, road: ROAD, roads: roadsOut,
   creek: creekPts.map(q => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10, Math.round(q[2] * 100) / 100]),
   falls: { x: Math.round(lip[0] * 10) / 10, z: Math.round(lip[1] * 10) / 10, lipY: Math.round(lip[2] * 100) / 100, footY: Math.round(foot[2] * 100) / 100, pool: { x: Math.round(poolC[0] * 10) / 10, z: Math.round(poolC[1] * 10) / 10, bed: Math.round(poolBed * 100) / 100, lvl: Math.round(PL * 100) / 100, r: RR }, nx: -1, nz: 0 },
   places: { fallsArea: { x: FALLS.x, z: FALLS.z }, ngauruhoe: NG, ruapehu: RU, tongariro: TO, emerald: EM, southCrater: SC, centralCrater: CC, blueLake: BL, redCrater: { x: 170, z: -225 } } };
