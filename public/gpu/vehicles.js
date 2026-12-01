@@ -194,7 +194,7 @@ export function createLife(ctx) {
   hiker.add(mesh(new THREE.CapsuleGeometry(.2, .5, 4, 10), jacket, 0, 1.15, 0), mesh(new THREE.SphereGeometry(.14, 12, 10), skin, 0, 1.68, 0), mesh(new THREE.CylinderGeometry(.15, .17, .12, 12), M(0xaa2222), 0, 1.78, 0), mesh(new THREE.BoxGeometry(.32, .45, .17), M(0x2f6a8a), 0, 1.2, .22));
   const legs = [-.1, .1].map(x => mesh(new THREE.CapsuleGeometry(.08, .55, 3, 8), jeans, x, .45, 0)); hiker.add(...legs);
   const arm = new THREE.Group(); arm.position.set(.27, 1.45, 0); arm.add(mesh(new THREE.CapsuleGeometry(.06, .4, 3, 8), jacket, 0, .2, 0)); hiker.add(arm); hiker.add(mesh(new THREE.CapsuleGeometry(.06, .4, 3, 8), jacket, -.27, 1.2, 0));
-  hiker.frustumCulled = false; scene.add(hiker); const hkHeat = heat(2.2);
+  hiker.frustumCulled = false; hiker.visible = false; scene.add(hiker); const hkHeat = heat(2.2);
   const hk3 = { x: hk[0], z: hk[1], ph: 0 };
   // Kisten
   const crates = [];
@@ -210,7 +210,6 @@ export function createLife(ctx) {
     const dir = new THREE.Vector3(); cam.getWorldDirection(dir); let best = null, bs = 0;
     const test = (obj, id, name, x, y, z) => { const dx = x - cam.position.x, dy = y - cam.position.y, dz = z - cam.position.z, d = Math.hypot(dx, dy, dz); if (d > maxD || d < .5) return; const dot = (dx * dir.x + dy * dir.y + dz * dir.z) / d; if (dot > cone && dot > bs) { bs = dot; best = { id, name, d, x, y, z }; } };
     for (const c of critters) test(c, c.type, c.name, c.pos[0], c.y + .3, c.pos[1]);
-    test(null, 'hiker', 'Hiker', hk3.x, heightAt(hk3.x, hk3.z) + 1.2, hk3.z);
     return best;
   };
   life.update = (dt, t, thermal, camPos, lure) => {
@@ -231,7 +230,7 @@ export function createLife(ctx) {
       c.heat.visible = !!thermal && d < 240; c.heat.position.set(c.pos[0], c.y + .3, c.pos[1]);
     }
     const gy = heightAt(hk3.x, hk3.z); hiker.position.set(hk3.x, gy, hk3.z); hiker.rotation.y = Math.atan2(player.x - hk3.x, player.z - hk3.z);
-    arm.rotation.z = Math.PI * .8 + Math.sin(t * 5) * .3; hkHeat.visible = !!thermal && camPos && Math.hypot(camPos.x - hk3.x, camPos.z - hk3.z) < 260; hkHeat.position.set(hk3.x, gy + 1.2, hk3.z);
+    arm.rotation.z = Math.PI * .8 + Math.sin(t * 5) * .3; hkHeat.visible = false; hkHeat.position.set(hk3.x, gy + 1.2, hk3.z);
     for (const c of crates) if (c.falling) { c.vy -= 9 * dt; c.y += c.vy * dt; if (c.y <= c.ground) { c.y = c.ground; c.falling = false; } c.g.position.y = c.y; }
   };
   return life;

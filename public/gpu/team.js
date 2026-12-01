@@ -57,7 +57,7 @@ export function createTeam(ctx) {
   const badge = el('div', 'roleBadge'), bars = el('div', 'bars'), mission = el('div', 'mission'), mini = el('canvas', 'mini'), radial = el('div', 'radial'), toastBox = el('div', 'toast'), ctxbtn = el('div', 'ctxbtn'), card = el('div', 'card'), flash = el('div', 'flash'), thHud = el('div', 'thermalHud');
   mini.width = mini.height = 280; bars.innerHTML = '<div class="bar" title="Ausdauer"><i id="bSta"></i></div><div class="bar" style="display:none" id="bBatW"><i id="bBat" style="background:#5ab4ff"></i></div>';
   thHud.innerHTML = '<div style="position:absolute;left:14px;top:90px">THERMAL · FLIR</div>';
-  badge.style.display = mission.style.display = mini.style.display = bars.style.display = 'none'; const badge2 = mission;
+  badge.style.display = mission.style.display = mini.style.display = bars.style.display = 'none'; mission.style.display = 'none';
 
   const toast = (en, de = '', ms = 4200) => { const m = document.createElement('div'); m.className = 'tmsg'; m.innerHTML = en + (de ? `<small>${de}</small>` : ''); toastBox.appendChild(m); while (toastBox.children.length > 3) toastBox.firstChild.remove(); setTimeout(() => m.remove(), ms); };
   const speak = (txt) => { try { const u = new SpeechSynthesisUtterance(txt); u.lang = 'en-GB'; u.rate = .92; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (_) { } };
@@ -88,30 +88,7 @@ export function createTeam(ctx) {
   };
   const targetObjs = new Map();
 
-  // ---------- Story (keine Aufgabenlisten): Erzähler-Kapitel, die an Orten und Ereignissen ausgelöst werden ----------
   const HK = () => [life.hiker.x, life.hiker.z], PARK = life.park;
-  const STORY = [
-    { id: 's0', title: 'Evening at Tongariro', en: 'Kia ora, rangers. It is early evening in Tongariro National Park, the oldest national park in New Zealand. A hiker has not come back from Taranaki Falls. Take the car, follow the old track west, and look after each other.', de: 'Kia ora, Ranger. Es ist früher Abend im Tongariro-Nationalpark. Eine Wanderin ist nicht vom Taranaki-Wasserfall zurückgekehrt. Nehmt das Auto, folgt dem Weg nach Westen und passt aufeinander auf.', now: true },
-    { id: 's1', title: 'Emerald Lakes', en: 'The Emerald Lakes. Their colour comes from minerals washed out of the volcano. The water is very acidic, so never touch it. For Māori this whole land is tapu – sacred.', de: 'Die Emerald Lakes. Ihre Farbe stammt von Mineralien aus dem Vulkan. Das Wasser ist sehr sauer – nicht anfassen. Für die Māori ist dieses Land tapu, heilig.', at: EM, r: 120 },
-    { id: 's2', title: 'The long road west', en: 'The track leads west across the old lava plain. Far away you can see Ngāuruhoe, the cone that rises like a perfect volcano. Listen: the wind is the only voice up here.', de: 'Der Weg führt über die alte Lavaebene nach Westen. In der Ferne ragt Ngāuruhoe auf. Hört zu: Hier oben ist nur der Wind zu hören.', at: [-700, -60], r: 220 },
-    { id: 's3', title: 'The car park', en: 'This is the car park of the Taranaki Falls track. Her last radio call came from here. It is getting colder. Stay together and watch the fog.', de: 'Der Parkplatz am Taranaki-Weg. Von hier kam ihr letzter Funkspruch. Es wird kälter. Bleibt zusammen und achtet auf den Nebel.', at: PARK, r: 90 },
-    { id: 's4', title: 'The forest by the stream', en: 'Tree ferns, beech trees and cabbage trees. Somewhere in here a kiwi is sleeping. If you hear a tūī sing, you are not alone.', de: 'Baumfarne, Südbuchen und Kohlbäume. Irgendwo hier schläft ein Kiwi. Wenn ein Tūī singt, seid ihr nicht allein.', at: () => [info.falls.x - 140, info.falls.z + 90], r: 140 },
-    { id: 's5', title: 'Found her', en: 'There she is! A woman in an orange jacket, cold and tired. "Thank goodness," she says. "I slipped near the falls and lost my way."', de: 'Da ist sie! Eine Frau in oranger Jacke, kalt und müde. „Gott sei Dank“, sagt sie. „Ich bin am Wasserfall gerutscht und habe mich verlaufen.“', at: HK, r: 22 },
-    { id: 's6', title: 'Thank you', en: 'She smiles. "Thank you so much. My name is Aroha – that means love in Māori. Please take me back to the car, I would like to see the sunset from the falls one more time." The rangers share their water and a blanket.', de: 'Sie lächelt. „Danke! Ich heiße Aroha – das bedeutet Liebe auf Māori. Bringt mich bitte zum Auto, den Sonnenuntergang am Wasserfall möchte ich noch einmal sehen.“ Die Ranger teilen Wasser und eine Decke.', when: () => has('hiker:healed') },
-    { id: 's7', title: 'Taranaki Falls', en: 'Taranaki Falls. The water pours over an old lava flow, about twenty metres, into a quiet pool. This is why people walk here: the stream is small, the fall is big.', de: 'Der Taranaki-Wasserfall. Das Wasser stürzt über einen alten Lavastrom rund zwanzig Meter in ein stilles Becken. Dafür kommen die Menschen hierher.', at: () => [info.falls.x, info.falls.z], r: 70 },
-    { id: 's8', title: 'The Blue Lake', en: 'The Blue Lake, Te Wai Whakaata – the mirror water. It is tapu. Do not eat, drink or swim here too long. Respect the land and the land respects you.', de: 'Der Blue Lake, Te Wai Whakaata – das Spiegelwasser. Er ist tapu. Esst, trinkt und schwimmt hier nicht länger als nötig. Wer das Land achtet, den achtet das Land.', at: () => [info.blueLake.x, info.blueLake.z], r: 260 },
-  ];
-  const seen = new Set(); let storyT = 0, storyShow = 0, chapter = null;
-  const storyBox = el('div', 'story');
-  const tellStory = (c) => { seen.add(c.id); chapter = c; storyBox.innerHTML = `<small>📖 ${c.title}</small><div>${c.en}</div><span>${c.de}</span>`; storyBox.style.display = 'block'; storyShow = 16; speak(c.en); blip(520, .25, 'sine', .08, 700); };
-  const updateStory = (dt) => {
-    if (storyShow > 0) { storyShow -= dt; if (storyShow <= 0) { storyBox.style.display = 'none'; } }
-    storyT -= dt; if (storyT > 0) return; storyT = .8;
-    if (storyShow > 0) return;
-    for (const c of STORY) { if (seen.has(c.id)) continue; let ok = !!c.now; if (c.at) { const a = typeof c.at === 'function' ? c.at() : c.at; ok = dp(a[0], a[1]) < c.r; } if (c.when) { try { ok = c.when(); } catch (_) { } } if (ok) { tellStory(c); break; } }
-    badge2.textContent = chapter ? '📖 ' + chapter.title : '';
-  };
-
   // ---------- Wetter ----------
   const wx = () => { const t = (Date.now() / 1000) % 300; if (t < 170) return { ph: 'clear', f: 0, in: 170 - t }; if (t < 200) return { ph: 'warn', f: (t - 170) / 30 * .3, in: 200 - t }; if (t < 260) return { ph: 'fog', f: .3 + Math.min(1, (t - 200) / 10) * .7, in: 300 - t }; return { ph: 'clear', f: 1 - (t - 260) / 40, in: 300 - t + 170 }; };
   let wxPrev = 'clear';
@@ -170,12 +147,12 @@ export function createTeam(ctx) {
     lure() { S.lure = { x: player.x, z: player.z, until: performance.now() + 14000 }; blip(1500, .12, 'sine', .1, 2400); setTimeout(() => blip(1900, .1, 'sine', .08, 1300), 220); setTimeout(() => blip(1500, .15, 'sine', .08, 2600), 520); toast('🎵 Bird call – animals come closer.', 'Tierruf: Tiere kommen näher (14 s).', 3000); },
     camera() {
       flash.style.transition = 'none'; flash.style.opacity = .85; requestAnimationFrame(() => { flash.style.transition = 'opacity .5s'; flash.style.opacity = 0; }); blip(2000, .04, 'square', .05);
-      const t = life.nearestVisible(camera, 45, .9); if (!t) return toast('📷 Photo saved (no subject).', 'Foto gespeichert – kein Motiv im Bild.', 2500);
+      const t0 = life.nearestVisible(camera, 45, .9), t = t0 && t0.id !== 'hiker' ? t0 : null; if (!t) return toast('📷 Photo saved (no subject).', 'Foto gespeichert – kein Motiv im Bild.', 2500);
       setFlag('photo:' + t.id); toast(`📷 Photo of "${SPECIES[t.id] ? SPECIES[t.id].en : t.name}" saved.`, 'Foto gespeichert!', 3500);
     },
     lexicon() { showLexicon(); },
     heal() {
-      const hk = dp(life.hiker.x, life.hiker.z) < 6, o = nearestOther(6);
+      const hk = false, o = nearestOther(6);
       if (hk && !has('hiker:healed')) { setFlag('hiker:healed'); blip(520, .3, 'sine', .1, 780); return toast('🩹 First aid given to the hiker. "Thank you!"', 'Wanderin versorgt. „Danke!“', 5000), speak('Thank you so much! I was so cold.'); }
       if (o) { net.send({ t: 'ev', k: 'heal', to: o.id, d: {} }); toast('🩹 Teammate healed.', 'Teammitglied versorgt.', 2500); blip(520, .3, 'sine', .1, 780); return; }
       toast('Nobody within 6 m.', 'Niemand in 6 m Nähe.'); return false;
@@ -233,7 +210,6 @@ export function createTeam(ctx) {
     { const [x, y] = P(info.falls.pool.x, info.falls.pool.z); c.beginPath(); c.arc(x, y, 5, 0, 7); c.fill(); const b = info.blueLake, [bx, by] = P(b.x, b.z); c.beginPath(); c.arc(bx, by, b.r * sc, 0, 7); c.fill(); }
     // Markierungen & Ziele
     c.fillStyle = '#ffd040'; for (const m of S.marks) { const [x, y] = P(m.x, m.z); c.beginPath(); c.moveTo(x, y - 7); c.lineTo(x + 5, y); c.lineTo(x, y + 7); c.lineTo(x - 5, y); c.fill(); }
-    if (R > 300 || Date.now() < S.scoutUntil) { const [x, y] = P(life.hiker.x, life.hiker.z); c.strokeStyle = '#ff8a2a'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, 8 + (Date.now() % 1000) / 160, 0, 7); c.stroke(); }
     // Auto, Spieler
     { const [x, y] = P(car.st.x, car.st.z); c.save(); c.translate(x, y); c.rotate(-car.st.yaw); c.fillStyle = '#e8742a'; c.fillRect(-4, -7, 8, 14); c.restore(); }
     for (const [id, o] of net.others) if (o.seen) { const [x, y] = P(o.x, o.z), r = net.roster.find(q => q.id === id); c.fillStyle = r ? r.color : '#fff'; c.beginPath(); c.arc(x, y, 5, 0, 7); c.fill(); }
@@ -341,9 +317,8 @@ export function createTeam(ctx) {
     player.speedMul = S.stamina <= 0 ? .45 : 1; player.ropeBoost = ropeNear() ? 1 : 0;
     // Wasserwiese: schwimmen ist Teil von Player; Tiere in thermal
     // Sichtbarkeit HUD
-    const show = S.started; badge.style.display = mission.style.display = mini.style.display = bars.style.display = show ? '' : 'none';
+    const show = S.started; badge.style.display = mini.style.display = bars.style.display = show ? '' : 'none';
     statusT -= dt; if (statusT <= 0) { statusT = .25; const bs = document.getElementById('bSta'); if (bs) { bs.style.width = S.stamina + '%'; bs.style.background = S.stamina < 25 ? '#e85a4a' : '#7ad87a'; } const bb = document.getElementById('bBat'); if (bb) { bb.style.width = drone.bat + '%'; bb.style.background = drone.bat < 20 ? '#e85a4a' : '#5ab4ff'; } renderBadge(); updateCtx(); drawMini(w); if (w.ph !== 'clear' && w.f > 0) { } }
-    updateStory(dt);
     // Thermal-Mission
     thermalChecked -= dt; if (drone.thermal && drone.on && thermalChecked <= 0) { thermalChecked = .5; const tt = life.nearestVisible(camera, 60, .8); if (tt && tt.id === 'kiwi') setFlag('thermal:kiwi'); }
     if (S.crateOpen) S.crateOpen = null;
