@@ -39,6 +39,7 @@ export function createCar(ctx) {
     toggle() {
       if (api.meSeat >= 0) { api.request('leave'); return 'leave'; }
       if (!api.near(player.x, player.z, 6.5)) return 'far';
+      if (ctx.carOn && !ctx.carOn()) return 'locked';
       api.request('enter'); return 'enter';
     },
     turbo() { if (!api.meDriver) return false; turboT = 4; return true; },

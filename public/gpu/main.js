@@ -10,7 +10,7 @@ import { createFalls } from './falls.js';
 import { createScenery, createTrail } from './scenery.js';
 import { createForest } from './forest.js';
 import { createFish } from './fish.js';
-import { createTeam } from './team.js';
+import { createGame } from './game.js';
 import { createIntro, eruptU } from './intro.js';
 import { spawnRow } from './wreck.js';
 import { createScanned } from './scan.js';
@@ -122,7 +122,7 @@ async function boot() {
   const scenePassColor = scenePass.getTextureNode('output');
   // Lichtstrahlen: helle Bildpunkte (Sonne, Wolkenränder) werden radial zur Sonne verschmiert -> Strahlen durch Wolkenlücken
   const sunUV = uniform(new THREE.Vector2(.5, .5)), sunW = uniform(0), sunVis = uniform(0), aspectU = uniform(1.6), flareT = uniform(0), thermalU = uniform(0), uwU = uniform(0), uwDepthU = uniform(0);
-  const team = createTeam({ scene, camera, player, net, info: data.info, $, sound, thermalU, sky, cloud: cloudCover, dom: renderer.domElement }); window.__team = team;
+  const team = createGame({ scene, camera, player, net, info: data.info, $, sound, thermalU, sky, cloud: cloudCover, dom: renderer.domElement }); window.__team = team; window.__net = net; window.__player = player; window.__cam = camera;
   const intro = createIntro({ scene, camera, player, net, info: data.info, sound, sky, cloud: cloudCover, onDone: () => { team.setStarted(true); } }); window.__intro = intro; window.__player = player; window.__cam = camera;
   function raysNode(N) {
     const toSun = sunUV.sub(uv()), jit = interleavedGradientNoise(screenCoordinate);

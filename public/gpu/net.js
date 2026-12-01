@@ -4,7 +4,7 @@ import { heightAt } from './world.js';
 
 export class Net {
   constructor(scene, getState, setSpawnShift) {
-    this.scene = scene; this.getState = getState; this.others = new Map(); this.id = -1; this.roster = []; this.ws = null; this.retry = 0; this.full = false; this.acc = 0; this.name = ''; this.onRoster = () => { }; this.onEv = () => { }; this.onShared = () => { }; this.onOpen = () => { }; this.car = { x: -360, z: -75, yaw: .6, driver: -1, pass: [], v: 0 }; this.carGot = false; this.extra = {};
+    this.scene = scene; this.getState = getState; this.others = new Map(); this.id = -1; this.roster = []; this.ws = null; this.retry = 0; this.full = false; this.acc = 0; this.name = ''; this.onRoster = () => { }; this.onEv = () => { }; this.onGame = () => { }; this.G = null; this.gOff = 0; this.onShared = () => { }; this.onOpen = () => { }; this.car = { x: -355, z: -98, yaw: 1.57, driver: -1, pass: [], v: 0 }; this.carGot = false; this.extra = {};
     try { this.name = localStorage.getItem('rangerName') || ''; } catch (_) { }
     this.connect();
   }
@@ -19,6 +19,9 @@ export class Net {
       else if (m.t === 'roster') this.syncRoster(m.players);
       else if (m.t === 'full') { this.full = true; this.onRoster(); }
       else if (m.t === 'ev') this.onEv(m);
+      else if (m.t === 'g') { this.G = m; this.gOff = m.now - Date.now(); this.onGame(m); }
+      else if (m.t === 'gfull') this.onFull && this.onFull();
+      else if (m.t === 'reload') location.reload();
       else if (m.t === 'shared') this.onShared(m);
       else if (m.t === 'snap') { if (m.c) { this.car = m.c; this.carGot = true; } for (const s of m.p) { const o = this.others.get(s.id); if (!o) continue; o.tx = s.x; o.ty = s.y; o.tz = s.z; o.tyaw = s.yaw; o.ic = s.ic; o.dr = s.dr; o.th = s.th; if (!o.seen) { o.seen = true; o.x = s.x; o.y = s.y; o.z = s.z; o.yaw = s.yaw; o.g.visible = true; } } }
     };

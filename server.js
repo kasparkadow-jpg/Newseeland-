@@ -68,8 +68,20 @@ const server = http.createServer((req, res) => {
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4096 });
 const slots = new Array(MAX).fill(null);   // slot -> {ws, name, st, role}
 const ROLES = ['car', 'drone', 'bio', 'guide'];
-const car = { x: -360, z: -75, yaw: 0.6, driver: -1, pass: [], v: 0 };   // Teamfahrzeug (ein Auto für alle)
-const flags = new Set(); let marks = [];   // geteilter Missionsstand, Markierungen der Drohne
+const car = { x: -355, z: -98, yaw: 1.57, driver: -1, pass: [], v: 0 };   // Teamfahrzeug (ein Auto für alle)
+const flags = new Set(); let marks = [];
+// ---- Spielstand (gemeinsames Inventar, Uhr, Funk, Hubschrauber) ----
+const SIZE = { key: 1, battery: 1, medkit: 2, backpack: 0, drone: 2, map: 1, radio: 2, fuel: 2, water: 1, mask: 1, antenna: 1, mic: 1, accu: 1 };
+const GAME_MS = 15 * 60 * 1000, CALL_LAST_MS = 13 * 60 * 1000, HELI_MS = 180 * 1000, WAIT_BOARD_MS = 45 * 1000;
+let G;
+const newGame = () => { G = { phase: 'wait', t0: 0, inv: [], used: [], drops: {}, carOn: false, heli: null, boarded: [], dead: [], endAt: 0, res: null }; };
+newGame();
+const capacity = () => 10 + (G.inv.includes('backpack') ? 4 : 0);
+const usedSlots = () => G.inv.reduce((n, id) => n + (SIZE[id] || 0), 0);
+const gmsg = () => ({ t: 'g', now: Date.now(), ...G });
+const gcast = () => { const m = gmsg(); for (const q of slots) if (q) send(q.ws, m); };
+const alive = () => slots.map((q, i) => q && !G.dead.includes(i) ? i : -1).filter(i => i >= 0);
+function finish(phase, extra = {}) { if (G.phase !== 'play') return; G.phase = phase; G.endAt = Date.now(); G.res = { boarded: G.boarded.length, total: slots.filter(Boolean).length, dead: G.dead.length, secs: Math.round((Date.now() - G.t0) / 1000), ...extra }; gcast(); }
 
 const send = (ws, o) => ws.readyState === 1 && ws.send(JSON.stringify(o));
 const num = (v, lim = 1e5) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(-lim, Math.min(lim, v)) : 0);
@@ -83,7 +95,7 @@ wss.on('connection', (ws, req) => {
   slots[slot] = me;
   ws.on('pong', () => { me.alive = true; });
   send(ws, { t: 'welcome', id: slot, color: COLORS[slot], max: MAX });
-  broadcastRoster(); sendShared(ws);
+  broadcastRoster(); sendShared(ws); send(ws, gmsg());
 
   ws.on('message', raw => {
     let m; try { m = JSON.parse(raw); } catch { return; }
@@ -101,12 +113,24 @@ wss.on('connection', (ws, req) => {
     }
     else if (m.t === 'car') {
       if (m.a === 'enter') {
+        if (!G.carOn) return;
         const holder = slots.some(q => q && q.role === 'car');
         if (car.driver < 0 && (me.role === 'car' || !holder) && !car.pass.includes(slot)) car.driver = slot;
         else if (car.driver >= 0 && car.driver !== slot && !car.pass.includes(slot) && car.pass.length < 3) car.pass.push(slot);
       } else if (m.a === 'leave') {
         if (car.driver === slot) { car.driver = -1; car.pass = []; car.v = 0; } else car.pass = car.pass.filter(i => i !== slot);
       } else if (m.a === 'state' && car.driver === slot) { car.x = num(m.x); car.z = num(m.z); car.yaw = num(m.yaw, 10); car.v = num(m.v, 40); }
+    }
+    else if (m.t === 'g') {
+      const id = String(m.id || '').slice(0, 14), ok = (c) => c && G.phase === 'play';
+      if (m.a === 'start') { if (G.phase === 'wait') { G.phase = 'play'; G.t0 = Date.now(); gcast(); } }
+      else if (m.a === 'pick' && ok(SIZE[id] != null && !G.inv.includes(id) && !G.used.includes(id))) { const room = capacity() + (id === 'backpack' ? 4 : 0) - usedSlots(); if (SIZE[id] <= room) { G.inv.push(id); delete G.drops[id]; gcast(); } else send(ws, { t: 'gfull' }); }
+      else if (m.a === 'drop' && ok(G.inv.includes(id))) { G.inv = G.inv.filter(q => q !== id); if (usedSlots() > capacity()) { G.inv.push(id); return send(ws, { t: 'gfull' }); } G.drops[id] = [num(m.x), num(m.z)]; gcast(); }
+      else if (m.a === 'startcar' && ok(!G.carOn && G.inv.includes('key') && G.inv.includes('fuel'))) { G.inv = G.inv.filter(q => q !== 'key' && q !== 'fuel'); G.used.push('key', 'fuel'); G.carOn = true; gcast(); }
+      else if (m.a === 'build' && ok(!G.heli && Date.now() - G.t0 <= CALL_LAST_MS && ['radio', 'battery', 'antenna', 'mic', 'accu'].every(q => G.inv.includes(q)))) { const used = ['radio', 'battery', 'antenna', 'mic', 'accu']; G.inv = G.inv.filter(q => !used.includes(q)); G.used.push(...used); G.heli = { x: num(m.x), z: num(m.z), arrive: Date.now() + HELI_MS, leave: 0 }; gcast(); }
+      else if (m.a === 'board' && ok(G.heli && Date.now() >= G.heli.arrive && !G.heli.leave && !G.boarded.includes(slot) && !G.dead.includes(slot))) { G.boarded.push(slot); gcast(); }
+      else if (m.a === 'dead' && ok(!G.dead.includes(slot) && !G.boarded.includes(slot))) { G.dead.push(slot); gcast(); }
+      else if (m.a === 'newround') { if (G.phase === 'win' || G.phase === 'lose') { newGame(); car.x = -355; car.z = -98; car.yaw = 1.57; car.driver = -1; car.pass = []; car.v = 0; for (const q of slots) if (q) send(q.ws, { t: 'reload' }); } }
     }
     else if (m.t === 'flag') { const k = String(m.k || '').slice(0, 28); if (k && flags.size < 300 && !flags.has(k)) { flags.add(k); sendSharedAll(); } }
     else if (m.t === 'mark') {
@@ -118,7 +142,7 @@ wss.on('connection', (ws, req) => {
   ws.on('close', () => {
     if (slots[slot] === me) slots[slot] = null;
     if (car.driver === slot) { car.driver = -1; car.pass = []; car.v = 0; } else car.pass = car.pass.filter(i => i !== slot);
-    if (!slots.some(Boolean)) { flags.clear(); marks = []; car.driver = -1; car.pass = []; }   // leerer Server: neue Runde
+    if (!slots.some(Boolean)) { flags.clear(); marks = []; car.driver = -1; car.pass = []; newGame(); car.x = -355; car.z = -98; car.yaw = 1.57; }   // leerer Server: neue Runde
     broadcastRoster();
   });
   ws.on('error', () => ws.terminate());
@@ -137,6 +161,14 @@ setInterval(() => {
   if (!slots.some(Boolean)) return;
   for (const s of slots) if (s) send(s.ws, { t: 'snap', p: states, c: car });
 }, TICK_MS);
+
+setInterval(() => {
+  if (G.phase !== 'play') return; const now = Date.now();
+  if (G.heli && !G.heli.leave && now >= G.heli.arrive) { const al = alive().filter(i => !G.boarded.includes(i)); if ((al.length === 0 && G.boarded.length) || now >= G.heli.arrive + WAIT_BOARD_MS) { G.heli.leave = now; gcast(); } }
+  if (G.heli && G.heli.leave && now >= G.heli.leave + 12000) return finish(G.boarded.length ? 'win' : 'lose');
+  if (!G.heli || !G.heli.leave) { if (now - G.t0 >= GAME_MS) return finish('lose'); if (slots.some(Boolean) && alive().length === 0 && G.boarded.length === 0) return finish('lose'); }
+  if (Math.floor(now / 1000) % 5 === 0) gcast();
+}, 1000);
 
 // tote Verbindungen (Handy im Tunnel o. Ä.) aufräumen
 setInterval(() => {
