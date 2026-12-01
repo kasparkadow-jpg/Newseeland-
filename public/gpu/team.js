@@ -281,9 +281,11 @@ export function createTeam(ctx) {
     else if (e.code === 'Escape' && S.menuOpen) hide();
   });
   // Kontext-Knopf: Ein-/Aussteigen
+  const j2 = el('div', 'joy2'); j2.innerHTML = '<div id="knob2"></div><b style="position:absolute;left:0;right:0;top:-22px;text-align:center;font-size:12px;opacity:.8">▲ Höhe</b><b style="position:absolute;left:0;right:0;bottom:-22px;text-align:center;font-size:12px;opacity:.8">▼</b>';
+  const css2 = document.createElement('style'); css2.textContent = '#joy2{position:fixed;right:70px;bottom:90px;width:56px;height:150px;margin:-75px -28px 0 0;border-radius:28px;border:2px solid #ffffff66;background:#ffffff18;z-index:4;display:none;pointer-events:none}#joy2[data-on]{margin:-75px 0 0 -28px;right:auto}#knob2{position:absolute;left:3px;top:48px;width:46px;height:46px;border-radius:50%;background:#ffffffaa}'; document.head.appendChild(css2);
   const viewBtn = el('div', 'viewbtn'); viewBtn.style.cssText = 'position:fixed;right:14px;top:50%;z-index:6;padding:10px 14px;border-radius:999px;background:#10141cdd;border:1px solid #ffffff55;color:#fff;font-size:14px;display:none;cursor:pointer'; viewBtn.textContent = '🎥 View'; viewBtn.onclick = () => A.droneView(); viewBtn.addEventListener('pointerdown', e => e.stopPropagation());
   ctxbtn.onclick = () => A.carToggle(); ctxbtn.addEventListener('pointerdown', e => e.stopPropagation());
-  const updateCtx = () => { viewBtn.style.display = drone.on ? 'block' : 'none'; const seat = car.meSeat; if (seat >= 0) { ctxbtn.style.display = 'block'; ctxbtn.textContent = '🚪 Get out'; } else if (player.mode === 'walk' && car.near(player.x, player.z, 6.5) && S.started) { ctxbtn.style.display = 'block'; ctxbtn.textContent = '🚗 Get in'; } else ctxbtn.style.display = 'none'; };
+  const updateCtx = () => { viewBtn.style.display = drone.on ? 'block' : 'none'; j2.style.display = drone.on ? 'block' : 'none'; const seat = car.meSeat; if (seat >= 0) { ctxbtn.style.display = 'block'; ctxbtn.textContent = '🚪 Get out'; } else if (player.mode === 'walk' && car.near(player.x, player.z, 6.5) && S.started) { ctxbtn.style.display = 'block'; ctxbtn.textContent = '🚗 Get in'; } else ctxbtn.style.display = 'none'; };
 
   // ---------- Update pro Bild ----------
   let t0 = 0, ctxT = 0, wxF = 0, stateT = 0, thermalChecked = 0, statusT = 0;

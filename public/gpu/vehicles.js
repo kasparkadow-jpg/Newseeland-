@@ -126,11 +126,12 @@ export function createDrone(ctx) {
     if (D.on) {
       const k = player.keys, joy = player.joy, sp = (k.ShiftLeft || k.ShiftRight || Math.hypot(joy.dx, joy.dy) > .93 ? 22 : 13);
       const fw = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) - joy.dy, sd = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + joy.dx;
+      const upK = (k.Space ? 1 : 0) - (k.KeyC ? 1 : 0) + player.alt; D.y += upK * 38 * dt * (k.ShiftLeft ? 1.6 : 1);
       const y = player.yaw, p = player.pitch, cp = Math.cos(p);
       let vx = -Math.sin(y) * cp * fw + Math.cos(y) * sd, vy = Math.sin(p) * fw, vz = -Math.cos(y) * cp * fw - Math.sin(y) * sd;
       D.x += vx * sp * dt; D.y += vy * sp * dt; D.z += vz * sp * dt;
       if (!inPlay(D.x, D.z, 20)) { D.x -= vx * sp * dt; D.z -= vz * sp * dt; }
-      const gr = groundAt(D.x, D.z); D.y = Math.max(gr + 1.8, Math.min(gr + 130, D.y));
+      const gr = groundAt(D.x, D.z); D.y = Math.max(gr + 1.8, Math.min(gr + 700, D.y));
       D.bat -= dt * 1.0; if (D.bat <= 0) { D.bat = 0; D.stop('Akku leer – Drohne ist automatisch gelandet'); }
       const cp2 = Math.cos(player.pitch), fx = -Math.sin(player.yaw) * cp2, fy = Math.sin(player.pitch), fz = -Math.cos(player.yaw) * cp2;
       if (D.fpv) player.view = { x: D.x, y: D.y, z: D.z };

@@ -5,7 +5,7 @@ export class Player {
   constructor(dom, hudHint) {
     this.x = 300; this.z = -330; this.yaw = 0; this.pitch = 0; this.y = 0; this.eye = 1.7; this.bob = 0; this.speed = 0;
     this.keys = {}; this.joy = { id: null, x0: 0, y0: 0, dx: 0, dy: 0 }; this.look = { id: null, x: 0, y: 0 };
-    this.dom = dom; this.locked = false; this.moving = false; this.runFlag = false; this.stepAcc = 0; this.onStep = null; this.mode = 'walk'; this.speedMul = 1; this.ropeBoost = 0; this.freeze = false; this.ic = 0; this.dr = null; this.th = 0; this.view = null; this.yawOff = 0;
+    this.dom = dom; this.locked = false; this.moving = false; this.runFlag = false; this.stepAcc = 0; this.onStep = null; this.mode = 'walk'; this.speedMul = 1; this.ropeBoost = 0; this.freeze = false; this.ic = 0; this.dr = null; this.th = 0; this.view = null; this.yawOff = 0; this.alt = 0; this.vj = { id: null, y0: 0 };
     this.touch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
     addEventListener('keydown', e => { this.keys[e.code] = true; if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); });
     addEventListener('keyup', e => { this.keys[e.code] = false; });
@@ -14,6 +14,7 @@ export class Player {
     document.addEventListener('mousemove', e => { if (this.locked) this.turn(e.movementX * .0022, e.movementY * .0022); });
     dom.addEventListener('pointerdown', e => {
       if (e.pointerType === 'touch') {
+        if (this.mode === 'drone' && e.clientX > innerWidth * .62 && e.clientY > innerHeight * .4 && this.vj.id === null) { this.vj = { id: e.pointerId, y0: e.clientY }; this.alt = 0; const j2 = document.getElementById('joy2'); if (j2) { j2.style.left = e.clientX + 'px'; j2.style.top = e.clientY + 'px'; j2.dataset.on = 1; } try { dom.setPointerCapture(e.pointerId); } catch (_) { } return; }
         if (e.clientX < innerWidth * .45 && this.joy.id === null) { this.joy = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0 }; this.showJoy(true, e.clientX, e.clientY); }
         else if (this.look.id === null) this.look = { id: e.pointerId, x: e.clientX, y: e.clientY };
         try { dom.setPointerCapture(e.pointerId); } catch (_) { }
@@ -21,10 +22,11 @@ export class Player {
     });
     dom.addEventListener('pointermove', e => {
       if (e.pointerType !== 'touch') { if (!this.locked && this.drag && this.drag.id === e.pointerId && e.buttons) { this.turn((e.clientX - this.drag.x) * .004, (e.clientY - this.drag.y) * .004); this.drag.x = e.clientX; this.drag.y = e.clientY; } return; }
+      if (e.pointerId === this.vj.id) { this.alt = Math.max(-1, Math.min(1, (this.vj.y0 - e.clientY) / 55)); const k = document.getElementById('knob2'); if (k) k.style.transform = `translateY(${-this.alt * 38}px)`; return; }
       if (e.pointerId === this.joy.id) { let dx = (e.clientX - this.joy.x0) / 55, dy = (e.clientY - this.joy.y0) / 55; const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; } this.joy.dx = dx; this.joy.dy = dy; this.moveKnob(dx, dy); }
       else if (e.pointerId === this.look.id) { this.turn((e.clientX - this.look.x) * .0058, (e.clientY - this.look.y) * .0058); this.look.x = e.clientX; this.look.y = e.clientY; }
     });
-    const up = e => { if (e.pointerId === this.joy.id) { this.joy = { id: null, x0: 0, y0: 0, dx: 0, dy: 0 }; this.showJoy(false); } if (e.pointerId === this.look.id) this.look.id = null; if (this.drag && this.drag.id === e.pointerId) this.drag = null; };
+    const up = e => { if (e.pointerId === this.vj.id) { this.vj.id = null; this.alt = 0; const j2 = document.getElementById('joy2'); if (j2) delete j2.dataset.on; const k = document.getElementById('knob2'); if (k) k.style.transform = ''; } if (e.pointerId === this.joy.id) { this.joy = { id: null, x0: 0, y0: 0, dx: 0, dy: 0 }; this.showJoy(false); } if (e.pointerId === this.look.id) this.look.id = null; if (this.drag && this.drag.id === e.pointerId) this.drag = null; };
     dom.addEventListener('pointerup', up); dom.addEventListener('pointercancel', up);
   }
   showJoy(on, x = 0, y = 0) { const j = document.getElementById('joy'); if (!j) return; j.style.display = on ? 'block' : 'none'; if (on) { j.style.left = x + 'px'; j.style.top = y + 'px'; this.moveKnob(0, 0); } }
