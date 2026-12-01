@@ -68,7 +68,7 @@ const server = http.createServer((req, res) => {
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4096 });
 const slots = new Array(MAX).fill(null);   // slot -> {ws, name, st, role}
 const ROLES = ['car', 'drone', 'bio', 'guide'];
-const car = { x: 458, z: -338, yaw: 0.6, driver: -1, pass: [], v: 0 };   // Teamfahrzeug (ein Auto für alle)
+const car = { x: -360, z: -75, yaw: 0.6, driver: -1, pass: [], v: 0 };   // Teamfahrzeug (ein Auto für alle)
 const flags = new Set(); let marks = [];   // geteilter Missionsstand, Markierungen der Drohne
 
 const send = (ws, o) => ws.readyState === 1 && ws.send(JSON.stringify(o));

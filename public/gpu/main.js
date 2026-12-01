@@ -11,6 +11,8 @@ import { createScenery, createTrail } from './scenery.js';
 import { createForest } from './forest.js';
 import { createFish } from './fish.js';
 import { createTeam } from './team.js';
+import { createIntro, eruptU } from './intro.js';
+import { spawnRow } from './wreck.js';
 import { createScanned } from './scan.js';
 import { Flora, floraQ } from './flora.js';
 import { createProps } from './props.js';
@@ -90,7 +92,7 @@ async function boot() {
   createDust(scene, touch ? 220 : 420);
 
   const player = new Player(renderer.domElement);
-  const SPAWN = { x: 430, z: -326, yaw: 2.83 };
+  const SPAWN = spawnRow();   // vor dem Flugzeugwrack
   player.spawn(SPAWN.x, SPAWN.z, SPAWN.yaw);
   const at = (params.get('at') || '').split(',').map(Number);
   if (at.length >= 2 && at.every(Number.isFinite)) { player.spawn(at[0], at[1], at.length > 2 ? at[2] : SPAWN.yaw); if (at.length > 3) player.pitch = at[3]; }
@@ -120,7 +122,8 @@ async function boot() {
   const scenePassColor = scenePass.getTextureNode('output');
   // Lichtstrahlen: helle Bildpunkte (Sonne, Wolkenränder) werden radial zur Sonne verschmiert -> Strahlen durch Wolkenlücken
   const sunUV = uniform(new THREE.Vector2(.5, .5)), sunW = uniform(0), sunVis = uniform(0), aspectU = uniform(1.6), flareT = uniform(0), thermalU = uniform(0), uwU = uniform(0), uwDepthU = uniform(0);
-  const team = createTeam({ scene, camera, player, net, info: data.info, $, sound, thermalU, sky, cloud: cloudCover, dom: renderer.domElement }); window.__team = team; window.__player = player; window.__cam = camera;
+  const team = createTeam({ scene, camera, player, net, info: data.info, $, sound, thermalU, sky, cloud: cloudCover, dom: renderer.domElement }); window.__team = team;
+  const intro = createIntro({ scene, camera, player, net, info: data.info, sound, sky, cloud: cloudCover, onDone: () => { team.setStarted(true); } }); window.__intro = intro; window.__player = player; window.__cam = camera;
   function raysNode(N) {
     const toSun = sunUV.sub(uv()), jit = interleavedGradientNoise(screenCoordinate);
     let acc = vec3(0, 0, 0);
@@ -202,8 +205,8 @@ async function boot() {
   function frame(now) {
     const dt = Math.min((now - last) / 1000, .05); last = now; timeU.value = now / 1000;
     if (started || TEST) player.update(dt);
-    team.upd(dt, now);
-    { const v = player.view; camera.position.set(v ? v.x : player.x, v ? v.y : (player.camY || player.y), v ? v.z : player.z); } camera.rotation.set(player.pitch, player.yaw, 0);
+    intro.update(dt, now); team.upd(dt, now);
+    { const v = player.view; camera.position.set(v ? v.x : player.x, v ? v.y : (player.camY || player.y), v ? v.z : player.z); } camera.rotation.set(player.pitch, player.yaw, 0); if (player.camQuat) camera.quaternion.copy(player.camQuat);
     sky.dome.position.copy(camera.position); terrain.update(camera.position); flora.update(camera.position, 2);
     updateSunUV();
     uwU.value += ((player.underwater ? 1 : 0) - uwU.value) * Math.min(1, dt * 7); uwDepthU.value = player.underwater ? player.waterLevel - player.camY : 0;
@@ -228,7 +231,8 @@ async function boot() {
   nameIn.addEventListener('click', e => e.stopPropagation()); nameIn.addEventListener('keydown', e => e.stopPropagation());
   $('go').style.visibility = 'visible';
   const start = () => {
-    if (started) return; started = true; team.setStarted(true); net.setName(nameIn.value.trim().slice(0, 16)); sound.start();
+    if (started) return; started = true; net.setName(nameIn.value.trim().slice(0, 16)); sound.start();
+    if (params.has('nointro') || params.has('at')) { eruptU.value = 14; team.setStarted(true); } else intro.play();
     if ($('spot') && $('spot').value === 'falls' && !params.has('at')) { spawnDone = true; player.spawn(-1968 + net.id * 2, 372, -1.2); player.pitch = .08; }
     $('start').style.opacity = 0; setTimeout(() => $('start').remove(), 1400); setTimeout(() => { $('hint').style.opacity = 0; }, 9000);
     try { if (!touch) renderer.domElement.requestPointerLock(); } catch (_) { }
@@ -244,7 +248,8 @@ async function boot() {
     btn.addEventListener('click', () => { list.style.display = list.style.display === 'none' ? 'block' : 'none'; });
     box.append(btn, list); document.body.appendChild(box);
     const showBox = () => { box.style.display = 'block'; }; $('go').addEventListener('click', showBox); if (TEST) showBox(); }
-  if (TEST) { started = true; team.setStarted(true); $('start').style.display = 'none'; }
+  if (TEST && params.has('introtest')) { started = true; intro.play(); $('start').style.display = 'none'; }
+  else if (TEST) { started = true; team.setStarted(true); eruptU.value = 14; $('start').style.display = 'none'; }
 
   // ---------- Test-Werkzeug (Einzelbilder ohne Bildschirm) ----------
   window.__view = (x, z, yaw, pitch, up) => { player.x = x; player.z = z; player.yaw = yaw; player.pitch = pitch || 0; player.y = (up > 0 ? up : heightAt(x, z) + 1.7); player.camY = player.y; camera.position.set(x, player.y, z); camera.rotation.set(player.pitch, yaw, 0); sky.dome.position.copy(camera.position); terrain.update(camera.position); for (let k = 0; k < 60; k++) flora.update(camera.position, 40); for (let k = 0; k < 60; k++) updateSunUV(); player.update(.0001); camera.position.y = player.camY; uwU.value = player.underwater ? 1 : 0; uwDepthU.value = player.underwater ? player.waterLevel - player.camY : 0; fishUpdate(5); };
