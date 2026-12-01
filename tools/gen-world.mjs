@@ -195,7 +195,7 @@ for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
   const x = (i + .5) * CELL - HALF, z = (j + .5) * CELL - HALF; if (x > -1500 || x < -2400 || Math.abs(z - FALLS.z) > 130) continue;
   const xf = frontX(z), west = xf - x; if (west <= -2) continue;
   const dz = Math.abs(z - FALLS.z) + (fbm(z / 40 + 9, 2.5, 3) - .5) * 60, lat = Math.pow(1 - sm(20, 135, dz), 1.3);
-  const talus = .74 * sm(0, 2.2, west) + .26 * sm(9, 11.5, west) + (fbm(x / 9, z / 9, 3) - .5) * .05 * sm(0, 6, west);   // drei Stufen: 13 m, 8 m, 5 m mit Absätzen
+  const talus = sm(0, 1.7, west) + (fbm(x / 9, z / 9, 3) - .5) * .05 * sm(0, 6, west);   // drei Stufen: 13 m, 8 m, 5 m mit Absätzen
   H[j * N + i] -= FALLS.drop * Math.min(1, talus) * lat * (1 - sm(80, 240, west));
 }
 // Bachverlauf (Catmull-Rom, dicht) und Sohle: monoton fallend, folgt der Oberfläche (springt an der Kante)

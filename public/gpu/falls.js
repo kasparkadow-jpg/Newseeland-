@@ -59,21 +59,17 @@ export function createFalls(scene, info, heightTex) {
   // ---- Wasserfall: zwei Schleier, die der Felswand folgen und im Becken eintauchen ----
   let endX = PC.x + 2; { const zz = PC.z; let x = F.x; while (x > PC.x - 12 && heightAt(x, zz) > L + .25) x -= .5; endX = x - 1.4; }   // Wandfuß am Wasser
   const curtain = (hw, zoff, seed, speed) => {
-    const lipP = creek[Math.max(0, lipK - 1)], pos = [], uvs = [], idx = [], bot = L - .55, stepX = .12; let acc = 0, px = 0, py = 0, cnt = 0, py2 = null; const steepArr = [];
-    // Profil der Wand in Strömungsrichtung: der Schleier liegt direkt auf der Oberfläche (leicht davor), von der Kante bis ins Wasser
-    for (let x = lipP[0]; x >= endX - .01; x -= stepX) {
-      const f = (lipP[0] - x) / Math.max(1, lipP[0] - endX), zc = lipP[1] + (PC.z - lipP[1]) * f + zoff;
-      let y = Math.max(heightAt(x, zc) + .1, bot); if (cnt === 0) y = lipP[2] + .62;
-      const xo = x - .28 - .0 * f;   // knapp vor der Wand
-      if (cnt) acc += Math.hypot(xo - px, y - py); px = xo; py = y;
-      const widen = 1 + .22 * f, steepV = Math.min(1, Math.abs(y - (py2 ?? y)) / .25); py2 = y; steepArr.push(steepV, steepV);
-      pos.push(xo, y, zc - hw * widen, xo, y, zc + hw * widen); uvs.push(0, acc);
-      cnt++; if (cnt > 1) { const i = (cnt - 2) * 2; idx.push(i, i + 1, i + 2, i + 1, i + 3, i + 2); }
+    const lipP = creek[Math.max(0, lipK - 1)], pos = [], uvs = [], idx = [], bot = L - .55, zc = PC.z + zoff, top = lipP[2] + .62, n = 60, xv = endX;   // senkrechte Bahn am Wandfuß
+    const surf = (y) => { let x = lipP[0] + 6; while (x > xv - 8 && heightAt(x, zc) > y) x -= .25; return x; };   // Wandoberfläche in Höhe y
+    let acc = 0, px = 0, py = 0; const steepArr = [];
+    for (let i = 0; i <= n; i++) {
+      const s = i / n, y = top - (top - bot) * s, arc = Math.pow(Math.max(0, 1 - s / .12), 2);   // oben kurzer Bogen von der Kante, dann senkrecht
+      let x = xv + (lipP[0] - xv) * arc; x = Math.min(x, surf(y) - .3); if (i === n) x = xv;
+      if (i) acc += Math.hypot(x - px, y - py); px = x; py = y;
+      const widen = 1 + .12 * s; pos.push(x, y, zc - hw * widen, x, y, zc + hw * widen); uvs.push(0, acc, 1, acc); steepArr.push(1, 1);
+      if (i) { const k = (i - 1) * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
     }
-    for (let i = 0; i < uvs.length / 2; i++) { const s = uvs[i * 2 + 1] / (acc || 1); uvs[i * 2 + 1] = s; uvs.splice(i * 2, 1, 0); }
-    // uv: pro Vertexpaar (u=0 links / 1 rechts)
-    const uv2 = []; for (let i = 0; i < pos.length / 6; i++) { const s = uvs[i * 2 + 1]; uv2.push(0, s, 1, s); }
-    uvs.length = 0; uvs.push(...uv2);
+    for (let i = 0; i < uvs.length / 2; i++) uvs[i * 2 + 1] = uvs[i * 2 + 1] / (acc || 1);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); for (let i = 1; i < steepArr.length - 2; i += 2) { const v = Math.max(steepArr[i - 2] ?? 0, steepArr[i], steepArr[i + 2] ?? 0); steepArr[i] = steepArr[i - 1] = v; }
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setAttribute('aSteep', new THREE.Float32BufferAttribute(steepArr, 1)); g.setIndex(idx);
