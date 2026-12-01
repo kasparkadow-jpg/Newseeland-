@@ -14,19 +14,19 @@ const wreckW = (lx, lz) => { const c = Math.cos(CRASH.H), s = Math.sin(CRASH.H);
 const hutW = (lx, lz) => { const c = Math.cos(HUT.yaw), s = Math.sin(HUT.yaw); return [HUT.x + lx * c + lz * s, HUT.z - lx * s + lz * c]; };
 
 const DEF = {
-  key: { en: 'Car key', de: 'Autoschlüssel', ic: '🔑', size: 1, col: 0xe8c13a, at: () => wreckW(4.2, 1.2) },
-  battery: { en: 'Radio battery', de: 'Funk-Batterie', ic: '🔋', size: 1, col: 0x5ab4ff, at: () => wreckW(-3.2, 6) },
-  medkit: { en: 'First-aid kit', de: 'Erste-Hilfe-Tasche', ic: '🩹', size: 2, col: 0xe85a4a, at: () => wreckW(3, 10) },
-  backpack: { en: 'Backpack (+4 slots)', de: 'Rucksack (+4 Plätze)', ic: '🎒', size: 0, col: 0x2f6a8a, at: () => wreckW(-2.6, 3.5) },
-  drone: { en: 'Drone', de: 'Drohne', ic: '🛸', size: 2, col: 0x3a3f46, at: () => wreckW(1.6, 14) },
-  map: { en: 'Hiking map', de: 'Wanderkarte', ic: '🗺️', size: 1, col: 0xe8d8a0, at: () => hutW(-1.7, -1.2) },
-  radio: { en: 'Broken radio', de: 'Funkgerät (kaputt)', ic: '📻', size: 2, col: 0x6a6a6a, at: () => hutW(-1.0, -1.3) },
-  fuel: { en: 'Fuel can', de: 'Benzinkanister', ic: '⛽', size: 2, col: 0xc83a2a, at: () => hutW(2.0, -1.8) },
-  water: { en: 'Water bottle', de: 'Wasserflasche', ic: '💧', size: 1, col: 0x6ab8e8, at: () => hutW(-2.3, -.7) },
-  mask: { en: 'Dust masks', de: 'Staubmasken', ic: '😷', size: 1, col: 0xdddddd, at: () => hutW(-.3, -1.2) },
-  antenna: { en: 'Radio antenna', de: 'Funk-Antenne', ic: '📡', size: 1, col: 0xffd040, at: null, st: 'em' },
-  mic: { en: 'Microphone', de: 'Mikrofon', ic: '🎤', size: 1, col: 0xffd040, at: null, st: 'bl' },
-  accu: { en: 'Radio battery pack', de: 'Funk-Akku', ic: '🔌', size: 1, col: 0xffd040, at: null, st: 'wf' },
+  key: { en: 'Car key', de: 'Autoschlüssel', ic: '🔑', size: 1, col: 0xe8c13a, h: 1.5, at: () => hutW(1.2, -3.5) },
+  battery: { en: 'Radio battery', de: 'Funk-Batterie', ic: '🔋', size: 1, col: 0x5ab4ff, h: 1.5, at: () => hutW(2.4, -3.5) },
+  medkit: { en: 'First-aid kit', de: 'Erste-Hilfe-Tasche', ic: '🩹', size: 2, col: 0xe85a4a, h: 1.5, at: () => hutW(3.6, -3.5) },
+  backpack: { en: 'Backpack (+4 slots)', de: 'Rucksack (+4 Plätze)', ic: '🎒', size: 0, col: 0x2f6a8a, h: 0, at: () => hutW(-4.1, 1.6) },
+  drone: { en: 'Drone', de: 'Drohne', ic: '🛸', size: 2, col: 0x3a3f46, h: 0, at: () => hutW(-2.6, 2.8) },
+  map: { en: 'Hiking map', de: 'Wanderkarte', ic: '🗺️', size: 1, col: 0xe8d8a0, h: .95, at: () => hutW(-2.6, -1.4) },
+  radio: { en: 'Broken radio', de: 'Funkgerät (kaputt)', ic: '📻', size: 2, col: 0x6a6a6a, h: .95, at: () => hutW(-1.4, -1.1) },
+  fuel: { en: 'Fuel can', de: 'Benzinkanister', ic: '⛽', size: 2, col: 0xc83a2a, h: 0, at: () => hutW(3.4, 2.4) },
+  water: { en: 'Water bottle', de: 'Wasserflasche', ic: '💧', size: 1, col: 0x6ab8e8, h: .95, at: () => hutW(-3.2, -.8) },
+  mask: { en: 'Dust masks', de: 'Staubmasken', ic: '😷', size: 1, col: 0xdddddd, h: 1.6, at: () => hutW(-4.6, -2.0) },
+  antenna: { en: 'Radio antenna', de: 'Funk-Antenne', ic: '📡', size: 1, col: 0xffd040, h: 0, at: null, st: 'em' },
+  mic: { en: 'Microphone', de: 'Mikrofon', ic: '🎤', size: 1, col: 0xffd040, h: 0, at: null, st: 'bl' },
+  accu: { en: 'Radio battery pack', de: 'Funk-Akku', ic: '🔌', size: 1, col: 0xffd040, h: 0, at: null, st: 'wf' },
 };
 const RADIO_PARTS = ['radio', 'battery', 'antenna', 'mic', 'accu'];
 
@@ -94,23 +94,61 @@ export function createGame(ctx) {
   const life = createLife({ scene, player, info, net }); life.probe.g.visible = false;
   car.setLights(false);
 
-  // ---------- DOC-Hütte ----------
+  // ---------- DOC-Hütte: große Holzhütte aus Baumstämmen, Satteldach mit Überstand, Veranda-Fenster ----------
+  const HW = 5, HD = 4, LR = .2, DOOR = 1.2, WALL_TOP = 2.9;
   const hut = new THREE.Group(); { const h0 = heightAt(HUT.x, HUT.z); hut.position.set(HUT.x, h0, HUT.z); hut.rotation.y = HUT.yaw;
-    const wood = M(0x8a6a48, { emissive: 0x4a3420 }), green = M(0x3f8a58, { emissive: 0x1a3a26 }), tin = M(0x9aa0a4, { metalness: .5, roughness: .45, emissive: 0x1a1c1e }), floor = M(0x7a6044, { emissive: 0x3a2a1a });
-    const box = (w, h, d, m, x, y, z) => { const o = mesh(new THREE.BoxGeometry(w, h, d), m, x, y, z); hut.add(o); return o; };
-    box(6.4, .3, 5.4, floor, 0, .1, 0);
-    box(6, 2.5, .2, green, 0, 1.35, -2.6); box(.2, 2.5, 5, green, -3, 1.35, 0); box(.2, 2.5, 5, green, 3, 1.35, 0);
-    box(2.3, 2.5, .2, green, -1.85, 1.35, 2.6); box(2.3, 2.5, .2, green, 1.85, 1.35, 2.6); box(1.4, .6, .2, green, 0, 2.3, 2.6);
-    { const r1 = box(6.8, .14, 3.2, tin, 0, 3.0, -1.3); r1.rotation.x = .35; const r2 = box(6.8, .14, 3.2, tin, 0, 3.0, 1.3); r2.rotation.x = -.35; }
-    box(2.0, .09, .9, wood, -1.55, .8, -1.2); for (const x of [-2.4, -.7]) box(.1, .75, .1, wood, x, .45, -1.2);   // Tisch
-    box(1.4, 1.5, .5, wood, 1.6, .85, -2.3);                                                                        // Regal
-    for (const [x, y, z] of [[1.4, .8, -1], [-2.3, 1.0, -2.2]]) box(.5, .02, .5, M(0x333333), x, y, z);
-    { const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#1d4a2e'; x.fillRect(0, 0, 512, 128); x.strokeStyle = '#e9c22a'; x.lineWidth = 6; x.strokeRect(6, 6, 500, 116); x.fillStyle = '#e9c22a'; x.font = 'bold 44px system-ui'; x.textAlign = 'center'; x.fillText('DOC', 256, 66); x.font = '22px system-ui'; x.fillText('Tongariro Hut · Ranger Station', 256, 100); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const sg = mesh(new THREE.PlaneGeometry(2.4, .6), new THREE.MeshStandardNodeMaterial({ map: t, emissive: 0x303030 }), 0, 2.85, 2.72); hut.add(sg); }
-    const lamp = new THREE.PointLight(0xffd8a0, 20, 12); lamp.position.set(0, 2, 0); hut.add(lamp);
+    const logM = M(0x7a5232, { emissive: 0x2a1a0c, roughness: .9 }), logD = M(0x5a3a22, { emissive: 0x1e1208, roughness: .95 }), roofM = M(0x3d4a40, { emissive: 0x111a14, roughness: .8 }), beamM = M(0x8a6a44, { emissive: 0x2a1e10 }), glassM = M(0x203a4a, { roughness: .1, metalness: .3, emissive: 0x0a1a24 }), floorM = M(0x9a7a50, { emissive: 0x3a2a18 }), frameM = M(0xd8d0c0, { emissive: 0x2a2a2a }), plateM = M(0x5a6a7a, { metalness: .5, roughness: .4, emissive: 0x101820 });
+    const box = (w, h, d, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const o = mesh(new THREE.BoxGeometry(w, h, d), m, x, y, z); o.rotation.set(rx, ry, rz); hut.add(o); return o; };
+    // Boden: breite Dielen
+    box(2 * HW + .5, .22, 2 * HD + .5, floorM, 0, .11, 0);
+    for (let k = -HW + .5; k < HW; k += .7) box(.04, .03, 2 * HD + .4, logD, k, .24, 0);
+    // Stämme: horizontal, Stoß an den Ecken versetzt, Tür frei lassen
+    const LOGS = 12, rows = [];
+    for (let r = 0; r < LOGS; r++) { const y = .34 + r * .2 + LR; rows.push(y); }
+    const logRow = (len, y, x, z, along) => { const geo = new THREE.CylinderGeometry(LR, LR * 1.05, len, 9); const o = new THREE.Mesh(geo, (Math.abs(y) % .4 < .2) ? logM : logD); o.position.set(x, y, z); if (along === 'x') o.rotation.z = Math.PI / 2; else o.rotation.x = Math.PI / 2; hut.add(o); };
+    for (const y of rows) {
+      const ex = y > 2.15 ? 0 : 1;   // oberhalb der Tür durchgehend
+      // Rückwand (z = -HD)
+      logRow(2 * HW + .3, y, 0, -HD, 'x');
+      // Seitenwände (x = ±HW)
+      logRow(2 * HD + .3, y, -HW, 0, 'z'); logRow(2 * HD + .3, y, HW, 0, 'z');
+      // Vorderwand: links / rechts mit Tür, darüber durchgehend
+      if (ex) { const L = HW - DOOR; logRow(L + .2, y, -HW + L / 2 - .1, HD, 'x'); logRow(L + .2, y, HW - L / 2 + .1, HD, 'x'); }
+      else logRow(2 * HW + .3, y, 0, HD, 'x');
+    }
+    // Eckpfosten
+    for (const [x, z] of [[-HW, -HD], [HW, -HD], [-HW, HD], [HW, HD]]) box(.42, WALL_TOP + .1, .42, beamM, x, (WALL_TOP + .1) / 2, z);
+    // Türrahmen und Sturz
+    box(.22, 2.1, .3, beamM, -DOOR, 1.05, HD + .02); box(.22, 2.1, .3, beamM, DOOR, 1.05, HD + .02); box(2.7, .3, .32, beamM, 0, 2.25, HD + .02);
+    // Fenster: je zwei an den Seiten, zwei an der Vorderseite
+    for (const sx of [-HW - .03, HW + .03]) { box(.06, 1.1, 1.4, glassM, sx, 1.6, -1); box(.12, 1.25, .1, frameM, sx, 1.6, -1.8); box(.12, 1.25, .1, frameM, sx, 1.6, -.2); }
+    for (const fx of [-3.2, 3.2]) { box(1.5, 1.1, .06, glassM, fx, 1.6, HD + .03); box(1.6, .1, .1, frameM, fx, 2.2, HD + .04); box(1.6, .1, .1, frameM, fx, 1.0, HD + .04); }
+    // Satteldach mit Überstand
+    const ridge = 4.7, eaveZ = HD + 1.0, slope = Math.atan((ridge - WALL_TOP) / eaveZ), depth = Math.hypot(eaveZ, ridge - WALL_TOP);
+    for (const s of [-1, 1]) { const rp = box(2 * HW + 1.8, .16, depth + .1, roofM, 0, (ridge + WALL_TOP) / 2 + .05, s * eaveZ / 2); rp.rotation.x = -s * slope; }
+    // Firstbalken, Sparren, Giebel
+    box(2 * HW + 1.6, .32, .32, beamM, 0, ridge - .08, 0);
+    for (let k = -HW - .6; k <= HW + .6; k += .9) for (const s of [-1, 1]) box(.14, .14, depth + .3, beamM, k, WALL_TOP + .12, s * eaveZ / 2).rotation.x = -s * slope;
+    for (const s of [-1, 1]) { const sh = new THREE.Shape(); sh.moveTo(-HD - .1, WALL_TOP); sh.lineTo(HD + .1, WALL_TOP); sh.lineTo(0, ridge); sh.closePath(); const geo = new THREE.ExtrudeGeometry(sh, { depth: .22, bevelEnabled: false }); geo.rotateY(Math.PI / 2); const m = new THREE.Mesh(geo, logM); m.position.set(s * (HW + .02), 0, 0); hut.add(m); }
+    // Innenraum: Tisch, Regal, Wandhaken, Lampe, Schild
+    const tbl = [-2.2, -1.4]; box(3.2, .1, 1.2, beamM, tbl[0], .9, tbl[1]); for (const [lx, lz] of [[-3.6, -2.0], [-.8, -2.0], [-3.6, -.8], [-.8, -.8]]) box(.1, .9, .1, beamM, lx, .45, lz);
+    box(4.2, .1, .55, beamM, 2.6, 1.5, -HD + .35); box(4.2, .1, .55, beamM, 2.6, 1.05, -HD + .35); for (const x of [.6, 2.6, 4.6]) box(.08, 1.5, .08, beamM, x, .75, -HD + .6);
+    box(.12, .3, .12, plateM, -4.7, 1.6, -2.0);
+    const lamp = new THREE.PointLight(0xffd8a0, 16, 13); lamp.position.set(0, 2.4, 0); hut.add(lamp);
+    { const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#1d4a2e'; x.fillRect(0, 0, 512, 128); x.strokeStyle = '#e9c22a'; x.lineWidth = 6; x.strokeRect(6, 6, 500, 116); x.fillStyle = '#e9c22a'; x.font = 'bold 44px system-ui'; x.textAlign = 'center'; x.fillText('DOC', 256, 66); x.font = '22px system-ui'; x.fillText('Tongariro Ranger Station', 256, 100); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; hut.add(mesh(new THREE.PlaneGeometry(2.6, .65), new THREE.MeshStandardNodeMaterial({ map: t, emissive: 0x303030 }), 0, 2.55, HD + .2)); }
     scene.add(hut);
-    // Kollision: Wände, Tür offen (lokal wie gebaut)
-    for (const [lx, lz, hx, hz] of [[0, -2.6, 3, .15], [-3, 0, .15, 2.5], [3, 0, .15, 2.5], [-1.85, 2.6, 1.15, .15], [1.85, 2.6, 1.15, .15]]) { const [wx, wz] = hutW(lx, lz); addSolid(wx, wz, hx, hz, HUT.yaw); } }
-  // Gelände unter der Hütte: weicher Untergrund (Hütte steht auf der Ebene)
+    // Kollision: vier Wände, Tür frei, Tisch
+    for (const [lx, lz, hx, hz] of [[0, -HD, HW, .25], [-HW, 0, .25, HD], [HW, 0, .25, HD], [-(HW + DOOR) / 2, HD, (HW - DOOR) / 2, .25], [(HW + DOOR) / 2, HD, (HW - DOOR) / 2, .25], [tbl[0], tbl[1], 1.6, .6]]) { const [wx, wz] = hutW(lx, lz); addSolid(wx, wz, hx, hz, HUT.yaw); }
+  }
+  // Carport: Überdachung über dem Start-Auto (Holzpfosten, Wellblechdach)
+  { const CAR = { x: -355, z: -98, yaw: 1.57 }, cp = new THREE.Group(); cp.position.set(CAR.x, heightAt(CAR.x, CAR.z), CAR.z); cp.rotation.y = CAR.yaw; scene.add(cp);
+    const wood = M(0x8a6a44, { emissive: 0x2a1e10 }), tin = M(0x7a8088, { metalness: .5, roughness: .45, emissive: 0x14181c });
+    const cb = (w, h, d, m, x, y, z) => { const o = mesh(new THREE.BoxGeometry(w, h, d), m, x, y, z); cp.add(o); return o; };
+    for (const [x, z] of [[-3.3, -4.4], [3.3, -4.4], [-3.3, 4.4], [3.3, 4.4]]) { cb(.3, 3.2, .3, wood, x, 1.6, z); addSolid(CAR.x + x * Math.cos(CAR.yaw) + z * Math.sin(CAR.yaw), CAR.z - x * Math.sin(CAR.yaw) + z * Math.cos(CAR.yaw), .2, .2, 0); }
+    cb(6.9, .25, .3, wood, 0, 3.2, -4.4); cb(6.9, .25, .3, wood, 0, 3.2, 4.4); for (let x = -3.1; x <= 3.1; x += .8) cb(.14, .14, 9.2, wood, x, 3.35, 0);
+    const rf = cb(7.6, .12, 10.2, tin, 0, 3.5, 0); rf.rotation.x = .04;
+    cb(7.6, .08, .4, wood, 0, 3.55, -5.1);
+  }
 
   // ---------- Gegenstände ----------
   const itemObjs = {}; const lbl = (txt) => { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d'); x.fillStyle = 'rgba(8,10,18,.72)'; x.beginPath(); x.roundRect(4, 8, 248, 48, 22); x.fill(); x.fillStyle = '#fff'; x.font = '600 26px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, 128, 33); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteNodeMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, fog: false })); s.scale.set(2.6, .65, 1); s.renderOrder = 20; return s; };
@@ -273,7 +311,7 @@ export function createGame(ctx) {
   };
 
   // ---------- Update ----------
-  const refresh = () => { for (const [id, o] of Object.entries(itemObjs)) { const g = GS(), gone = g.inv.includes(id) || g.used.includes(id); o.g.visible = !gone; if (!gone) { const [x, z] = itemPos(id); o.g.position.set(x, heightAt(x, z) + (DEF[id].at && DEF[id].at.toString().includes('hutW') ? .1 : 0) + (isTable(id) ? .85 : 0), z); } } if (panel.style.display === 'block') renderPanel(); };
+  const refresh = () => { for (const [id, o] of Object.entries(itemObjs)) { const g = GS(), gone = g.inv.includes(id) || g.used.includes(id); o.g.visible = !gone; if (!gone) { const [x, z] = itemPos(id); o.g.position.set(x, heightAt(x, z) + (g.drops[id] ? .05 : DEF[id].h + .05), z); } } if (panel.style.display === 'block') renderPanel(); };
   const isTable = (id) => ['map', 'radio', 'water', 'mask'].includes(id) && !GS().drops[id];
   net.onGame = () => { refresh(); if (!S.msgSeen.has('g')) S.msgSeen.add('g'); const g = GS(); if (g.heli && !S.msgSeen.has('heli')) { S.msgSeen.add('heli'); toast('🚁 Helicopter in 3 minutes! Go to the green landing zone.', 'Hubschrauber in 3 Minuten! Zum grünen Landeplatz.', 8000); } };
   net.onFull = () => toast('Not enough space! Drop something.', 'Kein Platz mehr, lege etwas ab.');
