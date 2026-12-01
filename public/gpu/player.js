@@ -5,7 +5,7 @@ export class Player {
   constructor(dom, hudHint) {
     this.x = 300; this.z = -330; this.yaw = 0; this.pitch = 0; this.y = 0; this.eye = 1.7; this.bob = 0; this.speed = 0;
     this.keys = {}; this.joy = { id: null, x0: 0, y0: 0, dx: 0, dy: 0 }; this.look = { id: null, x: 0, y: 0 };
-    this.dom = dom; this.locked = false; this.moving = false; this.runFlag = false; this.stepAcc = 0; this.onStep = null; this.mode = 'walk'; this.speedMul = 1; this.ropeBoost = 0; this.freeze = false; this.ic = 0; this.dr = null; this.th = 0; this.view = null;
+    this.dom = dom; this.locked = false; this.moving = false; this.runFlag = false; this.stepAcc = 0; this.onStep = null; this.mode = 'walk'; this.speedMul = 1; this.ropeBoost = 0; this.freeze = false; this.ic = 0; this.dr = null; this.th = 0; this.view = null; this.yawOff = 0;
     this.touch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
     addEventListener('keydown', e => { this.keys[e.code] = true; if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); });
     addEventListener('keyup', e => { this.keys[e.code] = false; });
@@ -29,7 +29,7 @@ export class Player {
   }
   showJoy(on, x = 0, y = 0) { const j = document.getElementById('joy'); if (!j) return; j.style.display = on ? 'block' : 'none'; if (on) { j.style.left = x + 'px'; j.style.top = y + 'px'; this.moveKnob(0, 0); } }
   moveKnob(dx, dy) { const k = document.getElementById('knob'); if (k) k.style.transform = `translate(${dx * 38}px,${dy * 38}px)`; }
-  turn(dx, dy) { if (this.freeze) return; if (this.mode === 'car') { this.pitch = Math.max(-1.0, Math.min(.8, this.pitch - dy)); return; } this.yaw -= dx; this.pitch = Math.max(-1.35, Math.min(1.35, this.pitch - dy)); }
+  turn(dx, dy) { if (this.freeze) return; if (this.mode === 'car') { this.pitch = Math.max(-.9, Math.min(.5, this.pitch - dy)); this.yawOff = Math.max(-2.4, Math.min(2.4, this.yawOff - dx)); return; } this.yaw -= dx; this.pitch = Math.max(-1.35, Math.min(1.35, this.pitch - dy)); }
   spawn(x, z, yaw = 0) { this.x = x; this.z = z; this.yaw = yaw; this.pitch = 0; this.y = heightAt(x, z) + this.eye; }
   update(dt) {
     if (this.mode !== 'walk') { this.moving = false; this.speed = 0; return; }

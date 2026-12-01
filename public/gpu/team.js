@@ -138,6 +138,7 @@ export function createTeam(ctx) {
       if (!car.near(player.x, player.z, 8) && car.meSeat < 0) return toast('Stand next to the car.', 'Stell dich neben das Auto.'), false;
       S.stamina = 100; S.bag = 3; blip(420, .15, 'square', .06); toast('🧳 Trunk opened: water and blankets.', 'Kofferraum: Wasser und Decken – Ausdauer aufgefüllt, Rucksäcke voll.', 3500);
     },
+    droneView() { if (!drone.on) return false; drone.fpv = !drone.fpv; toast(drone.fpv ? '🎥 Drone camera (first person)' : '🛸 Drone in view (third person)', drone.fpv ? 'Kamera der Drohne' : 'Drohne von hinten', 1800); },
     drone() { if (drone.on) drone.stop(); else { if (drone.bat < 8) return toast('Battery too low. Charge at the car.', 'Akku zu leer – am Auto laden.'), false; if (player.mode !== 'walk') return toast('Get out of the car first.', 'Erst aussteigen.'), false; drone.start(); } },
     mark() {
       const r = groundRay(); if (!r) return toast('No ground in sight.', 'Kein Boden im Blick.'), false;
@@ -202,7 +203,7 @@ export function createTeam(ctx) {
   };
   const MENU = {
     car: [{ ic: '🚪', de: 'Ein-/Aussteigen', en: 'Get in / out', fn: A.carToggle }, { ic: '⚡', de: 'Turbo', en: 'Turbo', fn: A.turbo, cd: 14 }, { ic: '📯', de: 'Hupe & Licht', en: 'Horn & lights', fn: A.hornLights }, { ic: '🪢', de: 'Abschleppseil', en: 'Tow rope', fn: A.tow, cd: 8 }, { ic: '🧳', de: 'Kofferraum', en: 'Trunk', fn: A.trunk }],
-    drone: [{ ic: '🛸', de: 'Aufklärung', en: 'Drone / recon', fn: A.drone }, { ic: '📍', de: 'Markieren', en: 'Mark target', fn: A.mark }, { ic: '🌡️', de: 'Thermalkamera', en: 'Thermal cam', fn: A.thermal }, { ic: '📦', de: 'Paket abwerfen', en: 'Drop package', fn: A.dropPkg, cd: 15 }, { ic: '🔋', de: 'Akku', en: 'Battery', fn: A.battery }],
+    drone: [{ ic: '🛸', de: 'Aufklärung', en: 'Drone / recon', fn: A.drone, alt: 'view' }, { ic: '📍', de: 'Markieren', en: 'Mark target', fn: A.mark }, { ic: '🌡️', de: 'Thermalkamera', en: 'Thermal cam', fn: A.thermal }, { ic: '📦', de: 'Paket abwerfen', en: 'Drop package', fn: A.dropPkg, cd: 15 }, { ic: '🔋', de: 'Akku', en: 'Battery', fn: A.battery }],
     bio: [{ ic: '🔍', de: 'Scanner', en: 'Scanner', fn: A.scan }, { ic: '🧪', de: 'Probe', en: 'Sample', fn: A.probe, cd: 4 }, { ic: '🎵', de: 'Tierruf', en: 'Bird call', fn: A.lure, cd: 20 }, { ic: '📷', de: 'Kamera', en: 'Camera', fn: A.camera }, { ic: '📖', de: 'Lexikon', en: 'Lexicon', fn: A.lexicon }],
     guide: [{ ic: '🩹', de: 'Erste Hilfe', en: 'First aid', fn: A.heal, cd: 6 }, { ic: '🧗', de: 'Kletterseil', en: 'Climbing rope', fn: A.rope, cd: 10 }, { ic: '⛈️', de: 'Wetter', en: 'Weather', fn: A.weather }, { ic: '📻', de: 'Funk', en: 'Radio', sub: true }, { ic: '🎒', de: 'Rucksack', en: 'Backpack', fn: A.backpack, cd: 5 }],
   };
@@ -313,12 +314,14 @@ export function createTeam(ctx) {
     if (!S.started || e.repeat) return;
     if (e.code === 'KeyQ') { if (S.menuOpen) return hide(); try { document.exitPointerLock(); } catch (_) { } openRoleMenu(innerWidth / 2, innerHeight / 2); }
     else if (e.code === 'KeyF') A.carToggle();
+    else if (e.code === 'KeyV') A.droneView();
     else if (S.menuOpen && /^Digit[1-5]$/.test(e.code)) { const bs = radial.querySelectorAll('.rbtn'); const b = bs[+e.code.slice(5) - 1]; b && b.click(); }
     else if (e.code === 'Escape' && S.menuOpen) hide();
   });
   // Kontext-Knopf: Ein-/Aussteigen
+  const viewBtn = el('div', 'viewbtn'); viewBtn.style.cssText = 'position:fixed;right:14px;top:50%;z-index:6;padding:10px 14px;border-radius:999px;background:#10141cdd;border:1px solid #ffffff55;color:#fff;font-size:14px;display:none;cursor:pointer'; viewBtn.textContent = '🎥 View'; viewBtn.onclick = () => A.droneView(); viewBtn.addEventListener('pointerdown', e => e.stopPropagation());
   ctxbtn.onclick = () => A.carToggle(); ctxbtn.addEventListener('pointerdown', e => e.stopPropagation());
-  const updateCtx = () => { const seat = car.meSeat; if (seat >= 0) { ctxbtn.style.display = 'block'; ctxbtn.textContent = '🚪 Get out'; } else if (player.mode === 'walk' && car.near(player.x, player.z, 6.5) && S.started) { ctxbtn.style.display = 'block'; ctxbtn.textContent = '🚗 Get in'; } else ctxbtn.style.display = 'none'; };
+  const updateCtx = () => { viewBtn.style.display = drone.on ? 'block' : 'none'; const seat = car.meSeat; if (seat >= 0) { ctxbtn.style.display = 'block'; ctxbtn.textContent = '🚪 Get out'; } else if (player.mode === 'walk' && car.near(player.x, player.z, 6.5) && S.started) { ctxbtn.style.display = 'block'; ctxbtn.textContent = '🚗 Get in'; } else ctxbtn.style.display = 'none'; };
 
   // ---------- Update pro Bild ----------
   let t0 = 0, ctxT = 0, wxF = 0, stateT = 0, thermalChecked = 0, statusT = 0;

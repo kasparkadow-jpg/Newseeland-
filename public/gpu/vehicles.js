@@ -72,7 +72,7 @@ export function createCar(ctx) {
       if (slopeAt(nx, nz) > .75 || inPool(nx, nz, 3) || !inPlay(nx, nz, 10) || (w != null && w - heightAt(nx, nz) > .45)) { st.v = -st.v * .3; ctx.bump && Math.abs(st.v) > 3 && ctx.bump(); }
       else { st.x = nx; st.z = nz; }
       sendT += dt; if (sendT > .1 && online()) { sendT = 0; net.send({ t: 'car', a: 'state', x: Math.round(st.x * 100) / 100, z: Math.round(st.z * 100) / 100, yaw: Math.round(st.yaw * 1000) / 1000, v: Math.round(st.v * 10) / 10 }); }
-      player.yaw = st.yaw;
+      player.yawOff *= Math.max(0, 1 - dt * .7); player.yaw = st.yaw + player.yawOff;
     } else if (online() || true) {
       const k = 1 - Math.exp(-dt * 8); st.x += (nc.x - st.x) * k; st.z += (nc.z - st.z) * k; st.yaw = lerpAng(st.yaw, nc.yaw, k); st.v = nc.v || 0;
       if (nc.driver < 0 && !online()) st.v = 0;
@@ -83,7 +83,13 @@ export function createCar(ctx) {
     st.y += (yy - st.y) * (st.init && st.y ? kk : 1); st.pitch += (Math.atan2(hF - hB, 3.4) - st.pitch) * kk; st.roll += (Math.atan2(hR - hL, 1.9) - st.roll) * kk;
     g.position.set(st.x, st.y, st.z); g.rotation.set(st.pitch, st.yaw, st.roll, 'YXZ');
     wheelRot += st.v * dt / .44; wheels.forEach(w => { w.rotation.x = wheelRot; });
-    if (seat >= 0) { const [x, y, z] = api.seatWorld(seat); player.x = x; player.z = z; player.y = y; player.camY = y; }
+    if (seat >= 0) {
+      const [x, y, z] = api.seatWorld(seat); player.x = x; player.z = z; player.y = y; player.camY = y;
+      // Dritte Person: Kamera hinter und über dem Auto, Blick aufs Auto; Wischen dreht die Kamera um das Auto
+      const cp = Math.cos(player.pitch), fx = -Math.sin(player.yaw) * cp, fy = Math.sin(player.pitch), fz = -Math.cos(player.yaw) * cp, D = 7.5 + Math.abs(st.v) * .08;
+      let cx = st.x - fx * D, cy = st.y + 2.0 - fy * D, cz = st.z - fz * D; cy = Math.max(cy, heightAt(cx, cz) + 1.2);
+      player.view = { x: cx, y: cy, z: cz };
+    } else if (prevSeat < 0 && player.mode === 'walk') player.view = null;
     return seat;
   };
   return api;
@@ -102,10 +108,10 @@ export function createDrone(ctx) {
       const r = mesh(new THREE.CylinderGeometry(.22, .22, .012, 10), M(0xdddddd, { transparent: true, opacity: .45 }), x, .07, z); g.add(r); rot.push(r);
       g.add(mesh(new THREE.SphereGeometry(.03, 6, 4), M(c, { emissive: c }), x, .02, z));
     }
-    g.userData.rot = rot; g.frustumCulled = false; g.visible = false; scene.add(g); return g;
+    g.userData.rot = rot; g.scale.setScalar(2); g.frustumCulled = false; g.visible = false; scene.add(g); return g;
   };
   const mine = body(), others = new Map();
-  const D = { on: false, x: 0, y: 0, z: 0, bat: 100, thermal: false, t: 0 };
+  const D = { on: false, x: 0, y: 0, z: 0, bat: 100, thermal: false, t: 0, fpv: false };
   const groundAt = (x, z) => heightAt(x, z);
   D.start = () => {
     if (D.on) return;
@@ -126,8 +132,12 @@ export function createDrone(ctx) {
       if (!inPlay(D.x, D.z, 20)) { D.x -= vx * sp * dt; D.z -= vz * sp * dt; }
       const gr = groundAt(D.x, D.z); D.y = Math.max(gr + 1.8, Math.min(gr + 130, D.y));
       D.bat -= dt * 1.0; if (D.bat <= 0) { D.bat = 0; D.stop('Akku leer – Drohne ist automatisch gelandet'); }
-      player.view = { x: D.x, y: D.y, z: D.z }; player.dr = [Math.round(D.x * 10) / 10, Math.round(D.y * 10) / 10, Math.round(D.z * 10) / 10];
-      mine.position.set(D.x, D.y, D.z); mine.visible = false;
+      const cp2 = Math.cos(player.pitch), fx = -Math.sin(player.yaw) * cp2, fy = Math.sin(player.pitch), fz = -Math.cos(player.yaw) * cp2;
+      if (D.fpv) player.view = { x: D.x, y: D.y, z: D.z };
+      else { let cx = D.x - fx * 5.5, cy = D.y + .9 - fy * 5.5, cz = D.z - fz * 5.5; cy = Math.max(cy, heightAt(cx, cz) + 1.0); player.view = { x: cx, y: cy, z: cz }; }
+      player.dr = [Math.round(D.x * 10) / 10, Math.round(D.y * 10) / 10, Math.round(D.z * 10) / 10];
+      mine.position.set(D.x, D.y, D.z); mine.rotation.set(Math.max(-.3, Math.min(.3, fw * .25)), player.yaw, -Math.max(-.3, Math.min(.3, sd * .25)), 'YXZ'); mine.visible = !D.fpv;
+      mine.userData.rot.forEach((r, i) => { r.rotation.y = D.t * 45 * (i % 2 ? 1 : -1); });
     } else D.bat = Math.min(100, D.bat + dt * (nearCar ? 6 : .4));
     // andere Drohnen
     for (const [id, o] of net.others) {
