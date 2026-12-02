@@ -102,7 +102,7 @@ async function boot() {
   net.onRoster = () => {
     if (net.full) $('roster').textContent = 'Server voll (4/4) – Einzelspieler';
     else if (!net.ws || net.ws.readyState !== 1) $('roster').textContent = location.protocol === 'file:' ? '' : 'Verbinde …';
-    else $('roster').innerHTML = net.roster.map(p => `<span style="color:${p.color}">●</span> ${p.name.replace(/[<>&]/g, '')}${p.id === net.id ? ' (du)' : ''}`).join('<br>');
+    else $('roster').innerHTML = net.roster.map(p => `<span style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:${p.color}"></span> ${p.name.replace(/[<>&]/g, '')}${p.id === net.id ? ' (du)' : ''}`).join('<br>');
     if (net.id >= 0 && !spawnDone && !params.has('at')) { spawnDone = true; player.x += Math.cos(SPAWN.yaw) * net.id * 2.2; player.z += -Math.sin(SPAWN.yaw) * net.id * 2.2; }
   };
 
@@ -239,15 +239,7 @@ async function boot() {
     last = performance.now(); ft = last; fc = 0;
   };
   $('go').addEventListener('click', start);
-  // Schnellreise: Orte-Menü
-  { const TP = [['Emerald Lakes', 430, -326, 2.83], ['Red Crater', 215, -380, 2.2], ['Blue Lake', 1262, -610, 1.5], ['Central Crater', 715, -360, 0.5], ['South Crater', -395, -140, 2.5], ['Taranaki Falls', -1968, 372, -1.2]];
-    const box = document.createElement('div'); box.style.cssText = 'position:fixed;top:calc(max(12px,env(safe-area-inset-top)) + 54px);right:12px;z-index:6;text-align:right;font:inherit;display:none';
-    const btn = document.createElement('button'); btn.className = 'ui'; btn.textContent = 'Orte ▾'; btn.style.cssText = 'padding:9px 16px;min-height:42px;border-radius:999px;border:1px solid #ffffff55;background:#0007;color:#fff;font:inherit;font-size:15px';
-    const list = document.createElement('div'); list.style.cssText = 'display:none;margin-top:8px;background:#000c;border:1px solid #ffffff44;border-radius:14px;overflow:hidden;min-width:190px';
-    for (const [n, x, z, yaw] of TP) { const it = document.createElement('div'); it.textContent = n; it.style.cssText = 'padding:12px 16px;color:#fff;font-size:15px;border-bottom:1px solid #ffffff22;cursor:pointer;text-align:left'; it.addEventListener('click', () => { player.spawn(x, z, yaw); player.pitch = .05; list.style.display = 'none'; }); list.appendChild(it); }
-    btn.addEventListener('click', () => { list.style.display = list.style.display === 'none' ? 'block' : 'none'; });
-    box.append(btn, list); document.body.appendChild(box);
-    const showBox = () => { box.style.display = 'block'; }; $('go').addEventListener('click', showBox); if (TEST) showBox(); }
+  // (keine Schnellreise: das Rennen soll zu Fuß und mit dem Auto gewonnen werden)
   if (TEST && params.has('introtest')) { started = true; intro.play(); $('start').style.display = 'none'; }
   else if (TEST) { started = true; team.setStarted(true); eruptU.value = 14; $('start').style.display = 'none'; }
 

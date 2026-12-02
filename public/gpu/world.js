@@ -111,6 +111,7 @@ export function waterAt(x, z) {
 
 // Bach, Becken und Ufernässe: hier wachsen keine Pflanzen im Wasser
 export function wetSpot(x, z) {
+  for (const c of clearZones) if (Math.hypot(x - c.x, z - c.z) < c.r) return true;
   if (maskAt(x, z, 2) > .45) return true;
   const F = info && info.falls; if (F && F.pool && Math.hypot(x - F.pool.x, z - F.pool.z) < 21) return true;
   if (info && info.creek) { const C = info.creek; for (let k = 0; k < C.length; k++) { const dx = x - C[k][0]; if (dx > 7 || dx < -7) continue; if (Math.hypot(dx, z - C[k][1]) < 6.5) return true; } }
@@ -126,3 +127,7 @@ export function inSolid(x, z, r = .4) {
   for (const b of solids) { const dx = x - b.x, dz = z - b.z, lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c; if (Math.abs(lx) < b.hx + r && Math.abs(lz) < b.hz + r) return true; }
   return false;
 }
+
+// Freigehaltene Flächen (kein Gras/Büsche): Hütte, Carport
+export const clearZones = [];
+export function addClear(x, z, r) { clearZones.push({ x, z, r }); }

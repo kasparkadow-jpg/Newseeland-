@@ -1,10 +1,11 @@
 // Spielablauf: 15 Minuten, gemeinsames Inventar (10 Plätze), DOC-Hütte, Auto-Schlüssel, Funk bauen, Hubschrauber, zwei Enden
 import * as THREE from 'three/webgpu';
 import { Fn, vec3, vec4, float, mix, smoothstep, clamp, fract, sin, uv, length, instancedBufferAttribute } from 'three/tsl';
-import { heightAt, slopeAt, inPool, rng, addSolid } from './world.js';
+import { heightAt, slopeAt, inPool, rng, addSolid, addClear } from './world.js';
 import { CRASH } from './wreck.js';
 import { timeU } from './sky.js';
 import { createCar, createDrone, createLife } from './vehicles.js';
+import { build3d, icon } from './items3d.js';
 
 const M = (c, o = {}) => new THREE.MeshStandardNodeMaterial({ color: c, roughness: .7, ...o });
 const mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); return o; };
@@ -14,19 +15,19 @@ const wreckW = (lx, lz) => { const c = Math.cos(CRASH.H), s = Math.sin(CRASH.H);
 const hutW = (lx, lz) => { const c = Math.cos(HUT.yaw), s = Math.sin(HUT.yaw); return [HUT.x + lx * c + lz * s, HUT.z - lx * s + lz * c]; };
 
 const DEF = {
-  key: { en: 'Car key', de: 'Autoschlüssel', ic: '🔑', size: 1, col: 0xe8c13a, h: 1.5, at: () => hutW(1.2, -3.5) },
-  battery: { en: 'Radio battery', de: 'Funk-Batterie', ic: '🔋', size: 1, col: 0x5ab4ff, h: 1.5, at: () => hutW(2.4, -3.5) },
-  medkit: { en: 'First-aid kit', de: 'Erste-Hilfe-Tasche', ic: '🩹', size: 2, col: 0xe85a4a, h: 1.5, at: () => hutW(3.6, -3.5) },
-  backpack: { en: 'Backpack (+4 slots)', de: 'Rucksack (+4 Plätze)', ic: '🎒', size: 0, col: 0x2f6a8a, h: 0, at: () => hutW(-4.1, 1.6) },
-  drone: { en: 'Drone', de: 'Drohne', ic: '🛸', size: 2, col: 0x3a3f46, h: 0, at: () => hutW(-2.6, 2.8) },
-  map: { en: 'Hiking map', de: 'Wanderkarte', ic: '🗺️', size: 1, col: 0xe8d8a0, h: .95, at: () => hutW(-2.6, -1.4) },
-  radio: { en: 'Broken radio', de: 'Funkgerät (kaputt)', ic: '📻', size: 2, col: 0x6a6a6a, h: .95, at: () => hutW(-1.4, -1.1) },
-  fuel: { en: 'Fuel can', de: 'Benzinkanister', ic: '⛽', size: 2, col: 0xc83a2a, h: 0, at: () => hutW(3.4, 2.4) },
-  water: { en: 'Water bottle', de: 'Wasserflasche', ic: '💧', size: 1, col: 0x6ab8e8, h: .95, at: () => hutW(-3.2, -.8) },
-  mask: { en: 'Dust masks', de: 'Staubmasken', ic: '😷', size: 1, col: 0xdddddd, h: 1.6, at: () => hutW(-4.6, -2.0) },
-  antenna: { en: 'Radio antenna', de: 'Funk-Antenne', ic: '📡', size: 1, col: 0xffd040, h: 0, at: null, st: 'em' },
-  mic: { en: 'Microphone', de: 'Mikrofon', ic: '🎤', size: 1, col: 0xffd040, h: 0, at: null, st: 'bl' },
-  accu: { en: 'Radio battery pack', de: 'Funk-Akku', ic: '🔌', size: 1, col: 0xffd040, h: 0, at: null, st: 'wf' },
+  key: { en: 'Car key', de: 'Autoschlüssel', size: 1, col: 0xe8c13a, h: 1.5, at: () => hutW(1.2, -3.5) },
+  battery: { en: 'Radio battery', de: 'Funk-Batterie', size: 1, col: 0x5ab4ff, h: 1.5, at: () => hutW(2.4, -3.5) },
+  medkit: { en: 'First-aid kit', de: 'Erste-Hilfe-Tasche', size: 2, col: 0xe85a4a, h: 1.5, at: () => hutW(3.6, -3.5) },
+  backpack: { en: 'Backpack (+4 slots)', de: 'Rucksack (+4 Plätze)', size: 0, col: 0x2f6a8a, h: 0, at: () => hutW(-4.1, 1.6) },
+  drone: { en: 'Drone', de: 'Drohne', size: 2, col: 0x3a3f46, h: 0, at: () => hutW(-2.6, 2.8) },
+  map: { en: 'Hiking map', de: 'Wanderkarte', size: 1, col: 0xe8d8a0, h: .95, at: () => hutW(-2.6, -1.4) },
+  radio: { en: 'Broken radio', de: 'Funkgerät (kaputt)', size: 2, col: 0x6a6a6a, h: .95, at: () => hutW(-1.4, -1.1) },
+  fuel: { en: 'Fuel can', de: 'Benzinkanister', size: 2, col: 0xc83a2a, h: 0, at: () => hutW(3.4, 2.4) },
+  water: { en: 'Water bottle', de: 'Wasserflasche', size: 1, col: 0x6ab8e8, h: .95, at: () => hutW(-3.2, -.8) },
+  mask: { en: 'Dust masks', de: 'Staubmasken', size: 1, col: 0xdddddd, h: 1.6, at: () => hutW(-4.6, -2.0) },
+  antenna: { en: 'Radio antenna', de: 'Funk-Antenne', size: 1, col: 0xffd040, h: 0, at: null, st: 'em' },
+  mic: { en: 'Microphone', de: 'Mikrofon', size: 1, col: 0xffd040, h: 0, at: null, st: 'bl' },
+  accu: { en: 'Radio battery pack', de: 'Funk-Akku', size: 1, col: 0xffd040, h: 0, at: null, st: 'wf' },
 };
 const RADIO_PARTS = ['radio', 'battery', 'antenna', 'mic', 'accu'];
 
@@ -79,7 +80,7 @@ export function createGame(ctx) {
   document.head.appendChild(css);
   const el = (tag, id) => { const e = document.createElement(tag); e.id = id; document.body.appendChild(e); return e; };
   const clock = el('div', 'clock'), hpbar = el('div', 'hpbar'), invbtn = el('div', 'invbtn'), panel = el('div', 'panel'), ctxA = el('div', 'ctxA'), ctxB = el('div', 'ctxB'), gtoast = el('div', 'gtoast'), mini = el('canvas', 'mini'), redv = el('div', 'redv'), hit = el('div', 'hit'), endv = el('div', 'endv'), j2 = el('div', 'joy2'), viewBtn = el('div', 'viewbtn');
-  mini.width = mini.height = 280; hpbar.innerHTML = '<i></i>'; viewBtn.textContent = '🎥 View'; j2.innerHTML = '<div id="knob2"></div><b style="position:absolute;left:0;right:0;top:-22px;text-align:center;font-size:12px;color:#fff;opacity:.8">▲ Höhe</b>';
+  mini.width = mini.height = 280; hpbar.innerHTML = '<i></i>'; viewBtn.textContent = 'Camera'; j2.innerHTML = '<div id="knob2"></div><b style="position:absolute;left:0;right:0;top:-22px;text-align:center;font-size:12px;color:#fff;opacity:.8">Höhe</b>';
   for (const e of [clock, hpbar, invbtn, mini]) e.style.display = 'none';
   for (const e of [ctxA, ctxB, panel, endv]) e.addEventListener('pointerdown', ev => ev.stopPropagation());
   invbtn.addEventListener('pointerdown', ev => ev.stopPropagation()); viewBtn.addEventListener('pointerdown', ev => ev.stopPropagation());
@@ -136,12 +137,12 @@ export function createGame(ctx) {
     box(.12, .3, .12, plateM, -4.7, 1.6, -2.0);
     const lamp = new THREE.PointLight(0xffd8a0, 16, 13); lamp.position.set(0, 2.4, 0); hut.add(lamp);
     { const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#1d4a2e'; x.fillRect(0, 0, 512, 128); x.strokeStyle = '#e9c22a'; x.lineWidth = 6; x.strokeRect(6, 6, 500, 116); x.fillStyle = '#e9c22a'; x.font = 'bold 44px system-ui'; x.textAlign = 'center'; x.fillText('DOC', 256, 66); x.font = '22px system-ui'; x.fillText('Tongariro Ranger Station', 256, 100); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; hut.add(mesh(new THREE.PlaneGeometry(2.6, .65), new THREE.MeshStandardNodeMaterial({ map: t, emissive: 0x303030 }), 0, 2.55, HD + .2)); }
-    scene.add(hut);
+    scene.add(hut); addClear(HUT.x, HUT.z, 9.5);
     // Kollision: vier Wände, Tür frei, Tisch
     for (const [lx, lz, hx, hz] of [[0, -HD, HW, .25], [-HW, 0, .25, HD], [HW, 0, .25, HD], [-(HW + DOOR) / 2, HD, (HW - DOOR) / 2, .25], [(HW + DOOR) / 2, HD, (HW - DOOR) / 2, .25], [tbl[0], tbl[1], 1.6, .6]]) { const [wx, wz] = hutW(lx, lz); addSolid(wx, wz, hx, hz, HUT.yaw); }
   }
   // Carport: Überdachung über dem Start-Auto (Holzpfosten, Wellblechdach)
-  { const CAR = { x: -355, z: -98, yaw: 1.57 }, cp = new THREE.Group(); cp.position.set(CAR.x, heightAt(CAR.x, CAR.z), CAR.z); cp.rotation.y = CAR.yaw; scene.add(cp);
+  { const CAR = { x: -355, z: -98, yaw: 1.57 }, cp = new THREE.Group(); addClear(CAR.x, CAR.z, 7); cp.position.set(CAR.x, heightAt(CAR.x, CAR.z), CAR.z); cp.rotation.y = CAR.yaw; scene.add(cp);
     const wood = M(0x8a6a44, { emissive: 0x2a1e10 }), tin = M(0x7a8088, { metalness: .5, roughness: .45, emissive: 0x14181c });
     const cb = (w, h, d, m, x, y, z) => { const o = mesh(new THREE.BoxGeometry(w, h, d), m, x, y, z); cp.add(o); return o; };
     for (const [x, z] of [[-3.3, -4.4], [3.3, -4.4], [-3.3, 4.4], [3.3, 4.4]]) { cb(.3, 3.2, .3, wood, x, 1.6, z); addSolid(CAR.x + x * Math.cos(CAR.yaw) + z * Math.sin(CAR.yaw), CAR.z - x * Math.sin(CAR.yaw) + z * Math.cos(CAR.yaw), .2, .2, 0); }
@@ -153,11 +154,11 @@ export function createGame(ctx) {
   // ---------- Gegenstände ----------
   const itemObjs = {}; const lbl = (txt) => { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d'); x.fillStyle = 'rgba(8,10,18,.72)'; x.beginPath(); x.roundRect(4, 8, 248, 48, 22); x.fill(); x.fillStyle = '#fff'; x.font = '600 26px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, 128, 33); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteNodeMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, fog: false })); s.scale.set(2.6, .65, 1); s.renderOrder = 20; return s; };
   const stationPos = { em: () => { const r = info.roads[0]; const p = r[r.length - 3]; return [p[0] + 5, p[1] + 3]; }, bl: () => { const r = info.roads[1]; const p = r[r.length - 4]; return [p[0] + 4, p[1] + 4]; }, wf: () => { return [-1802, 541]; } };
-  const beamMat = new THREE.MeshBasicNodeMaterial({ color: 0xffe080, transparent: true, opacity: .22, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const beamMat = new THREE.MeshBasicNodeMaterial({ color: 0xffe080, transparent: true, opacity: .1, depthWrite: false, side: THREE.DoubleSide, fog: false });
   for (const [id, d] of Object.entries(DEF)) {
-    const g = new THREE.Group(), b = mesh(new THREE.BoxGeometry(.5, .35, .4), M(d.col, { emissive: new THREE.Color(d.col).multiplyScalar(.45).getHex(), roughness: .5 }), 0, .2, 0); g.add(b);
-    const beam = mesh(new THREE.CylinderGeometry(.18, .18, 22, 8, 1, true), beamMat, 0, 11, 0); g.add(beam); const lb = lbl(d.ic + ' ' + d.en); lb.position.y = 1.15; g.add(lb);
-    g.frustumCulled = false; scene.add(g); itemObjs[id] = { g, b, pos: null, d };
+    const g = new THREE.Group(), model = build3d(id); model.scale.setScalar((d.st ? 2.0 : 1.5) * (id === 'map' ? 1.7 : id === 'key' ? 1.4 : 1)); g.add(model);
+    const bh = d.st ? 24 : 2.6, beam = mesh(new THREE.CylinderGeometry(.14, .14, bh, 8, 1, true), beamMat, 0, bh / 2, 0); g.add(beam); const lb = lbl(d.en); lb.position.y = (d.st ? 1.7 : .95) + .55; g.add(lb);
+    g.frustumCulled = false; scene.add(g); itemObjs[id] = { g, b: model, lb, pos: null, d };
   }
   const itemPos = (id) => { const g = GS(), dr = g.drops[id]; if (dr) return dr; const d = DEF[id]; if (d.at) return d.at(); return stationPos[d.st](); };
   const stationProps = () => {   // je ein kleines Gebäude neben dem Fundort (Tür zum Fundort gerichtet)
@@ -196,14 +197,14 @@ export function createGame(ctx) {
   // ---------- Inventar-Fenster ----------
   let sel = null;
   const renderPanel = () => {
-    const g = GS(), c = cap(), used = sizeUsed(); let h = `<h3>🎒 Shared inventory · Gemeinsames Inventar <span style="float:right;opacity:.7">${used}/${c}</span></h3><div id="slots">`;
+    const g = GS(), c = cap(), used = sizeUsed(); let h = `<h3>Shared inventory · Gemeinsames Inventar <span style="float:right;opacity:.7">${used}/${c}</span></h3><div id="slots">`;
     const cells = []; for (const id of g.inv) { const sz = DEF[id].size; if (sz === 0) { continue; } for (let k = 0; k < sz; k++) cells.push({ id, first: k === 0 }); }
-    for (let i = 0; i < c; i++) { const cl = cells[i]; h += cl ? (cl.first ? `<div class="slot full" data-id="${cl.id}" style="${sel === cl.id ? 'outline:2px solid #fff' : ''}"><i>${DEF[cl.id].ic}</i>${DEF[cl.id].de}</div>` : `<div class="slot full" data-id="${cl.id}" style="opacity:.55"><i>·</i>${DEF[cl.id].de}</div>`) : '<div class="slot"></div>'; }
+    for (let i = 0; i < c; i++) { const cl = cells[i]; h += cl ? (cl.first ? `<div class="slot full" data-id="${cl.id}" style="${sel === cl.id ? 'outline:2px solid #fff' : ''}"><i>${icon(cl.id, 34)}</i>${DEF[cl.id].de}</div>` : `<div class="slot full" data-id="${cl.id}" style="opacity:.55"><i>${icon(cl.id, 20)}</i>${DEF[cl.id].de}</div>`) : '<div class="slot"></div>'; }
     h += '</div>';
-    if (g.inv.includes('backpack')) h += `<p style="font-size:12px;opacity:.7;margin:6px 0 0">🎒 Rucksack: +4 Plätze</p>`;
+    if (g.inv.includes('backpack')) h += `<p style="font-size:12px;opacity:.7;margin:6px 0 0">Rucksack: +4 Plätze</p>`;
     h += '<div class="acts">';
-    if (sel && g.inv.includes(sel)) { h += `<span style="align-self:center">${DEF[sel].ic} ${DEF[sel].en}</span><button id="bUse">Benutzen · Use</button><button class="g" id="bDrop">Ablegen · Drop</button>`; }
-    h += '<button class="g" id="bClose" style="margin-left:auto">✕</button></div>'; panel.innerHTML = h;
+    if (sel && g.inv.includes(sel)) { h += `<span style="align-self:center">${icon(sel, 24)} ${DEF[sel].en}</span><button id="bUse">Benutzen · Use</button><button class="g" id="bDrop">Ablegen · Drop</button>`; }
+    h += '<button class="g" id="bClose" style="margin-left:auto">Schließen · Close</button></div>'; panel.innerHTML = h;
     panel.querySelectorAll('.slot.full').forEach(e => e.onclick = () => { sel = e.dataset.id; renderPanel(); });
     const u = panel.querySelector('#bUse'); if (u) u.onclick = () => { useItem(sel); renderPanel(); };
     const d = panel.querySelector('#bDrop'); if (d) d.onclick = () => { send({ a: 'drop', id: sel, x: player.x, z: player.z }); sel = null; toast('Item dropped here.', 'Hier abgelegt.', 2000); setTimeout(renderPanel, 150); };
@@ -212,8 +213,8 @@ export function createGame(ctx) {
   invbtn.onclick = () => { panel.style.display = panel.style.display === 'block' ? 'none' : 'block'; sel = null; renderPanel(); };
   const useItem = (id) => {
     if (id === 'drone') { if (drone.on) drone.stop(); else if (S.dead) { } else if (player.mode !== 'walk') toast('Get out of the car first.', 'Erst aussteigen.'); else if (drone.bat < 8) toast('Drone battery empty. Charge at the car.', 'Akku leer, am Auto laden.'); else { panel.style.display = 'none'; drone.start(); } }
-    else if (id === 'medkit') { if (S.medUsed) toast('You already used the kit.', 'Du hast die Tasche schon benutzt.'); else { S.medUsed = true; S.hp = Math.min(100, S.hp + 60); toast('🩹 +60 health', '', 2000); blip(520, .3, 'sine', .1, 780); } }
-    else if (id === 'water') { if (S.waterCd > 0) toast('Not thirsty yet.', 'Noch nicht durstig.'); else { S.hp = Math.min(100, S.hp + 12); S.waterCd = 15; toast('💧 +12 health', '', 1500); } }
+    else if (id === 'medkit') { if (S.medUsed) toast('You already used the kit.', 'Du hast die Tasche schon benutzt.'); else { S.medUsed = true; S.hp = Math.min(100, S.hp + 60); toast('+60 health', '', 2000); blip(520, .3, 'sine', .1, 780); } }
+    else if (id === 'water') { if (S.waterCd > 0) toast('Not thirsty yet.', 'Noch nicht durstig.'); else { S.hp = Math.min(100, S.hp + 12); S.waterCd = 15; toast('+12 health', '', 1500); } }
     else if (id === 'map') toast('The map shows roads, lakes and cars (bottom right).', 'Die Karte zeigt Straßen und Seen unten rechts.');
     else if (id === 'mask') toast('Dust masks protect the whole team from ash.', 'Staubmasken schützen alle vor Asche.');
     else if (['key', 'fuel'].includes(id)) toast('Use key and fuel at the car.', 'Schlüssel und Benzin am Auto benutzen.');
@@ -229,11 +230,11 @@ export function createGame(ctx) {
     const walking = player.mode === 'walk';
     let best = null, bd = 3.6; if (walking) for (const [id, o] of Object.entries(itemObjs)) { if (!o.g.visible) continue; const d = Math.hypot(o.g.position.x - player.x, o.g.position.z - player.z); if (d < bd) { bd = d; best = id; } }
     const hs = heliState();
-    if (best) ctxActionA = { t: `✋ Pick up: ${DEF[best].ic} ${DEF[best].en}`, f: () => send({ a: 'pick', id: best }) };
-    else if (walking && hs && hs.landed && near(hs.x, hs.z, 12)) ctxActionA = { t: '🚁 Board the helicopter', f: () => { send({ a: 'board' }); } };
-    else if (!g.carOn && walking && car.near(player.x, player.z, 6.5)) ctxActionA = g.inv.includes('key') && g.inv.includes('fuel') ? { t: '🔑 Fill up and start the car', f: () => send({ a: 'startcar' }) } : { t: '🚗 Car: needs key + fuel', f: () => toast('The car needs the key (wreck) and fuel (hut).', 'Das Auto braucht den Schlüssel (Wrack) und Benzin (Hütte).') };
-    else if (g.carOn && (car.meSeat >= 0 || (walking && car.near(player.x, player.z, 6.5)))) ctxActionA = { t: car.meSeat >= 0 ? '🚪 Get out' : '🚗 Get in', f: () => { const r = car.toggle(); if (r === 'far') toast('Too far from the car.', 'Zu weit vom Auto.'); } };
-    if (!g.heli && g.carOn && car.near(player.x, player.z, 12) && RADIO_PARTS.every(id => g.inv.includes(id)) && walking) ctxActionB = { t: '📻 Build radio and call for help', f: () => buildRadio() };
+    if (best) ctxActionA = { t: `Pick up: ${DEF[best].en}`, f: () => send({ a: 'pick', id: best }) };
+    else if (walking && hs && hs.landed && near(hs.x, hs.z, 12)) ctxActionA = { t: 'Board the helicopter', f: () => { send({ a: 'board' }); } };
+    else if (!g.carOn && walking && car.near(player.x, player.z, 6.5)) ctxActionA = g.inv.includes('key') && g.inv.includes('fuel') ? { t: 'Fill up and start the car', f: () => send({ a: 'startcar' }) } : { t: 'Car: needs key + fuel', f: () => toast('The car needs the key (wreck) and fuel (hut).', 'Das Auto braucht den Schlüssel (Wrack) und Benzin (Hütte).') };
+    else if (g.carOn && (car.meSeat >= 0 || (walking && car.near(player.x, player.z, 6.5)))) ctxActionA = { t: car.meSeat >= 0 ? 'Get out' : 'Get in', f: () => { const r = car.toggle(); if (r === 'far') toast('Too far from the car.', 'Zu weit vom Auto.'); } };
+    if (!g.heli && g.carOn && car.near(player.x, player.z, 12) && RADIO_PARTS.every(id => g.inv.includes(id)) && walking) ctxActionB = { t: 'Build radio and call for help', f: () => buildRadio() };
     ctxA.style.display = ctxActionA ? 'block' : 'none'; if (ctxActionA) ctxA.textContent = ctxActionA.t; ctxB.style.display = ctxActionB ? 'block' : 'none'; if (ctxActionB) ctxB.textContent = ctxActionB.t;
   };
   ctxA.onclick = () => ctxActionA && ctxActionA.f(); ctxB.onclick = () => ctxActionB && ctxActionB.f();
@@ -242,7 +243,7 @@ export function createGame(ctx) {
     // Landeplatz: flachste Stelle 20–35 m neben dem Auto
     let best = null, bs = 9; for (let a = 0; a < 6.28; a += .35) for (const r of [70, 85]) { const x = car.st.x + Math.cos(a) * r, z = car.st.z + Math.sin(a) * r; if (Math.hypot(x - HUT.x, z - HUT.z) < 45 || Math.hypot(x - CRASH.x, z - CRASH.z) < 25) continue; const s = slopeAt(x, z) + (inPool(x, z, 12) ? 5 : 0); if (s < bs) { bs = s; best = [x, z]; } }
     if (!best) best = [car.st.x + 75, car.st.z];
-    send({ a: 'build', x: best[0], z: best[1] }); toast('📻 Radio fixed! Mayday sent.', 'Funk repariert, Notruf gesendet.'); speak('Mayday, mayday. This is Tongariro. Request immediate rescue.'); setTimeout(() => speak('Rescue helicopter is on its way. Three minutes. Go to the landing zone.'), 5500);
+    send({ a: 'build', x: best[0], z: best[1] }); toast('Radio fixed! Mayday sent.', 'Funk repariert, Notruf gesendet.'); speak('Mayday, mayday. This is Tongariro. Request immediate rescue.'); setTimeout(() => speak('Rescue helicopter is on its way. Three minutes. Go to the landing zone.'), 5500);
   };
   addEventListener('keydown', (e) => { if (!S.started || e.repeat) return; if (e.code === 'KeyE') ctxActionA && ctxActionA.f(); else if (e.code === 'KeyR') ctxActionB && ctxActionB.f(); else if (e.code === 'KeyI') invbtn.click(); else if (e.code === 'KeyV' && drone.on) drone.fpv = !drone.fpv; else if (e.code === 'KeyF') { const r = GS().carOn && car.toggle(); } });
   viewBtn.onclick = () => { drone.fpv = !drone.fpv; };
@@ -254,7 +255,7 @@ export function createGame(ctx) {
   const damage = (n, why) => { if (S.dead || S.inHeli) return; S.hp -= n; hit.style.transition = 'none'; hit.style.opacity = Math.min(.6, n / 80); requestAnimationFrame(() => { hit.style.transition = 'opacity .5s'; hit.style.opacity = 0; }); if (S.hp <= 0) die(why); };
   const die = (why) => {
     S.dead = true; S.hp = 0; send({ a: 'dead' }); if (drone.on) drone.stop(); if (car.meSeat >= 0) car.request('leave'); player.mode = 'ghost'; player.ic = 1; S.gx = player.x; S.gy = (player.camY || player.y) + 6; S.gz = player.z; blip(120, .8, 'sawtooth', .15, 40);
-    toast('☠ You died. You are now a ghost.', 'Du bist gestorben und schwebst jetzt als Geist. Hilf dem Team beim Suchen.', 9000);
+    toast('You died. You are now a ghost.', 'Du bist gestorben und schwebst jetzt als Geist. Hilf dem Team beim Suchen.', 9000);
   };
   const phase = (dt) => {
     const e = elapsed(), g = GS(); if (g.phase !== 'play') return;
@@ -266,7 +267,7 @@ export function createGame(ctx) {
     if (e > 540) player.speedMul = .85; else player.speedMul = 1;
     if (e > 720 && !S.dead && outside) damage(dt * (g.inv.includes('mask') ? .45 : 1.6), 'ash');
     if (e > 870 && !S.dead && !S.inHeli) damage(dt * 28, 'wave');
-    if (e > 870 && !S.msgSeen.has('wave')) { S.msgSeen.add('wave'); toast('☁ THE ASH CLOUD IS HERE!', 'Die Aschewolke ist da! Nur der Hubschrauber rettet noch.', 8000); speak('The ash cloud is here!'); boom(1, 150); }
+    if (e > 870 && !S.msgSeen.has('wave')) { S.msgSeen.add('wave'); toast('THE ASH CLOUD IS HERE!', 'Die Aschewolke ist da! Nur der Hubschrauber rettet noch.', 8000); speak('The ash cloud is here!'); boom(1, 150); }
     for (const [t, en, de] of [[180, 'The ash cloud is growing.', 'Die Aschewolke wächst.'], [360, 'Lava bombs are falling! Watch the red circles.', 'Lavabrocken fallen! Achtet auf die roten Kreise.'], [540, 'The air is getting thick. Move faster!', 'Die Luft wird dick. Beeilt euch!'], [720, 'Ash burns. Put on masks or hurry!', 'Die Asche verbrennt. Staubmasken oder schnell weg!']]) if (e > t && !S.msgSeen.has('p' + t)) { S.msgSeen.add('p' + t); toast(en, de, 6000); speak(en); }
     // Bomben
     if (e > 360 && !S.dead && !S.inHeli) { S.bombT -= dt; if (S.bombT <= 0) { S.bombT = Math.max(3.5, 11 - e / 100) * (.7 + Math.random() * .6); const a = Math.random() * 6.28, r = 12 + Math.random() * 55, bx = player.x + Math.cos(a) * r, bz = player.z + Math.sin(a) * r; const ring = new THREE.Mesh(bombGeo, bombMat); ring.rotation.x = -Math.PI / 2; ring.position.set(bx, heightAt(bx, bz) + .2, bz); scene.add(ring); S.bombs.push({ x: bx, z: bz, t: 2.6, ring }); blip(220, .5, 'sawtooth', .06, 90); } }
@@ -292,10 +293,15 @@ export function createGame(ctx) {
     c.strokeStyle = '#d8c8a0cc'; c.lineWidth = 4; for (const rd of (info.roads || [])) { c.beginPath(); rd.forEach((p, i) => { const [x, y] = P(p[0], p[1]); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke(); }
     c.fillStyle = '#3aa0e866'; for (const p of info.pools) { const [x, y] = P(p.x, p.z); c.beginPath(); c.arc(x, y, Math.max(3, p.a * sc), 0, 7); c.fill(); } { const b = info.blueLake, [bx, by] = P(b.x, b.z); c.beginPath(); c.arc(bx, by, b.r * sc, 0, 7); c.fill(); const [fx, fy] = P(info.falls.pool.x, info.falls.pool.z); c.beginPath(); c.arc(fx, fy, 5, 0, 7); c.fill(); }
     // Hütte, Wrack, Landeplatz, Stationen (nur nach Fund bekannt: Wrack/Hütte immer)
-    const mk = (x, z, col, txt) => { const [px, py] = P(x, z); c.fillStyle = col; c.beginPath(); c.arc(px, py, 6, 0, 7); c.fill(); c.fillStyle = '#fff'; c.font = '13px sans-serif'; c.textAlign = 'center'; c.fillText(txt, px, py - 9); };
-    mk(CRASH.x, CRASH.z, '#a05030', '✈'); mk(HUT.x, HUT.z, '#2b5a3a', '⌂');
-    for (const st of ['em', 'bl', 'wf']) { const [x, z] = stationPos[st](); const id = st === 'em' ? 'antenna' : st === 'bl' ? 'mic' : 'accu'; if (!has(id) && !GS().used.includes(id)) mk(x, z, '#e8c13a', '❓'); }
-    const hs = heliState(); if (hs) mk(hs.x, hs.z, '#4ade80', '🚁');
+    const mk = (x, z, col, kind) => { const [px, py] = P(x, z); c.save(); c.translate(px, py); c.rotate(-player.yaw); c.fillStyle = col; c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath();
+      if (kind === 'plane') { c.moveTo(0, -9); c.lineTo(3, -2); c.lineTo(10, 3); c.lineTo(3, 3); c.lineTo(2, 8); c.lineTo(-2, 8); c.lineTo(-3, 3); c.lineTo(-10, 3); c.lineTo(-3, -2); c.closePath(); }
+      else if (kind === 'hut') { c.moveTo(-8, 2); c.lineTo(0, -7); c.lineTo(8, 2); c.lineTo(6, 2); c.lineTo(6, 8); c.lineTo(-6, 8); c.lineTo(-6, 2); c.closePath(); }
+      else if (kind === 'heli') { c.arc(0, 0, 6, 0, 7); c.moveTo(-11, -2); c.lineTo(11, -2); c.moveTo(0, 6); c.lineTo(0, 12); }
+      else { c.arc(0, 0, 6, 0, 7); }
+      c.fill(); c.stroke(); if (kind === 'q') { c.fillStyle = '#222'; c.font = 'bold 10px sans-serif'; c.textAlign = 'center'; c.fillText('?', 0, 4); } c.restore(); };
+    mk(CRASH.x, CRASH.z, '#a05030', 'plane'); mk(HUT.x, HUT.z, '#3f8a58', 'hut');
+    for (const st of ['em', 'bl', 'wf']) { const [x, z] = stationPos[st](); const id = st === 'em' ? 'antenna' : st === 'bl' ? 'mic' : 'accu'; if (!has(id) && !GS().used.includes(id)) mk(x, z, '#e8c13a', 'q'); }
+    const hs = heliState(); if (hs) mk(hs.x, hs.z, '#4ade80', 'heli');
     { const [x, y] = P(car.st.x, car.st.z); c.save(); c.translate(x, y); c.rotate(-car.st.yaw); c.fillStyle = '#e8742a'; c.fillRect(-4, -7, 8, 14); c.restore(); }
     for (const [id, o] of net.others) if (o.seen) { const [x, y] = P(o.x, o.z), r = net.roster.find(q => q.id === id); c.fillStyle = r ? r.color : '#fff'; c.beginPath(); c.arc(x, y, 5, 0, 7); c.fill(); }
     c.restore(); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(N / 2, N / 2 - 9); c.lineTo(N / 2 + 6, N / 2 + 6); c.lineTo(N / 2 - 6, N / 2 + 6); c.fill();
@@ -305,7 +311,7 @@ export function createGame(ctx) {
   const showEnd = (g) => {
     if (S.shownEnd) return; S.shownEnd = true; const r = g.res || {}, win = g.phase === 'win', m = Math.floor((r.secs || 0) / 60), s = String((r.secs || 0) % 60).padStart(2, '0');
     endv.style.display = 'flex'; endv.style.background = win ? 'radial-gradient(circle,#ffb060cc,#301020f2)' : 'radial-gradient(circle,#802000dd,#100000f8)';
-    endv.innerHTML = win ? `<h1>🚁 Rescued!</h1><p>${r.boarded} of ${r.total} rangers made it out as the sun set over Tongariro.</p><p><small>${r.boarded} von ${r.total} Rangern wurden gerettet. Zeit: ${m}:${s}</small></p><b id="again">New round · Neue Runde</b>` : `<h1>🌋 Burned</h1><p>The ash cloud reached you. Nobody got out.</p><p><small>Die Aschewolke hat euch erreicht. Niemand wurde gerettet.</small></p><b id="again">New round · Neue Runde</b>`;
+    endv.innerHTML = win ? `<h1>Rescued!</h1><p>${r.boarded} of ${r.total} rangers made it out as the sun set over Tongariro.</p><p><small>${r.boarded} von ${r.total} Rangern wurden gerettet. Zeit: ${m}:${s}</small></p><b id="again">New round · Neue Runde</b>` : `<h1>Burned</h1><p>The ash cloud reached you. Nobody got out.</p><p><small>Die Aschewolke hat euch erreicht. Niemand wurde gerettet.</small></p><b id="again">New round · Neue Runde</b>`;
     endv.querySelector('#again').onclick = () => { if (online()) net.send({ t: 'g', a: 'newround' }); else location.reload(); };
     speak(win ? 'We made it. Thank you, rangers.' : 'The ash cloud is here.'); if (!win) boom(1, 120);
   };
@@ -313,7 +319,7 @@ export function createGame(ctx) {
   // ---------- Update ----------
   const refresh = () => { for (const [id, o] of Object.entries(itemObjs)) { const g = GS(), gone = g.inv.includes(id) || g.used.includes(id); o.g.visible = !gone; if (!gone) { const [x, z] = itemPos(id); o.g.position.set(x, heightAt(x, z) + (g.drops[id] ? .05 : DEF[id].h + .05), z); } } if (panel.style.display === 'block') renderPanel(); };
   const isTable = (id) => ['map', 'radio', 'water', 'mask'].includes(id) && !GS().drops[id];
-  net.onGame = () => { refresh(); if (!S.msgSeen.has('g')) S.msgSeen.add('g'); const g = GS(); if (g.heli && !S.msgSeen.has('heli')) { S.msgSeen.add('heli'); toast('🚁 Helicopter in 3 minutes! Go to the green landing zone.', 'Hubschrauber in 3 Minuten! Zum grünen Landeplatz.', 8000); } };
+  net.onGame = () => { refresh(); if (!S.msgSeen.has('g')) S.msgSeen.add('g'); const g = GS(); if (g.heli && !S.msgSeen.has('heli')) { S.msgSeen.add('heli'); toast('Helicopter in 3 minutes! Go to the green landing zone.', 'Hubschrauber in 3 Minuten! Zum grünen Landeplatz.', 8000); } };
   net.onFull = () => toast('Not enough space! Drop something.', 'Kein Platz mehr, lege etwas ab.');
   let hudT = 0, lastSeat = -2, startSent = false;
   const upd = (dt, now) => {
@@ -322,7 +328,7 @@ export function createGame(ctx) {
     if (!S.started) return;
     if (!startSent) { if (online()) { startSent = true; net.send({ t: 'g', a: 'start' }); } else if (!net.ws || net.retry > 2) { startSent = true; local.t0 = Date.now(); refresh(); } }
     // Gegenstände animieren
-    for (const o of Object.values(itemObjs)) if (o.g.visible) { o.b.rotation.y = t * 1.4; o.b.position.y = .25 + Math.sin(t * 2 + o.g.position.x) * .06; }
+    for (const o of Object.values(itemObjs)) if (o.g.visible) { o.b.rotation.y = Math.sin(t * .6 + o.g.position.x) * .5; o.lb.visible = Math.hypot(o.g.position.x - player.x, o.g.position.z - player.z) < 6; }
     S.waterCd = Math.max(0, S.waterCd - dt);
     if (S.dead && player.mode === 'ghost') ghost(dt);
     // Hubschrauber
@@ -341,7 +347,7 @@ export function createGame(ctx) {
     if (g.phase === 'win' || g.phase === 'lose') showEnd(g);
     phase(dt);
     // HUD
-    hudT -= dt; if (hudT <= 0) { hudT = .2; const l = Math.ceil(left()), m = Math.floor(l / 60), s = String(l % 60).padStart(2, '0'); clock.innerHTML = `${m}:${s}<small>${GS().heli ? (heliState() && heliState().landed ? 'HELICOPTER HERE' : 'HELI ARRIVES ' + Math.max(0, Math.ceil((GS().heli.arrive - gnow()) / 1000)) + ' s') : 'TIME LEFT'}</small>`; clock.style.color = l < 120 ? '#ff6a50' : '#fff'; hpbar.firstChild.style.width = Math.max(0, S.hp) + '%'; invbtn.textContent = `🎒 ${sizeUsed()}/${cap()}`; drawMini(); updateCtx(); refresh2(); }
+    hudT -= dt; if (hudT <= 0) { hudT = .2; const l = Math.ceil(left()), m = Math.floor(l / 60), s = String(l % 60).padStart(2, '0'); clock.innerHTML = `${m}:${s}<small>${GS().heli ? (heliState() && heliState().landed ? 'HELICOPTER HERE' : 'HELI ARRIVES ' + Math.max(0, Math.ceil((GS().heli.arrive - gnow()) / 1000)) + ' s') : 'TIME LEFT'}</small>`; clock.style.color = l < 120 ? '#ff6a50' : '#fff'; hpbar.firstChild.style.width = Math.max(0, S.hp) + '%'; invbtn.textContent = `Inventory ${sizeUsed()}/${cap()}`; drawMini(); updateCtx(); refresh2(); }
   };
   const refresh2 = () => { const sh = S.started ? '' : 'none'; clock.style.display = hpbar.style.display = invbtn.style.display = mini.style.display = sh; };
   const api = { S, upd, car, drone, life, toast, A: { drone: () => useItem('drone'), carToggle: () => car.toggle() }, G: GS, setStarted(v) {
