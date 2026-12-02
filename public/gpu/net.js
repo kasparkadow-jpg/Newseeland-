@@ -4,7 +4,7 @@ import { heightAt } from './world.js';
 
 export class Net {
   constructor(scene, getState, setSpawnShift) {
-    this.scene = scene; this.getState = getState; this.others = new Map(); this.id = -1; this.roster = []; this.ws = null; this.retry = 0; this.full = false; this.acc = 0; this.name = ''; this.onRoster = () => { }; this.onEv = () => { }; this.onGame = () => { }; this.G = null; this.gOff = 0; this.onShared = () => { }; this.onOpen = () => { }; this.car = { x: -355, z: -98, yaw: 1.57, driver: -1, pass: [], v: 0 }; this.carGot = false; this.extra = {};
+    this.scene = scene; this.getState = getState; this.others = new Map(); this.id = -1; this.roster = []; this.ws = null; this.retry = 0; this.full = false; this.acc = 0; this.name = ''; this.onRoster = () => { }; this.onEv = () => { }; this.onGame = () => { }; this.G = null; this.gOff = 0; this.onShared = () => { }; this.onOpen = () => { }; this.car = { x: 1045, z: -478, yaw: 1.57, driver: -1, pass: [], v: 0 }; this.carGot = false; this.extra = {};
     try { this.name = localStorage.getItem('rangerName') || ''; } catch (_) { }
     this.connect();
   }

@@ -4,7 +4,7 @@ import { Fn, float, vec2, vec3, vec4, mix, smoothstep, fract, sin, instancedBuff
 import { heightAt, rng } from './world.js';
 import { sun, timeU } from './sky.js';
 
-export const CRASH = { x: -400, z: -100, H: .5 };   // Mitte des Wracks, Ausrichtung des Rumpfs (Nase zeigt entlang -z des Wracks)
+export const CRASH = { x: 1000, z: -480, H: .5 };   // Mitte des Wracks, Ausrichtung des Rumpfs (Nase zeigt entlang -z des Wracks)
 // Wo die Spieler stehen: in einer Reihe vor dem Rumpf, Blick aufs Wrack
 export function spawnRow() {
   const c = Math.cos(CRASH.H), s = Math.sin(CRASH.H), lx = 21, lz = -1;

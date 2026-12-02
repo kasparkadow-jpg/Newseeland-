@@ -84,8 +84,19 @@ export function createIntro(ctx) {
   const skip = el('div', 'position:fixed;right:14px;top:max(14px,env(safe-area-inset-top));z-index:15;padding:8px 16px;border-radius:999px;background:#0008;border:1px solid #fff6;color:#fff;font-size:14px;display:none;cursor:pointer'); skip.textContent = 'Überspringen';
   const st = { on: false, t: 0, cab: null, curve: null, shakeFx: 0, lastCap: -1, alarm: 0, spoken: new Set() };
   const D = 24;   // Dauer des Flugs bis zum Aufprall (s)
-  const CAPS = [[.6, 'Ladies and gentlemen, we are now flying over Tongariro National Park.', 'Meine Damen und Herren, wir überfliegen jetzt den Tongariro-Nationalpark.'], [3.4, 'Look! Ngāuruhoe – the volcano is erupting!', 'Seht! Ngāuruhoe – der Vulkan bricht aus!'], [9.2, 'Mayday, mayday! Ash in the engines!', 'Mayday, Mayday! Asche in den Triebwerken!'], [15.5, 'Brace, brace, brace! Heads down!', 'Festhalten! Köpfe runter!'], [21, '', '']];
-  const speak = (t) => { try { const u = new SpeechSynthesisUtterance(t); u.lang = 'en-GB'; u.rate = .95; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (_) { } };
+  const CAPS = [
+    [.3, 'Listen, mokopuna. This is the story of the evening the mountain woke.', 'Hör zu, mokopuna. Das ist die Geschichte von dem Abend, an dem der Berg erwachte.', 'KUIA HINE', 1, .95],
+    [3.0, 'Ladies and gentlemen, we are now over Tongariro National Park. Please look to your left.', 'Meine Damen und Herren, wir fliegen über den Tongariro-Nationalpark. Bitte schaut nach links.', 'PILOT', .8, 1],
+    [6.2, 'Look! The volcano... it is smoking!', 'Seht! Der Vulkan... er raucht!', 'PASSENGER', 1.25, 1.05],
+    [8.0, 'Ngāuruhoe is erupting. Everyone stay calm, we are turning away.', 'Ngāuruhoe bricht aus. Bleibt ruhig, wir drehen ab.', 'PILOT', .8, 1],
+    [11.0, 'Ash is a hungry wind. It does not care how well an engine is built.', 'Asche ist ein hungriger Wind. Es kümmert sie nicht, wie gut ein Triebwerk gebaut ist.', 'KUIA HINE', 1, .95],
+    [14.2, 'Mayday, mayday! Ash in both engines! We are losing power!', 'Mayday, Mayday! Asche in beiden Triebwerken! Wir verlieren Leistung!', 'PILOT', .8, 1.15],
+    [16.6, 'Masks on! Everybody, masks on!', 'Masken auf! Alle, Masken auf!', 'CREW', 1.2, 1.1],
+    [18.8, 'Brace, brace, brace! Heads down!', 'Festhalten! Köpfe runter!', 'PILOT', .8, 1.2],
+    [21.2, 'And the plane fell, slowly at first, and then all at once.', 'Und das Flugzeug fiel, erst langsam, dann auf einmal.', 'KUIA HINE', 1, .9],
+    [24.2, '', '', '', 1, 1],
+  ];
+  const speak = (t, pitch = 1, rate = .95) => { try { const u = new SpeechSynthesisUtterance(t); u.lang = 'en-GB'; u.rate = rate; u.pitch = pitch; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (_) { } };
   const noise = (dur, gain, f = 800, lp = true) => { try { const ac = sound.ac; if (!ac || !sound.noiseBuf) return; const s = ac.createBufferSource(); s.buffer = sound.noiseBuf; const fl = ac.createBiquadFilter(); fl.type = lp ? 'lowpass' : 'highpass'; fl.frequency.value = f; const g = ac.createGain(); g.gain.value = gain; g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + dur); s.connect(fl); fl.connect(g); g.connect(ac.destination); s.start(0, Math.random()); s.stop(ac.currentTime + dur); } catch (_) { } };
   const beep = (f, d, g = .12) => { try { const ac = sound.ac; if (!ac) return; const o = ac.createOscillator(), gn = ac.createGain(); o.type = 'square'; o.frequency.value = f; gn.gain.value = g; gn.gain.exponentialRampToValueAtTime(.001, ac.currentTime + d); o.connect(gn); gn.connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch (_) { } };
 
@@ -141,7 +152,7 @@ export function createIntro(ctx) {
     player.view = { x: wp.x, y: wp.y, z: wp.z }; player.camQuat = g.quaternion.clone().multiply(tmpQ); player.yaw = yaw; player.pitch = pitch;
     // Untertitel
     let ci = -1; for (let i = 0; i < CAPS.length; i++) if (t >= CAPS[i][0]) ci = i;
-    if (ci !== st.lastCap) { st.lastCap = ci; const c = CAPS[ci]; cap.innerHTML = c && c[1] ? `${c[1]}<div style="font-size:14px;opacity:.7;margin-top:2px">${c[2]}</div>` : ''; if (c && c[1]) speak(c[1]); }
+    if (ci !== st.lastCap) { st.lastCap = ci; const c = CAPS[ci]; cap.innerHTML = c && c[1] ? `<div style="font-size:12px;letter-spacing:.14em;color:#f0a860;margin-bottom:2px">${c[3]}</div>${c[1]}<div style="font-size:14px;opacity:.7;margin-top:2px">${c[2]}</div>` : ''; if (c && c[1]) speak(c[1], c[4], c[5]); }
     // Aufprall
     if (t >= D - .15 && !st.spoken.has('crash')) { st.spoken.add('crash'); noise(3.5, .9, 400); noise(1.2, .8, 2500, false); flashEl.style.background = '#fff'; flashEl.style.opacity = 1; black.style.transition = 'opacity .5s'; black.style.opacity = 1; }
     if (t > D + 1.6) finish(false);

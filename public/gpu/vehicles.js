@@ -119,12 +119,14 @@ export function createDrone(ctx) {
     D.on = true; D.x = player.x; D.z = player.z; D.y = groundAt(D.x, D.z) + 3; player.mode = 'drone'; player.view = { x: D.x, y: D.y, z: D.z }; ctx.onDrone && ctx.onDrone(true);
   };
   D.stop = (why) => {
-    if (!D.on) return; D.on = false; player.mode = 'walk'; player.view = null; player.dr = null; mine.visible = false; if (D.thermal) D.setThermal(false); ctx.onDrone && ctx.onDrone(false, why);
+    if (!D.on) return; D.on = false; D.landing = false; player.mode = 'walk'; player.view = null; player.dr = null; mine.visible = false; if (D.thermal) D.setThermal(false); ctx.onDrone && ctx.onDrone(false, why);
   };
   D.setThermal = (v) => { D.thermal = v; player.th = v ? 1 : 0; ctx.setThermal && ctx.setThermal(v); };
+  D.land = () => { if (D.on) D.landing = true; };
   D.update = (dt, nearCar) => {
     D.t += dt;
     if (D.on) {
+      if (D.landing) { const gr0 = groundAt(D.x, D.z); D.y -= 7 * dt; if (D.y <= gr0 + 1.9) { D.landing = false; D.stop('Drone landed.'); return; } }
       const k = player.keys, joy = player.joy, sp = (k.ShiftLeft || k.ShiftRight || Math.hypot(joy.dx, joy.dy) > .93 ? 22 : 13);
       const fw = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) - joy.dy, sd = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + joy.dx;
       const upK = (k.Space ? 1 : 0) - (k.KeyC ? 1 : 0) + player.alt; D.y += upK * 38 * dt * (k.ShiftLeft ? 1.6 : 1);
