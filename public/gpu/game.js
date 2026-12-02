@@ -85,7 +85,7 @@ export function createGame(ctx) {
   for (const e of [ctxA, ctxB, panel, endv]) e.addEventListener('pointerdown', ev => ev.stopPropagation());
   invbtn.addEventListener('pointerdown', ev => ev.stopPropagation()); viewBtn.addEventListener('pointerdown', ev => ev.stopPropagation());
   const toast = (en, de = '', ms = 4500) => { const m = document.createElement('div'); m.className = 'tmsg'; m.innerHTML = en + (de ? `<small>${de}</small>` : ''); gtoast.appendChild(m); while (gtoast.children.length > 3) gtoast.firstChild.remove(); setTimeout(() => m.remove(), ms); };
-  const speak = (txt) => { try { const u = new SpeechSynthesisUtterance(txt); u.lang = 'en-GB'; u.rate = .95; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (_) { } };
+  const speak = (txt, pitch = 1, rate = .95) => { try { const u = new SpeechSynthesisUtterance(txt); u.lang = 'en-GB'; u.rate = rate; u.pitch = pitch; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (_) { } };
   const blip = (f = 600, d = .12, type = 'sine', g = .1, f2 = 0) => { try { const ac = sound.ac; if (!ac) return; const o = ac.createOscillator(), gn = ac.createGain(); o.type = type; o.frequency.value = f; if (f2) o.frequency.linearRampToValueAtTime(f2, ac.currentTime + d); gn.gain.value = g; gn.gain.exponentialRampToValueAtTime(.001, ac.currentTime + d); o.connect(gn); gn.connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch (_) { } };
   const boom = (gain = .8, f = 300) => { try { const ac = sound.ac; if (!ac || !sound.noiseBuf) return; const s = ac.createBufferSource(); s.buffer = sound.noiseBuf; const fl = ac.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = f; const g = ac.createGain(); g.gain.value = gain; g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + 1.6); s.connect(fl); fl.connect(g); g.connect(ac.destination); s.start(0, Math.random()); s.stop(ac.currentTime + 1.7); } catch (_) { } };
 
@@ -243,7 +243,7 @@ export function createGame(ctx) {
     // Landeplatz: flachste Stelle 20–35 m neben dem Auto
     let best = null, bs = 9; for (let a = 0; a < 6.28; a += .35) for (const r of [70, 85]) { const x = car.st.x + Math.cos(a) * r, z = car.st.z + Math.sin(a) * r; if (Math.hypot(x - HUT.x, z - HUT.z) < 45 || Math.hypot(x - CRASH.x, z - CRASH.z) < 25) continue; const s = slopeAt(x, z) + (inPool(x, z, 12) ? 5 : 0); if (s < bs) { bs = s; best = [x, z]; } }
     if (!best) best = [car.st.x + 75, car.st.z];
-    send({ a: 'build', x: best[0], z: best[1] }); toast('Radio fixed! Mayday sent.', 'Funk repariert, Notruf gesendet.'); speak('Mayday, mayday. This is Tongariro. Request immediate rescue.'); setTimeout(() => speak('Rescue helicopter is on its way. Three minutes. Go to the landing zone.'), 5500);
+    send({ a: 'build', x: best[0], z: best[1] }); toast('Radio fixed! Mayday sent.', 'Funk repariert, Notruf gesendet.'); speak('Mayday, mayday. This is Tongariro. Request immediate rescue.');
   };
   addEventListener('keydown', (e) => { if (!S.started || e.repeat) return; if (e.code === 'KeyE') ctxActionA && ctxActionA.f(); else if (e.code === 'KeyR') ctxActionB && ctxActionB.f(); else if (e.code === 'KeyI') invbtn.click(); else if (e.code === 'KeyV' && drone.on) drone.fpv = !drone.fpv; else if (e.code === 'KeyF') { const r = GS().carOn && car.toggle(); } });
   viewBtn.onclick = () => { drone.fpv = !drone.fpv; };
@@ -311,15 +311,53 @@ export function createGame(ctx) {
   const showEnd = (g) => {
     if (S.shownEnd) return; S.shownEnd = true; const r = g.res || {}, win = g.phase === 'win', m = Math.floor((r.secs || 0) / 60), s = String((r.secs || 0) % 60).padStart(2, '0');
     endv.style.display = 'flex'; endv.style.background = win ? 'radial-gradient(circle,#ffb060cc,#301020f2)' : 'radial-gradient(circle,#802000dd,#100000f8)';
-    endv.innerHTML = win ? `<h1>Rescued!</h1><p>${r.boarded} of ${r.total} rangers made it out as the sun set over Tongariro.</p><p><small>${r.boarded} von ${r.total} Rangern wurden gerettet. Zeit: ${m}:${s}</small></p><b id="again">New round · Neue Runde</b>` : `<h1>Burned</h1><p>The ash cloud reached you. Nobody got out.</p><p><small>Die Aschewolke hat euch erreicht. Niemand wurde gerettet.</small></p><b id="again">New round · Neue Runde</b>`;
+    endv.innerHTML = win ? `<h1>Rescued!</h1><p>${r.boarded} of ${r.total} rangers made it out as the sun set over Tongariro.</p><p style="font-size:16px;opacity:.85">Below you, Ngāuruhoe sends a column of ash into the evening sky. The helicopter turns north over the old track and the Emerald Lakes, and you carry home a story about the first national park of New Zealand.</p><p><small>${r.boarded} von ${r.total} Rangern wurden gerettet. Zeit: ${m}:${s}</small></p><b id="again">New round · Neue Runde</b>` : `<h1>Burned</h1><p>The ash cloud reached you. Nobody got out.</p><p style="font-size:16px;opacity:.85">Ngāuruhoe has the last word. In the silence the hut, the car and the old track lie under grey ash.</p><p><small>Die Aschewolke hat euch erreicht. Niemand wurde gerettet.</small></p><b id="again">New round · Neue Runde</b>`;
     endv.querySelector('#again').onclick = () => { if (online()) net.send({ t: 'g', a: 'newround' }); else location.reload(); };
     speak(win ? 'We made it. Thank you, rangers.' : 'The ash cloud is here.'); if (!win) boom(1, 120);
+  };
+
+  // ---------- Erzählung: Regie über die 15 Minuten ----------
+  const Q = []; let qBusy = 0;
+  const enqueue = (key, who, en, de) => { if (S.msgSeen.has('s:' + key)) return; S.msgSeen.add('s:' + key); Q.push({ who, en, de }); };
+  const crackle = () => { blip(1900, .07, 'square', .04); setTimeout(() => blip(1200, .06, 'square', .03), 90); boom(.12, 3500); };
+  const playQ = () => { if (!Q.length || performance.now() < qBusy) return; const m = Q.shift(); const base = m.who === 'base'; if (base) crackle();
+    const el = document.createElement('div'); el.className = 'tmsg'; el.innerHTML = (base ? '<small style="color:#f0a860;opacity:1;letter-spacing:.1em;margin-bottom:2px">RANGER BASE</small>' : '') + m.en + `<small>${m.de}</small>`; gtoast.appendChild(el); while (gtoast.children.length > 3) gtoast.firstChild.remove(); setTimeout(() => el.remove(), 2500 + m.en.length * 62);
+    setTimeout(() => speak(m.en, base ? .72 : 1, base ? 1.05 : .95), base ? 450 : 0); qBusy = performance.now() + 1800 + m.en.length * 64; };
+  const inHut = () => { const dx = player.x - HUT.x, dz = player.z - HUT.z, c = Math.cos(HUT.yaw), s = Math.sin(HUT.yaw), lx = dx * c - dz * s, lz = dx * s + dz * c; return Math.abs(lx) < 4.8 && Math.abs(lz) < 3.8; };
+  const partsFound = () => ['antenna', 'mic', 'accu'].filter(id => has(id) || GS().used.includes(id)).length;
+  const objective = () => {
+    const g = GS(), hs = heliState();
+    if (g.phase !== 'play') return ['', ''];
+    if (S.dead) return ['You are a ghost: guide the others.', 'Du bist ein Geist: hilf den anderen.'];
+    if (g.heli) return hs && hs.landed ? ['Board the helicopter now', 'Jetzt in den Hubschrauber steigen'] : ['Go to the green landing zone', 'Zur grünen Landezone gehen'];
+    if (!g.carOn) { const need = []; if (!has('key')) need.push('car key'); if (!has('fuel')) need.push('fuel'); if (!has('map')) need.push('map'); return need.length ? ['Search the hut: ' + need.join(', '), 'Hütte durchsuchen: Schlüssel, Benzin, Karte'] : ['Start the car', 'Das Auto starten']; }
+    const parts = ['antenna', 'mic', 'accu'].filter(id => !has(id) && !g.used.includes(id));
+    if (parts.length) return ['Find radio parts: ' + parts.map(p => ({ antenna: 'antenna (Emerald Lakes)', mic: 'microphone (Blue Lake)', accu: 'battery pack (Taranaki Falls)' }[p])).join(', '), 'Funkteile suchen an den drei Orten'];
+    if (!RADIO_PARTS.every(id => has(id))) return ['Bring the radio and its battery to the car', 'Funkgerät und Batterie zum Auto bringen'];
+    return ['Build the radio next to the car', 'Funk am Auto zusammenbauen'];
+  };
+  const director = (dt) => {
+    const g = GS(), e = elapsed(); if (g.phase !== 'play' || S.dead) { playQ(); return; }
+    if (e > 1.5) enqueue('start', 'narr', 'Smoke, silence, and the roar of Ngāuruhoe behind you. You have fifteen minutes. Search the DOC hut for a map, a car key and fuel.', 'Rauch, Stille und das Grollen des Ngāuruhoe. Ihr habt fünfzehn Minuten. Sucht in der DOC-Hütte nach Karte, Autoschlüssel und Benzin.');
+    if (inHut()) enqueue('hut', 'narr', 'The old ranger hut. Whatever you take goes into one shared inventory, so choose carefully.', 'Die alte Ranger-Hütte. Alles, was ihr nehmt, kommt in ein gemeinsames Inventar. Wählt mit Bedacht.');
+    if (has('map')) enqueue('map', 'narr', 'The map shows the roads and three question marks: the places where the radio parts must be.', 'Die Karte zeigt die Straßen und drei Fragezeichen: dort liegen die Funkteile.');
+    if (has('radio')) enqueue('radio', 'base', 'Ranger Base to survivors. We hear fragments. Fix your radio with an antenna, a microphone and a battery pack. Call before thirteen minutes. Over.', 'Ranger-Basis an die Überlebenden. Repariert das Funkgerät mit Antenne, Mikrofon und Akku. Ruft vor Minute dreizehn. Ende.');
+    if (g.carOn) enqueue('car', 'narr', 'The engine coughs, then roars. Roads lead east to the lakes and west to the falls.', 'Der Motor hustet und brüllt. Straßen führen nach Osten zu den Seen und nach Westen zu den Wasserfällen.');
+    for (const [st, id, en, de] of [['em', 'antenna', 'Emerald Lakes. The colours come from minerals. The water is acid, so keep your hands out of it. The antenna is on the platform.', 'Emerald Lakes. Die Farben kommen von Mineralien. Das Wasser ist sauer, nicht anfassen. Die Antenne liegt auf der Plattform.'], ['bl', 'mic', 'The Blue Lake, Te Wai Whakaata, the mirror water. It is tapu, sacred. Take the microphone and leave quietly.', 'Der Blue Lake, Te Wai Whakaata, das Spiegelwasser. Er ist tapu, heilig. Nehmt das Mikrofon und geht leise.'], ['wf', 'accu', 'Taranaki Falls. Lava once flowed here, and the stream now falls over it. The battery pack is in the hut by the car park.', 'Taranaki-Wasserfall. Hier floss einst Lava, jetzt stürzt der Bach darüber. Der Akku liegt in der Hütte am Parkplatz.']]) { const [x, z] = stationPos[st](); if (Math.hypot(player.x - x, player.z - z) < 55 && !has(id)) enqueue('st' + st, 'narr', en, de); }
+    for (const [id, name] of [['antenna', 'Antenna'], ['mic', 'Microphone'], ['accu', 'Battery pack']]) if (has(id)) enqueue('got' + id, 'narr', `${name} found. ${partsFound()} of 3 radio parts collected.`, `${name} gefunden. ${partsFound()} von 3 Funkteilen gesammelt.`);
+    if (RADIO_PARTS.every(id => has(id)) && !g.heli) enqueue('allparts', 'narr', 'Everything is here. Back to the car, and build the radio.', 'Alles ist da. Zurück zum Auto und das Funkgerät bauen.');
+    if (e > 300 && !g.carOn) enqueue('hint1', 'narr', 'Hint: the car key sits on the shelf at the back of the hut, and the fuel can stands by the door.', 'Tipp: Der Autoschlüssel liegt im Regal an der Rückwand der Hütte, der Kanister steht an der Tür.');
+    if (e > 600 && !g.heli) enqueue('t10', 'base', 'Ranger Base. Five minutes left before the ash cloud. If you do not call soon, no helicopter can reach you.', 'Ranger-Basis. Noch fünf Minuten bis zur Aschewolke. Ohne Funkspruch kommt kein Hubschrauber.');
+    if (e > 720 && !g.heli) enqueue('t12', 'base', 'One minute to send the call. After thirteen minutes it is too late.', 'Noch eine Minute für den Funkspruch. Nach Minute dreizehn ist es zu spät.');
+    if (g.heli) enqueue('called', 'base', 'Mayday received. Helicopter is airborne, three minutes out. Go to the green circle and stay together.', 'Mayday empfangen. Hubschrauber ist unterwegs, drei Minuten. Geht zum grünen Kreis und bleibt zusammen.');
+    { const hs = heliState(); if (hs && hs.landed) enqueue('landed', 'base', 'Helicopter landing! Everyone board now!', 'Hubschrauber landet! Alle sofort einsteigen!'); }
+    playQ();
   };
 
   // ---------- Update ----------
   const refresh = () => { for (const [id, o] of Object.entries(itemObjs)) { const g = GS(), gone = g.inv.includes(id) || g.used.includes(id); o.g.visible = !gone; if (!gone) { const [x, z] = itemPos(id); o.g.position.set(x, heightAt(x, z) + (g.drops[id] ? .05 : DEF[id].h + .05), z); } } if (panel.style.display === 'block') renderPanel(); };
   const isTable = (id) => ['map', 'radio', 'water', 'mask'].includes(id) && !GS().drops[id];
-  net.onGame = () => { refresh(); if (!S.msgSeen.has('g')) S.msgSeen.add('g'); const g = GS(); if (g.heli && !S.msgSeen.has('heli')) { S.msgSeen.add('heli'); toast('Helicopter in 3 minutes! Go to the green landing zone.', 'Hubschrauber in 3 Minuten! Zum grünen Landeplatz.', 8000); } };
+  net.onGame = () => { refresh(); if (!S.msgSeen.has('g')) S.msgSeen.add('g'); const g = GS();  };
   net.onFull = () => toast('Not enough space! Drop something.', 'Kein Platz mehr, lege etwas ab.');
   let hudT = 0, lastSeat = -2, startSent = false;
   const upd = (dt, now) => {
@@ -345,13 +383,12 @@ export function createGame(ctx) {
       if (S.inHeli && heli.visible) { player.view = { x: hx + Math.sin(heli.rotation.y) * -3, y: hy + 3, z: hz + Math.cos(heli.rotation.y) * -3 }; player.x = hx; player.z = hz; }
     } else { lzRing.visible = lzBeam.visible = false; heli.visible = false; }
     if (g.phase === 'win' || g.phase === 'lose') showEnd(g);
-    phase(dt);
+    phase(dt); director(dt);
     // HUD
-    hudT -= dt; if (hudT <= 0) { hudT = .2; const l = Math.ceil(left()), m = Math.floor(l / 60), s = String(l % 60).padStart(2, '0'); clock.innerHTML = `${m}:${s}<small>${GS().heli ? (heliState() && heliState().landed ? 'HELICOPTER HERE' : 'HELI ARRIVES ' + Math.max(0, Math.ceil((GS().heli.arrive - gnow()) / 1000)) + ' s') : 'TIME LEFT'}</small>`; clock.style.color = l < 120 ? '#ff6a50' : '#fff'; hpbar.firstChild.style.width = Math.max(0, S.hp) + '%'; invbtn.textContent = `Inventory ${sizeUsed()}/${cap()}`; drawMini(); updateCtx(); refresh2(); }
+    hudT -= dt; if (hudT <= 0) { hudT = .2; const l = Math.ceil(left()), m = Math.floor(l / 60), s = String(l % 60).padStart(2, '0'); clock.innerHTML = `${m}:${s}<small>${GS().heli ? (heliState() && heliState().landed ? 'HELICOPTER HERE' : 'HELI ARRIVES ' + Math.max(0, Math.ceil((GS().heli.arrive - gnow()) / 1000)) + ' s') : 'TIME LEFT'}</small>`; const ob = objective(); clock.innerHTML += `<div style="font:600 13px system-ui;margin-top:3px;text-shadow:0 2px 6px #000;white-space:nowrap">${ob[0]}<small style="opacity:.65">${ob[1]}</small></div>`; clock.style.color = l < 120 ? '#ff6a50' : '#fff'; hpbar.firstChild.style.width = Math.max(0, S.hp) + '%'; invbtn.textContent = `Inventory ${sizeUsed()}/${cap()}`; drawMini(); updateCtx(); refresh2(); }
   };
   const refresh2 = () => { const sh = S.started ? '' : 'none'; clock.style.display = hpbar.style.display = invbtn.style.display = mini.style.display = sh; };
   const api = { S, upd, car, drone, life, toast, A: { drone: () => useItem('drone'), carToggle: () => car.toggle() }, G: GS, setStarted(v) {
-    S.started = v; if (!v) return; refresh(); refresh2();
-    setTimeout(() => { toast('Find the key, the map and fuel. Check the hut and the wreck.', 'Sucht Schlüssel, Karte und Benzin in der Hütte und im Wrack.', 9000); speak('Find the car key, the map and fuel. Check the hut and the wreck.'); }, 2000); } };
+    S.started = v; if (!v) return; refresh(); refresh2(); } };
   return api;
 }
