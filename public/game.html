@@ -19,6 +19,7 @@ canvas{display:block;width:100vw;height:100vh;touch-action:none}
 .sub{font-size:clamp(18px,4vw,24px);color:#f0a860;letter-spacing:.06em;margin-top:0!important}
 .tag{max-width:480px;margin:10px auto!important;font-size:15px;opacity:.78!important}
 #lobby{display:none;margin-top:14px}
+#loaderr{display:none;margin:14px auto;max-width:480px;border:1px solid #f0a86088;border-radius:14px;padding:12px 14px;background:#2a1408aa;font-size:13px}#loaderr p{margin:0 0 8px;opacity:.9}#loaderr b,.ab{display:inline-block;padding:9px 16px;border-radius:999px;background:#f0a860;color:#2a1408;font-weight:650;cursor:pointer;text-decoration:none;font-size:14px;margin:3px}
 #slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:16px auto 0;max-width:600px}
 .card{border:1px solid #ffffff33;border-radius:14px;padding:10px 8px;background:#0006;font-size:14px;min-height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;transition:border-color .3s,background .3s}
 .card i{width:12px;height:12px;border-radius:50%;display:block}
@@ -59,6 +60,7 @@ if(!navigator.gpu&&!/[?&]gpu=1/.test(location.search)&&!/[?&]test=1/.test(locati
 <h1>Tongariro</h1><p class="sub">Die letzten 15 Minuten</p>
 <p class="tag">Ihr seid abgestürzt. Der Berg bebt. Repariert das Funkgerät, rettet euch gemeinsam in den Hubschrauber, und zwar alle.</p>
 <div id="bar"><i></i></div><p id="status">Wird aufgebaut …</p>
+<div id="loaderr"><p></p><div class="btns"><b id="relo">Neu laden</b><b id="lite">Leichte Grafik</b><a class="ab" href="/classic.html">Klassische Version</a></div></div>
 <div id="lobby">
 <input id="name" placeholder="Dein Name" maxlength="16" autocomplete="off">
 <div id="slots"></div>

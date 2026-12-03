@@ -382,7 +382,7 @@ export function createGame(ctx) {
     S.cine = { name, t: 0, sc, mode: player.mode, lineI: -1 }; player.freeze = true; player.mode = 'cine'; for (const b of bars) b.style.height = '11%'; skipF.style.display = 'block'; subF.innerHTML = ''; if (sc.fadeIn) { fade.style.transition = 'none'; fade.style.opacity = 1; setTimeout(() => { fade.style.transition = `opacity ${sc.fadeIn}s`; fade.style.opacity = 0; }, 60); }
     if (sc.start) sc.start(); S.msgSeen.add('film:' + name); return true;
   };
-  const filmEnd = () => { if (!S.cine) return; const c = S.cine; S.cine = null; if (c.sc.end) c.sc.end(); player.freeze = false; player.mode = 'walk'; player.view = null; player.camQuat = null; for (const b of bars) b.style.height = 0; skipF.style.display = 'none'; subF.innerHTML = ''; speechSynthesis.cancel && speechSynthesis.cancel(); };
+  const filmEnd = () => { if (!S.cine) return; const c = S.cine; S.cine = null; if (c.sc.end) c.sc.end(); player.freeze = false; player.mode = c.mode === 'heli' ? 'heli' : 'walk'; player.view = null; player.camQuat = null; for (const b of bars) b.style.height = 0; skipF.style.display = 'none'; subF.innerHTML = ''; speechSynthesis.cancel && speechSynthesis.cancel(); };
   skipF.onclick = filmEnd;
   const filmTick = (dt) => {
     const c = S.cine; if (!c) return; c.t += dt; const cm = c.sc.cam(c.t); ve.set(...cm.pos); vt.set(...cm.look); lm.lookAt(ve, vt, UP); camQ.setFromRotationMatrix(lm);
@@ -481,6 +481,28 @@ export function createGame(ctx) {
       if (near(w[0], w[1], 12) && has('torch')) enqueue('torchok', 'tui', 'You have the torch! Go to the fuse box, then switch it off. Trust me.', 'Ihr habt die Lampe! Geht zum Sicherungskasten und macht sie dann aus. Vertraut mir.');
     }
   };
+  // ---------- Kapitelkarten, Namen, weitere Filmszenen ----------
+  { const st = document.createElement('style'); st.textContent = '#chap{position:fixed;left:0;right:0;top:26%;z-index:9;text-align:center;color:#fff;pointer-events:none;opacity:0;transition:opacity 1.2s;text-shadow:0 2px 14px #000}#chap small{display:block;letter-spacing:.4em;font-size:13px;color:#f0a860;margin-bottom:8px}#chap b{display:block;font:650 clamp(26px,6vw,46px)/1.1 system-ui;letter-spacing:.04em}#chap span{display:block;margin-top:8px;font-size:15px;opacity:.75}'; document.head.appendChild(st); }
+  const chapEl = el('div', 'chap'); let chapT = 0;
+  const chapter = (key, n, title, sub) => { if (S.msgSeen.has('c:' + key)) return; S.msgSeen.add('c:' + key); chapEl.innerHTML = `<small>${n}</small><b>${title}</b><span>${sub}</span>`; chapEl.style.opacity = 1; clearTimeout(chapT); chapT = setTimeout(() => { chapEl.style.opacity = 0; }, 5200); blip(110, 1.6, 'sine', .06); };
+  const nameOf = (id) => { const p = (net.roster || []).find(q => q.id === id); return p ? p.name : 'one of you'; };
+  const otherName = () => { const o = (net.roster || []).filter(q => q.id !== net.id); return o.length ? o[Math.floor(Date.now() / 20000) % o.length].name : nameOf(net.id); };
+  SCENES.radio = {
+    dur: 11,
+    cam(t) { const o = SCENES.radio.o, e = ease(0, 11, t), a = .6 + e * 1.4; return { pos: [o.x + Math.cos(a) * 7, gnd(o.x, o.z, 2.2 + e * 2), o.z + Math.sin(a) * 7], look: [o.x + 300, gnd(o.x, o.z, 120 - e * 80), o.z + 210] }; },
+    lines: [[.5, 'base', 'Mayday received! This is Tama. I see your signal on the board. You did it, all five pieces, you actually did it!', 'Mayday empfangen! Hier Tama. Ich sehe euer Signal auf der Anzeige. Ihr habt es geschafft, alle fünf Teile, wirklich!'], [5, 'base', 'Helicopter is lifting now. Twenty seconds. I have a flask of hot tea for each of you. Do not make me drink it all.', 'Der Hubschrauber hebt ab. Zwanzig Sekunden. Ich habe für jeden von euch eine Thermoskanne Tee. Lasst mich nicht alles allein trinken.'], [8.4, 'mount', 'You called, and I listened. Run now, small ones. Run as if I were a story you wanted to finish.', 'Ihr habt gerufen, und ich habe zugehört. Lauft jetzt, ihr Kleinen. Lauft, als wäre ich eine Geschichte, die ihr zu Ende erzählen wollt.']]
+  };
+  SCENES.ashwave = {
+    dur: 12,
+    start() { S.cloud0 = cloud.value; },
+    cam(t) { const o = SCENES.ashwave.o, ng = info.places.ngauruhoe, e = ease(0, 12, t); cloud.value = Math.min(.95, (S.cloud0 || .3) + e * .5); return { pos: [o.x - e * 3, gnd(o.x, o.z, 2.6 + e * 1.5), o.z], look: [ng.x, gnd(ng.x, ng.z, 150 + e * 80), ng.z] }; },
+    lines: [[.6, 'falcon', 'Look! Look at the sky! It is standing up like a wall!', 'Schaut! Schaut zum Himmel! Er steht auf wie eine Wand!'], [4.2, 'kiwi', 'It is very quiet. When the birds stop, the mountain is about to speak.', 'Es ist sehr still. Wenn die Vögel schweigen, will der Berg gleich sprechen.'], [8, 'mount', 'This is what I am. I did not choose it. Now you see me with your whole face.', 'Das bin ich. Ich habe es nicht gewählt. Jetzt seht ihr mich mit dem ganzen Gesicht.']]
+  };
+  SCENES.liftoff = {
+    dur: 11,
+    cam(t) { const e = ease(0, 11, t), a = 1.0 + e * 2.2, h = heli.position; return { pos: [h.x + Math.cos(a) * 24, h.y + 5 + e * 14, h.z + Math.sin(a) * 24], look: [h.x, h.y, h.z] }; },
+    lines: [[.4, 'base', 'Tama here. I have you on the screen. Counting heads: everyone on board. Everyone. Good.', 'Hier Tama. Ich sehe euch auf dem Schirm. Ich zähle Köpfe: alle an Bord. Alle. Gut.'], [3.6, 'tui', 'Bye bye! Bye bye! Tell the world that Tūī talks!', 'Tschüss! Tschüss! Sagt der Welt, dass Tūī reden kann!'], [5.8, 'kiwi', 'Kiwi cannot fly. But I walked you to the sky. That is enough for me.', 'Der Kiwi kann nicht fliegen. Aber ich habe euch bis zum Himmel begleitet. Das reicht mir.'], [8, 'falcon', 'Kārearea flies beside you for a while. Then the wind is yours.', 'Kārearea fliegt eine Weile neben euch. Dann gehört euch der Wind.'], [9.4, 'mount', 'Go. I will wake and sleep again. Remember my name. Ngāuruhoe.', 'Geht. Ich werde erwachen und wieder schlafen. Merkt euch meinen Namen. Ngāuruhoe.']]
+  };
   // ---------- Erzählung: Regie über die 15 Minuten ----------
   const Q = []; let qBusy = 0;
   const enqueue = (key, who, en, de) => { if (S.msgSeen.has('s:' + key)) return; S.msgSeen.add('s:' + key); Q.push({ who, en, de }); };
@@ -505,6 +527,7 @@ export function createGame(ctx) {
     const g = GS(), e = elapsed(), walking = player.mode === 'walk';
     if (g.phase !== 'play') { playQ(); return; }
     if (S.dead) { enqueue('died', 'mount', 'One of you has become ash. I am sorry. I am what I am.', 'Einer von euch ist zu Asche geworden. Es tut mir leid. Ich bin, was ich bin.'); playQ(); return; }
+    if (g.heli && g.heli.leave && S.inHeli && !S.msgSeen.has('film:liftoff') && !S.cine) { filmStart('liftoff', {}); return; }
     if (S.cine) return;
     const ng = !S.rude;   // Tiere sprechen nur, wenn ihr höflich wart
     // ---- Filmszenen ----
@@ -512,6 +535,16 @@ export function createGame(ctx) {
     if (!S.msgSeen.has('film:mountain') && S.msgSeen.has('film:wake') && walking && e > 22 && Math.hypot(player.x - CRASH.x, player.z - CRASH.z) < 120) { filmStart('mountain', { x: player.x, z: player.z }); return; }
     { const em = stationPos.em(); if (!S.msgSeen.has('film:emerald') && walking && near(em[0], em[1], 60)) { filmStart('emerald', { x: em[0], z: em[1] }); return; } }
     if (!S.msgSeen.has('film:falls') && walking && near(info.falls.pool.x, info.falls.pool.z, 120)) { filmStart('falls', {}); return; }
+    // ---- Kapitel und weitere Filme ----
+    if (S.msgSeen.has('film:wake') && e > 12) chapter('1', 'KAPITEL 1', 'Der Berg erwacht', 'Ngāuruhoe spricht zu euch');
+    if (g.carOn) chapter('2', 'KAPITEL 2', 'Die Straße der Wächter', 'Drei Stationen hören dem Vulkan zu');
+    { const [bx, bz] = lakeGeo.shore; if (near(bx, bz, 60)) chapter('3', 'KAPITEL 3', 'Te Wai Whakaata', 'Das Spiegelwasser, tapu und alt'); }
+    { const em = stationPos.em(); if (near(em[0], em[1], 50)) chapter('4', 'KAPITEL 4', 'Der Atem des Berges', 'Smaragdseen aus Schwefel'); }
+    if (near(info.falls.pool.x, info.falls.pool.z, 110)) chapter('5', 'KAPITEL 5', 'Das Wasser erinnert', 'Taranaki Falls'); 
+    if (g.heli) chapter('6', 'KAPITEL 6', 'Der Ruf', 'Zwanzig Sekunden bis zum Hubschrauber');
+    if (e > 860) chapter('7', 'LETZTES KAPITEL', 'Die Wolke', 'Haltet zusammen');
+    if (g.heli && !S.msgSeen.has('film:radio') && walking && !g.heli.leave) { filmStart('radio', { x: player.x, z: player.z }); return; }
+    if (e > 872 && !g.heli && !S.msgSeen.has('film:ashwave') && walking) { filmStart('ashwave', { x: player.x, z: player.z }); return; }
     // ---- Erdrutsch ----
     if (e > 570 && !slide.done) triggerSlide();
     // ---- Hinweise und Gegenstände ----
@@ -545,12 +578,16 @@ export function createGame(ctx) {
     if (e > 720) enqueue('e12', 'mount', 'Ash burns the throat now. Masks or speed: those are the only prayers left.', 'Asche brennt jetzt im Hals. Masken oder Tempo: Das sind die letzten Gebete.');
     if (e > 720 && !g.heli) enqueue('t12', 'base', 'One minute to send the call. After thirteen minutes it is too late.', 'Noch eine Minute für den Funkspruch. Nach Minute dreizehn ist es zu spät.');
     if (e > 840) enqueue('e14', 'mount', 'The sky is the colour of embers. Something very large is moving toward you.', 'Der Himmel hat die Farbe von Glut. Etwas sehr Großes bewegt sich auf euch zu.');
-    if (e > 870) enqueue('wave', 'falcon', 'The cloud! It is here! Fly! I mean run!', 'Die Wolke! Sie ist da! Fliegt! Ich meine: lauft!');
+    if (e > 870) enqueue('wave', 'falcon', `The cloud! It is here! ${otherName()}, ${nameOf(net.id)}, fly! I mean run!`, `Die Wolke! Sie ist da! ${otherName()}, ${nameOf(net.id)}, fliegt! Ich meine: lauft!`);
     // ---- Hubschrauber ----
     if (g.heli) enqueue('called', 'base', 'Mayday received! Helicopter airborne, twenty seconds out. Go to the green circle and stay together.', 'Mayday empfangen! Hubschrauber ist unterwegs, zwanzig Sekunden. Geht zum grünen Kreis und bleibt zusammen.');
     { const hs = heliState(); if (hs && hs.landed) enqueue('landed', 'base', 'Helicopter landing! Everyone board now!', 'Hubschrauber landet! Alle sofort einsteigen!'); }
     if (S.inHeli) enqueue('onboard', 'mount', 'Go. Remember who spoke to you tonight.', 'Geht. Erinnert euch, wer heute Nacht zu euch sprach.');
-    if (g.dead.length > (S.dead ? 1 : 0)) enqueue('otherdead', 'mount', 'One of you did not make it this far. The others walk quieter now.', 'Einer von euch hat es nicht so weit geschafft. Die anderen gehen jetzt leiser.');
+    { const od = g.dead.filter(id => id !== net.id); if (od.length) { const n = od.map(nameOf).join(' and '); enqueue('otherdead', 'mount', `${n} did not make it this far. The others walk quieter now.`, `${n} hat es nicht so weit geschafft. Die anderen gehen jetzt leiser.`); enqueue('deadtui', 'tui', 'No... no more chatter. Not now.', 'Nein ... kein Geplapper mehr. Nicht jetzt.'); } }
+    if (has('mic')) enqueue('tmic', 'base', 'Hydrophone connected! I can hear him now: slow, deep, forty-seven beats a minute. Like an old man dreaming. Over.', 'Hydrophon verbunden! Ich höre ihn jetzt: langsam, tief, siebenundvierzig Schläge pro Minute. Wie ein alter Mann im Traum. Ende.');
+    if (has('antenna')) enqueue('tant', 'base', 'Telemetry is back! The trace is climbing, and it is climbing fast. Please hurry. Over.', 'Telemetrie ist zurück! Die Kurve steigt, und zwar schnell. Bitte beeilt euch. Ende.');
+    if (has('accu')) enqueue('tacc', 'base', 'Solar bank online. The radio has a heartbeat again. Bring everything to the car and build it. Over.', 'Solarbank online. Das Funkgerät hat wieder einen Herzschlag. Bringt alles zum Auto und baut es zusammen. Ende.');
+    if (g.carOn && e > 100) enqueue('tama2', 'base', `${nameOf(net.id)}, can you hear me? Tama here. Do not trust the quiet. When it is quiet, he is thinking.`, `${nameOf(net.id)}, hörst du mich? Hier Tama. Traut der Stille nicht. Wenn es still ist, denkt er nach.`);
     playQ();
   };
 
