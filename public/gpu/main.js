@@ -36,6 +36,8 @@ const prog = { t: performance.now(), txt: 'Start', done: false };
 const dev = () => (navigator.userAgent.match(/(iPad|iPhone|Android|Windows|Mac OS X|Linux)[^;)]*/) || ['Gerät'])[0];
 const showLoadErr = (msg) => { const e = $('loaderr'); if (!e || prog.done) return; e.style.display = 'block'; e.querySelector('p').textContent = msg + ' (' + dev() + ', zuletzt: ' + prog.txt + ')'; };
 const setBar = (f, txt) => { prog.t = performance.now(); if (txt) prog.txt = txt; const b = document.querySelector('#bar i'); if (b) b.style.width = Math.round(f * 100) + '%'; if (txt) $('status').textContent = txt; };
+const unlockSpeech = () => { try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.getVoices(); speechSynthesis.speak(u); speechSynthesis.resume(); } catch (_) { } };
+addEventListener('pointerdown', unlockSpeech, { once: true }); addEventListener('touchend', unlockSpeech, { once: true }); addEventListener('keydown', unlockSpeech, { once: true });
 const pause = () => new Promise(r => setTimeout(r, 20));
 setInterval(() => { if (!prog.done && performance.now() - prog.t > 25000) showLoadErr('Das Laden hängt'); }, 3000);
 addEventListener('DOMContentLoaded', () => { const r = $('relo'), l = $('lite'); if (r) r.onclick = () => location.reload(); if (l) l.onclick = () => { try { localStorage.setItem('lite', '1'); } catch (_) { } const u = new URL(location.href); u.searchParams.set('q', '0'); location.href = u.toString(); }; });
@@ -264,11 +266,12 @@ async function boot() {
     $('lobbyhint').textContent = !on ? (net.full ? 'Der Server ist voll, du spielst allein.' : 'Keine Verbindung zum Server.') : running ? 'Die Runde läuft schon, du steigst direkt ein.' : all ? 'Alle sind bereit. Jeder von euch kann die Runde starten, dann geht es bei allen gleichzeitig los.' : `${nReady} von ${ros.length} bereit. Wartet, bis alle drin sind.`;
   };
   $('go').addEventListener('click', () => {
+    unlockSpeech();
     if (!online()) { if (net.full || net.retry > 2 || location.protocol === 'file:') return begin(); $('lobbyhint').textContent = 'Verbinde mit dem Server … gleich nochmal tippen.'; return; }
     if (net.G && net.G.phase !== 'wait' && net.G.phase) return begin();
     lob.ready = !lob.ready; if (lob.ready) { net.setName(nameIn.value.trim().slice(0, 16)); if (!lob.snd) { lob.snd = true; sound.start(); } } net.send({ t: 'ready', v: lob.ready }); renderLobby();
   });
-  $('launch').addEventListener('click', () => net.send({ t: 'g', a: 'launch' }));
+  $('launch').addEventListener('click', () => { unlockSpeech(); net.send({ t: 'g', a: 'launch' }); });
   { const og = net.onGame; net.onGame = () => { og && og(); if (!started && lob.ready && net.G && net.G.phase === 'intro') begin(); else renderLobby(); }; }
   nameIn.addEventListener('change', () => { net.setName(nameIn.value.trim().slice(0, 16)); });
   renderLobby();

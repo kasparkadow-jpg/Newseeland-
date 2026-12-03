@@ -591,7 +591,7 @@ export function createGame(ctx) {
     else if (who === 'kiwi') { blip(900, .22, 'sine', .06, 1400); setTimeout(() => blip(1500, .3, 'sine', .05, 1000), 260); }
     else if (who === 'falcon') { for (let i = 0; i < 4; i++) setTimeout(() => blip(2100, .05, 'square', .035), i * 100); }
   };
-  const speakAs = (who, txt) => { const v = VOICE[who] || VOICE.mount; try { const u = new SpeechSynthesisUtterance(txt), vo = voiceFor(who); if (vo) { u.voice = vo; u.lang = vo.lang; } else u.lang = 'en-GB'; u.pitch = v[1]; u.rate = v[2]; speechSynthesis.cancel(); setTimeout(() => { try { speechSynthesis.speak(u); } catch (_) { } }, who === 'base' ? 380 : 120); } catch (_) { } motif(who); };
+  const speakAs = (who, txt) => { const v = VOICE[who] || VOICE.mount; try { const u = new SpeechSynthesisUtterance(txt), vo = voiceFor(who); if (vo) { u.voice = vo; u.lang = vo.lang; } else u.lang = 'en-GB'; u.pitch = v[1]; u.rate = v[2]; speechSynthesis.cancel(); setTimeout(() => { try { speechSynthesis.resume(); speechSynthesis.speak(u); } catch (_) { } }, who === 'base' ? 380 : 160); } catch (_) { } motif(who); };
   // --- Bühnenbilder ---
   const STU = [0, 3500, 0];
   const studio = (() => {
