@@ -28,7 +28,9 @@ const DEF = {
   mask: { en: 'Dust masks', de: 'Staubmasken', size: 1, col: 0xdddddd, h: 1.6, at: () => hutW(-4.6, -2.0) },
   antenna: { en: 'Telemetry mast antenna', de: 'Antenne des Funkmasts', size: 1, col: 0xffd040, h: 0, at: null, st: 'em' },
   mic: { en: 'Listening-post microphone', de: 'Mikrofon der Lauschstation', size: 1, col: 0xffd040, h: 0, at: null, st: 'bl' },
-  accu: { en: 'Solar battery bank', de: 'Solar-Akku der Hütte', size: 1, col: 0xffd040, h: 0, at: null, st: 'wf' },
+  scuba: { en: 'Dive kit', de: 'Tauchausrüstung', size: 2, col: 0xf0c020, h: .75, at: null },
+  torch: { en: 'Torch', de: 'Taschenlampe', size: 1, col: 0xf0c020, h: .5, at: null },
+  accu: { en: 'Solar battery bank', de: 'Solar-Akku der Hütte', size: 2, col: 0xffd040, h: 0, at: null, st: 'wf' },
 };
 const RADIO_PARTS = ['radio', 'battery', 'antenna', 'mic', 'accu'];
 
@@ -235,8 +237,12 @@ export function createGame(ctx) {
     let best = null, bd = 3.6; if (walking) for (const [id, o] of Object.entries(itemObjs)) { if (!o.g.visible) continue; const d = Math.hypot(o.g.position.x - player.x, o.g.position.z - player.z); if (d < bd) { bd = d; best = id; } }
     const hs = heliState();
     if (drone.on) ctxActionA = { t: drone.landing ? 'Landing ...' : 'Land the drone', f: () => drone.land() };
-    else if (best === 'mic' && !S.respect && !S.rude) { ctxActionA = { t: 'Hold: ask the lake (karakia)', hold: true, f: () => { } }; ctxActionB = { t: 'Take it now (rude)', f: () => { S.rude = true; send({ a: 'pick', id: 'mic' }); const a = Math.random() * 6.28, bx = player.x + Math.cos(a) * 14, bz = player.z + Math.sin(a) * 14, ring = new THREE.Mesh(bombGeo, bombMat); ring.rotation.x = -Math.PI / 2; ring.position.set(bx, heightAt(bx, bz) + .2, bz); scene.add(ring); S.bombs.push({ x: bx, z: bz, t: 2.2, ring }); S.shake = 1.6; boom(.8, 200); } }; }
+    else if (TM.on) ctxActionA = { t: 'PULL!', f: tmgHit };
+    else if (best === 'mic') ctxActionA = player.underwater ? { t: 'Free the hydrophone cable', f: tmgStart } : { t: 'The hydrophone lies below. Dive!', f: () => toast('Swim out, look down and dive. Breathe at the surface.', 'Schwimm hinaus, schau nach unten und tauche. Atme an der Oberfläche.') };
+    else if (best === 'antenna') ctxActionA = { t: 'Climb the mast', f: () => { const m = mastPos(); filmStart('mast', { x: m[0], z: m[1] }); } };
+    else if (best === 'accu') ctxActionA = has('torch') ? { t: 'Switch the torch off and look up', f: () => filmStart('glow', { x: player.x, z: player.z }) } : { t: 'Too dark to find the fuse box', f: () => toast('Find a torch near the hut first.', 'Finde zuerst eine Taschenlampe in der Nähe der Hütte.') };
     else if (best) ctxActionA = { t: `Pick up: ${DEF[best].en}`, f: () => send({ a: 'pick', id: best }) };
+    else if (walking && !S.respect && near(lakeGeo.stone[0], lakeGeo.stone[1], 4.5)) ctxActionA = { t: 'Hold: ask the lake (karakia)', hold: true, f: () => { } };
     else if (walking && hs && hs.landed && near(hs.x, hs.z, 12)) ctxActionA = { t: 'Board the helicopter', f: () => { send({ a: 'board' }); } };
     else if (!g.carOn && walking && car.near(player.x, player.z, 6.5)) ctxActionA = g.inv.includes('key') && g.inv.includes('fuel') ? { t: 'Fill up and start the car', f: () => send({ a: 'startcar' }) } : { t: 'Car: needs key + fuel', f: () => toast('The car needs the key (wreck) and fuel (hut).', 'Das Auto braucht den Schlüssel (Wrack) und Benzin (Hütte).') };
     else if (g.carOn && (car.meSeat >= 0 || (walking && car.near(player.x, player.z, 6.5)))) ctxActionA = { t: car.meSeat >= 0 ? 'Get out' : 'Get in', f: () => { const r = car.toggle(); if (r === 'far') toast('Too far from the car.', 'Zu weit vom Auto.'); } };
@@ -305,7 +311,7 @@ export function createGame(ctx) {
       else { c.arc(0, 0, 6, 0, 7); }
       c.fill(); c.stroke(); if (kind === 'q') { c.fillStyle = '#222'; c.font = 'bold 10px sans-serif'; c.textAlign = 'center'; c.fillText('?', 0, 4); } c.restore(); };
     mk(CRASH.x, CRASH.z, '#a05030', 'plane'); mk(HUT.x, HUT.z, '#3f8a58', 'hut');
-    for (const st of ['em', 'bl', 'wf']) { const [x, z] = stationPos[st](); const id = st === 'em' ? 'antenna' : st === 'bl' ? 'mic' : 'accu'; if (!has(id) && !GS().used.includes(id)) mk(x, z, '#e8c13a', 'q'); }
+    for (const st of ['em', 'bl', 'wf']) { const id = st === 'em' ? 'antenna' : st === 'bl' ? 'mic' : 'accu'; const [x, z] = itemPos(id); if (!has(id) && !GS().used.includes(id)) mk(x, z, '#e8c13a', 'q'); }
     const hs = heliState(); if (hs) mk(hs.x, hs.z, '#4ade80', 'heli');
     { const [x, y] = P(car.st.x, car.st.z); c.save(); c.translate(x, y); c.rotate(-car.st.yaw); c.fillStyle = '#e8742a'; c.fillRect(-4, -7, 8, 14); c.restore(); }
     for (const [id, o] of net.others) if (o.seen) { const [x, y] = P(o.x, o.z), r = net.roster.find(q => q.id === id); c.fillStyle = r ? r.color : '#fff'; c.beginPath(); c.arc(x, y, 5, 0, 7); c.fill(); }
@@ -340,9 +346,10 @@ export function createGame(ctx) {
     const gapZone = { x: p[0], z: p[1], r: 6.5, dps: 6, kind: 'ash', slow: true }; zones.push(gapZone); addPuffs(gapZone, 0x7a7068, 10);
     toast('Landslide! The road is blocked.', 'Erdrutsch! Die Straße ist blockiert.', 6000); boom(1, 140); S.shake = 2.2;
   };
-  const inZone = (x, z) => zones.find(q => Math.hypot(x - q.x, z - q.z) < q.r);
+  const inZone = (x, z) => zones.find(q => q.on !== false && Math.hypot(x - q.x, z - q.z) < q.r);
   const zoneTick = (dt, t) => {
-    for (const s of puffs) { const u = s.userData, a = t * .3 + u.ph; s.position.set(u.z0.x + Math.cos(a) * u.rr, heightAt(u.z0.x, u.z0.z) + 1.2 + (Math.sin(t + u.ph) * .5 + .5) * 2.6, u.z0.z + Math.sin(a * 1.3) * u.rr); s.scale.setScalar(4.2 + Math.sin(t * .8 + u.ph) * 1.2); }
+    zones.forEach((q, i) => { if (q.kind === 'gas') q.on = Math.sin(t * .5 + i * 1.9) > -.15; });
+    for (const s of puffs) { const u = s.userData, a = t * .3 + u.ph; s.position.set(u.z0.x + Math.cos(a) * u.rr, heightAt(u.z0.x, u.z0.z) + 1.2 + (Math.sin(t + u.ph) * .5 + .5) * 2.6, u.z0.z + Math.sin(a * 1.3) * u.rr); s.scale.setScalar(4.2 + Math.sin(t * .8 + u.ph) * 1.2); s.material.opacity = u.z0.on === false ? .05 : .38; }
     if (S.dead || S.inHeli || S.cine) return;
     const px = player.mode === 'walk' ? player.x : car.st.x, pz = player.mode === 'walk' ? player.z : car.st.z, zn = inZone(px, pz);
     if (zn) { const prot = car.meSeat >= 0 ? .25 : 1, mk = has('mask') ? .45 : 1; damage(dt * zn.dps * prot * mk, zn.kind); if (zn.slow && car.meSeat === 0 && car.st.v > 6) car.st.v = 6; if (!S.msgSeen.has('zonewarn' + zn.kind)) { S.msgSeen.add('zonewarn' + zn.kind); toast(zn.kind === 'gas' ? 'Sulphur gas! Get out of the yellow cloud.' : 'Ash field! Go through quickly or go around.', zn.kind === 'gas' ? 'Schwefelgas! Raus aus der gelben Wolke.' : 'Ascheschleier! Schnell durch oder außen herum.', 4000); } }
@@ -373,9 +380,9 @@ export function createGame(ctx) {
   const filmStart = (name, o) => {
     const sc = SCENES[name]; if (!sc || S.cine || S.dead) return false; sc.o = o || { x: player.x, z: player.z };
     S.cine = { name, t: 0, sc, mode: player.mode, lineI: -1 }; player.freeze = true; player.mode = 'cine'; for (const b of bars) b.style.height = '11%'; skipF.style.display = 'block'; subF.innerHTML = ''; if (sc.fadeIn) { fade.style.transition = 'none'; fade.style.opacity = 1; setTimeout(() => { fade.style.transition = `opacity ${sc.fadeIn}s`; fade.style.opacity = 0; }, 60); }
-    S.msgSeen.add('film:' + name); return true;
+    if (sc.start) sc.start(); S.msgSeen.add('film:' + name); return true;
   };
-  const filmEnd = () => { if (!S.cine) return; const c = S.cine; S.cine = null; player.freeze = false; player.mode = 'walk'; player.view = null; player.camQuat = null; for (const b of bars) b.style.height = 0; skipF.style.display = 'none'; subF.innerHTML = ''; speechSynthesis.cancel && speechSynthesis.cancel(); };
+  const filmEnd = () => { if (!S.cine) return; const c = S.cine; S.cine = null; if (c.sc.end) c.sc.end(); player.freeze = false; player.mode = 'walk'; player.view = null; player.camQuat = null; for (const b of bars) b.style.height = 0; skipF.style.display = 'none'; subF.innerHTML = ''; speechSynthesis.cancel && speechSynthesis.cancel(); };
   skipF.onclick = filmEnd;
   const filmTick = (dt) => {
     const c = S.cine; if (!c) return; c.t += dt; const cm = c.sc.cam(c.t); ve.set(...cm.pos); vt.set(...cm.look); lm.lookAt(ve, vt, UP); camQ.setFromRotationMatrix(lm);
@@ -385,6 +392,95 @@ export function createGame(ctx) {
     if (c.t >= c.sc.dur) filmEnd();
   };
 
+  // ---------- Abenteuer an den Stationen: Tauchen (Blue Lake), Mast (Emerald), Glühwürmchen-Höhle (Falls) ----------
+  const lakeGeo = (() => {
+    const lk = info.blueLake, st = stationPos.bl(); let dx = st[0] - lk.x, dz = st[1] - lk.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+    let shore = null, mic = null, deep = null, dd = 0;
+    for (let d = lk.r * 1.3; d > 4; d -= 1) { const x = lk.x + dx * d, z = lk.z + dz * d, dep = lk.y - heightAt(x, z); if (!shore && dep > .15) shore = [lk.x + dx * (d + 2.5), lk.z + dz * (d + 2.5)]; if (shore && dep > dd) { dd = dep; deep = [x, z]; } if (shore && dep >= 3.6) { mic = [x, z]; break; } }
+    if (!shore) shore = [st[0], st[1]]; if (!mic) mic = deep || [lk.x + dx * lk.r * .5, lk.z + dz * lk.r * .5];
+    const px = -dz, pz = dx;
+    return { dx, dz, shore, mic, px, pz, scuba: [shore[0] + px * 4.2, shore[1] + pz * 4.2], stone: [shore[0] - px * 3.2, shore[1] - pz * 3.2] };
+  })();
+  const mastPos = () => { const e = stationPos.em(); return [e[0] + 3.2, e[1] - 4.8]; };
+  DEF.mic.at = () => lakeGeo.mic; DEF.scuba.at = () => lakeGeo.scuba; DEF.antenna.at = mastPos; DEF.antenna.h = 9.7;
+  DEF.torch.at = () => { const w = stationPos.wf(); return [w[0] + 6.5, w[1] - 1.5]; };
+  { // Kiste, Tapu-Stein am Ufer, Fackelständer am Wasserfall
+    const wood = M(0x7a5a38, { emissive: 0x1a1208 }), stone = M(0x8a8a86, { emissive: 0x1c1c1a });
+    const [cx, cz] = lakeGeo.scuba; const crate = mesh(new THREE.BoxGeometry(1.2, .7, .8), wood, cx, heightAt(cx, cz) + .35, cz); crate.rotation.y = Math.atan2(lakeGeo.dx, lakeGeo.dz); scene.add(crate);
+    const [sx, sz] = lakeGeo.stone; const g = new THREE.Group(); g.position.set(sx, heightAt(sx, sz), sz); g.add(mesh(new THREE.CylinderGeometry(.5, .75, 1.5, 7), stone, 0, .75, 0)); g.add(mesh(new THREE.TorusGeometry(.55, .06, 6, 16), M(0x3fa070, { emissive: 0x104030 }), 0, 1.2, 0)); g.children[1].rotation.x = Math.PI / 2; scene.add(g);
+    const [tx, tz] = DEF.torch.at(); scene.add(mesh(new THREE.CylinderGeometry(.35, .45, .5, 8), wood, tx, heightAt(tx, tz) + .25, tz));
+  }
+  // --- Luft ---
+  S.air = 14; S.airMax = 14;
+  { const st = document.createElement('style'); st.textContent = '#airbar{position:fixed;left:50%;transform:translateX(-50%);top:62px;z-index:6;width:200px;height:12px;border-radius:7px;background:#0a2a3acc;border:1px solid #9ad8f0aa;overflow:hidden;display:none;pointer-events:none}#airbar i{display:block;height:100%;background:#7fd8ff;width:100%}#airlbl{position:fixed;left:50%;transform:translateX(-50%);top:76px;z-index:6;color:#cfeeff;font:12px system-ui;letter-spacing:.14em;display:none;pointer-events:none;text-shadow:0 1px 4px #000}#tmg{position:fixed;left:50%;transform:translateX(-50%);bottom:26%;z-index:7;width:min(80vw,320px);display:none;text-align:center;color:#fff;font:13px system-ui;text-shadow:0 1px 4px #000;pointer-events:none}#tmg .tr{position:relative;height:18px;border-radius:9px;background:#0a2a3acc;border:1px solid #fff8;margin-bottom:6px}#tmg .tg{position:absolute;top:0;bottom:0;background:#4ade80aa;border-radius:8px}#tmg .tm{position:absolute;top:-4px;width:4px;height:24px;background:#fff;border-radius:2px;margin-left:-2px}'; document.head.appendChild(st); }
+  const airbar = el('div', 'airbar'), airlbl = el('div', 'airlbl'), tmgEl = el('div', 'tmg'); airbar.innerHTML = '<i></i>'; airlbl.textContent = 'AIR'; tmgEl.innerHTML = '<div class="tr"><div class="tg"></div><div class="tm"></div></div><span></span>';
+  const bubblesAt = (n) => { };
+  // --- Fauna im See: Aale (tuna) und Süßwasserkrebse (kōura) ---
+  const eels = [], koura = [];
+  {
+    const fa = new THREE.Group(); scene.add(fa); const mc = lakeGeo.mic, rr = rng(77);
+    const mk = (n, rad, col, R, ph, w) => { const segs = []; for (let i = 0; i < n; i++) { const m = mesh(new THREE.SphereGeometry(rad * (1 - i / n * .55), 8, 6), M(col, { roughness: .5, emissive: 0x0a0c08 }), 0, 0, 0); m.scale.z = 1.5; fa.add(m); segs.push(m); } eels.push({ segs, R, ph, w, n, big: rad > .2 }); };
+    mk(16, .17, 0x4a5236, 7, 0, .22); mk(14, .14, 0x585e40, 10, 2.1, -.17); mk(22, .26, 0x3a4028, 5, 4.2, .12);
+    for (let i = 0; i < 7; i++) { const g = new THREE.Group(), body = M(0xc0602a, { emissive: 0x2a1006 }); g.add(mesh(new THREE.SphereGeometry(.09, 8, 6), body, 0, 0, 0)); g.children[0].scale.set(1, .6, 1.8); for (const sx of [-1, 1]) { const c = mesh(new THREE.SphereGeometry(.05, 6, 5), body, sx * .1, 0, .2); c.scale.z = 1.8; g.add(c); } fa.add(g); koura.push({ g, a: rr() * 6.28, r: 1.5 + rr() * 6, w: (rr() - .5) * .25, ph: rr() * 6 }); }
+  }
+  const faunaTick = (t) => {
+    const mc = lakeGeo.mic, lk = info.blueLake;
+    for (const e of eels) { const a = t * e.w + e.ph; for (let i = 0; i < e.n; i++) { const aa = a - i * .05 * Math.sign(e.w || 1), r = e.R + Math.sin(t * 2.2 - i * .5) * .3, x = mc[0] + Math.cos(aa) * r, z = mc[1] + Math.sin(aa) * r, y = Math.max(heightAt(x, z) + .35, Math.min(lk.y - .6, heightAt(x, z) + .8 + Math.sin(t * 1.3 + e.ph) * .25)); const m = e.segs[i]; m.position.set(x, y, z); m.rotation.y = -aa + (e.w > 0 ? 0 : Math.PI) + Math.PI / 2; } e.hx = mc[0] + Math.cos(a) * e.R; e.hz = mc[1] + Math.sin(a) * e.R; }
+    for (const k of koura) { const a = k.a + t * k.w, x = mc[0] + Math.cos(a) * k.r, z = mc[1] + Math.sin(a) * k.r; k.g.position.set(x, heightAt(x, z) + .08, z); k.g.rotation.y = -a + Math.sin(t * 2 + k.ph) * .5; }
+  };
+  // --- Karakia am Tapu-Stein: im Lauf von advTick, 5 s halten (oben), Taucherabenteuer unten ---
+  const TM = { on: false, hits: 0, tgt: .5, w: .2, t0: 0 };
+  const tmgPos = () => { const u = ((performance.now() - TM.t0) / 1000 * .95) % 2; return u < 1 ? u : 2 - u; };
+  const tmgNew = () => { TM.tgt = .2 + Math.random() * .6; tmgEl.querySelector('.tg').style.left = (TM.tgt - TM.w / 2) * 100 + '%'; tmgEl.querySelector('.tg').style.width = TM.w * 100 + '%'; };
+  const tmgStart = () => { TM.on = true; TM.hits = 0; TM.t0 = performance.now(); tmgNew(); };
+  const tmgFree = () => {
+    TM.on = false;
+    if (!S.respect && !S.rude) { S.rude = true; const a = Math.random() * 6.28, bx = player.x + Math.cos(a) * 12, bz = player.z + Math.sin(a) * 12, ring = new THREE.Mesh(bombGeo, bombMat); ring.rotation.x = -Math.PI / 2; ring.position.set(bx, heightAt(bx, bz) + .2, bz); scene.add(ring); S.bombs.push({ x: bx, z: bz, t: 2.2, ring }); S.shake = 1.6; boom(.8, 200); toast('You took without asking. The lake shudders.', 'Ihr habt ohne zu fragen genommen. Der See erzittert.', 5000); enqueue('rudemic', 'mount', 'You did not ask. The water remembers. The old eels will remember too.', 'Ihr habt nicht gefragt. Das Wasser erinnert sich. Die alten Aale erinnern sich auch.'); }
+    send({ a: 'pick', id: 'mic' }); blip(1200, .2, 'sine', .08);
+  };
+  const tmgHit = () => {
+    if (Math.abs(tmgPos() - TM.tgt) < TM.w / 2) { TM.hits++; blip(700 + TM.hits * 250, .1, 'sine', .06); if (TM.hits >= 3) tmgFree(); else tmgNew(); }
+    else { S.air = Math.max(0, S.air - 4); blip(180, .2, 'sawtooth', .06); toast('Tangled! The cable pulls at you. -4 s air', 'Verheddert! -4 s Luft', 1400); tmgNew(); }
+  };
+  // --- Szenen: Mast und Glühwürmchen ---
+  SCENES.mast = {
+    dur: 12,
+    cam(t) { const o = SCENES.mast.o, e = ease(0, 6, t), a = -1.2 + ease(0, 12, t) * 2.6, r = 3.2 + e * 3.4, y = 1.4 + e * 8.4, tp = gnd(o.x, o.z, 9.6), ng = info.places.ngauruhoe, k = ease(7, 12, t); return { pos: [o.x + Math.cos(a) * r, gnd(o.x, o.z, y), o.z + Math.sin(a) * r], look: [mix(o.x, ng.x, k), mix(gnd(o.x, o.z, 3 + e * 6.5), gnd(ng.x, ng.z, 60), k), mix(o.z, ng.z, k)] }; },
+    end() { if (!has('antenna')) send({ a: 'pick', id: 'antenna' }); if (!has('mask')) { setTimeout(() => { damage(16, 'gas'); toast('You inhaled sulphur at the top. Dust masks are in the hut.', 'Oben Schwefel eingeatmet. Staubmasken liegen in der Hütte.'); }, 300); } },
+    lines: [[.5, 'falcon', 'Kārearea here. I hunt this ridge. Do not look down, climb, climb!', 'Hier Kārearea. Ich jage auf diesem Grat. Schau nicht nach unten, steig, steig!'], [5.2, 'falcon', 'Three lakes. Emerald, Blue, and the cloud that grows between them. Unscrew the dish. Quickly!', 'Drei Seen. Smaragd, Blau und die Wolke, die dazwischen wächst. Schraubt die Schüssel ab. Schnell!'], [9, 'mount', 'My brother Tongariro sleeps over there. Take what you came for, and go.', 'Mein Bruder Tongariro schläft dort drüben. Nehmt, weswegen ihr gekommen seid, und geht.']]
+  };
+  let glowG = null;
+  SCENES.glow = {
+    dur: 10,
+    start() { const o = SCENES.glow.o; glowG = new THREE.Group(); const r = rng(5), gm = new THREE.SpriteNodeMaterial({ map: puffTex, color: 0x66d8ff, transparent: true, depthWrite: false, opacity: .9, blending: THREE.AdditiveBlending }); for (let i = 0; i < 90; i++) { const a = r() * 6.28, d = 1 + r() * 7, sp = new THREE.Sprite(gm); sp.position.set(o.x + Math.cos(a) * d, heightAt(o.x, o.z) + 4 + r() * 2.5 + d * .1, o.z + Math.sin(a) * d); sp.scale.setScalar(.12 + r() * .16); glowG.add(sp); } scene.add(glowG); fade.style.transition = 'opacity 1.5s'; fade.style.opacity = .8; },
+    end() { if (glowG) { scene.remove(glowG); glowG = null; } fade.style.transition = 'opacity .8s'; fade.style.opacity = 0; if (!has('accu')) send({ a: 'pick', id: 'accu' }); },
+    cam(t) { const o = SCENES.glow.o, e = ease(0, 5, t); return { pos: [o.x, gnd(o.x, o.z, 1.6), o.z], look: [o.x + Math.sin(t * .25) * 4, gnd(o.x, o.z, 3.2 + e * 5), o.z + Math.cos(t * .25) * 4] }; },
+    lines: [[.6, 'tui', 'Shhh. Switch off the light. Now look up. The little lamps are shy.', 'Pssst. Macht das Licht aus. Jetzt schaut nach oben. Die kleinen Lampen sind scheu.'], [5, 'mount', 'Even in my dark, small lights keep watch. The fuse box hums behind them. Take it.', 'Selbst in meinem Dunkel halten kleine Lichter Wache. Der Sicherungskasten summt dahinter. Nehmt ihn.']]
+  };
+  const advTick = (dt, t) => {
+    faunaTick(t); const walking = player.mode === 'walk' && !S.dead && GS().phase === 'play';
+    // Luft
+    const uw = walking && player.underwater; S.airMax = has('scuba') ? 60 : 14;
+    if (uw) { S.air -= dt; if (S.air <= 0) { S.air = 0; damage(dt * 16, 'drown'); } if (!S.msgSeen.has('dive1')) { S.msgSeen.add('dive1'); toast(has('scuba') ? 'Dive kit on. 60 seconds of air.' : 'No dive kit: only 14 seconds of air!', has('scuba') ? 'Tauchausrüstung an. 60 Sekunden Luft.' : 'Ohne Tauchausrüstung: nur 14 Sekunden Luft!', 5000); } if (S.air < 7 && !S.msgSeen.has('airlow' + Math.floor(t / 20))) { S.msgSeen.add('airlow' + Math.floor(t / 20)); toast('Air running low. Swim up!', 'Luft wird knapp. Auftauchen!', 2500); } }
+    else S.air = Math.min(S.airMax, S.air + dt * 14);
+    const show = uw || S.air < S.airMax - .3; airbar.style.display = airlbl.style.display = show ? 'block' : 'none'; airbar.firstChild.style.width = Math.max(0, S.air / S.airMax * 100) + '%';
+    // Zeitgefühl: Fauna-Entdeckung, Aal-Angriff
+    if (uw) {
+      const dm = Math.hypot(player.x - lakeGeo.mic[0], player.z - lakeGeo.mic[1]);
+      if (dm < 10) { enqueue('fauna', 'kiwi', 'Kiwi on the shore. Down there: tuna, the old eels, and kōura, the freshwater crayfish. They lived here before the first canoe.', 'Kiwi am Ufer. Da unten: Tuna, die alten Aale, und Kōura, die Süßwasserkrebse. Sie lebten hier vor dem ersten Kanu.'); }
+      if (S.rude) { S.eelCd = (S.eelCd || 0) - dt; for (const e of eels) if (e.big && S.eelCd <= 0 && Math.hypot(player.x - e.hx, player.z - e.hz) < 5.5) { S.eelCd = 1.6; damage(11, 'eel'); toast('The old eel strikes!', 'Der alte Aal greift an!', 1200); S.shake = .5; } }
+    }
+    // Zeitspiel
+    if (TM.on) { if (!uw || Math.hypot(player.x - lakeGeo.mic[0], player.z - lakeGeo.mic[1]) > 5) TM.on = false; else { tmgEl.querySelector('.tm').style.left = tmgPos() * 100 + '%'; tmgEl.lastChild.textContent = `Pull when the marker is in the green: ${TM.hits}/3`; } }
+    tmgEl.style.display = TM.on ? 'block' : 'none';
+    // Funk-Hinweise (Tama) an den Stationen
+    if (walking) {
+      if (near(lakeGeo.shore[0], lakeGeo.shore[1], 70) && !has('mic')) enqueue('blhint', 'base', 'The hydrophone sits on the lake bed, below the stone ring. There is a dive kit in the crate on the shore. Ask the lake first.', 'Das Hydrophon liegt auf dem Seegrund. Am Ufer steht eine Kiste mit Tauchausrüstung. Fragt zuerst den See.');
+      const m = mastPos(); if (near(m[0], m[1], 45) && !has('antenna')) enqueue('emhint', 'base', 'The dish is at the top of the mast. The gas comes in waves, move when the cloud thins. Dust masks are in the hut.', 'Die Schüssel sitzt oben am Mast. Das Gas kommt in Wellen, geht, wenn die Wolke dünn wird. Staubmasken liegen in der Hütte.');
+      const w = stationPos.wf(); if (near(w[0], w[1], 70) && !has('accu')) enqueue('wfhint', 'base', 'The solar bank is in the hut behind the waterfall. It is pitch dark inside. Tūī keeps a torch by the door.', 'Die Solarbank steht in der Hütte hinter dem Wasserfall. Innen ist es stockdunkel. Tūī hält eine Taschenlampe an der Tür bereit.');
+      if (near(w[0], w[1], 12) && has('torch')) enqueue('torchok', 'tui', 'You have the torch! Go to the fuse box, then switch it off. Trust me.', 'Ihr habt die Lampe! Geht zum Sicherungskasten und macht sie dann aus. Vertraut mir.');
+    }
+  };
   // ---------- Erzählung: Regie über die 15 Minuten ----------
   const Q = []; let qBusy = 0;
   const enqueue = (key, who, en, de) => { if (S.msgSeen.has('s:' + key)) return; S.msgSeen.add('s:' + key); Q.push({ who, en, de }); };
@@ -487,13 +583,13 @@ export function createGame(ctx) {
       if (S.inHeli && heli.visible) { player.view = { x: hx + Math.sin(heli.rotation.y) * -3, y: hy + 3, z: hz + Math.cos(heli.rotation.y) * -3 }; player.x = hx; player.z = hz; }
     } else { lzRing.visible = lzBeam.visible = false; heli.visible = false; }
     if (g.phase === 'win' || g.phase === 'lose') showEnd(g);
-    filmTick(dt); karakiaTick(); zoneTick(dt, t); phase(dt); director(dt);
+    filmTick(dt); karakiaTick(); zoneTick(dt, t); advTick(dt, t); phase(dt); director(dt);
     if (S.shake > 0) { S.shake = Math.max(0, S.shake - dt); if (player.mode === 'walk') player.camY = (player.camY || player.y) + (Math.random() - .5) * Math.min(.18, S.shake * .1); }
     // HUD
     hudT -= dt; if (hudT <= 0) { hudT = .2; const l = Math.ceil(left()), m = Math.floor(l / 60), s = String(l % 60).padStart(2, '0'); clock.innerHTML = `${m}:${s}<small>${GS().heli ? (heliState() && heliState().landed ? 'HELICOPTER HERE' : 'HELI ARRIVES ' + Math.max(0, Math.ceil((GS().heli.arrive - gnow()) / 1000)) + ' s') : 'TIME LEFT'}</small>`; const ob = objective(); clock.innerHTML += `<div style="font:600 13px system-ui;margin-top:3px;text-shadow:0 2px 6px #000;white-space:nowrap">${ob[0]}<small style="opacity:.65">${ob[1]}</small></div>`; clock.style.color = l < 120 ? '#ff6a50' : '#fff'; hpbar.firstChild.style.width = Math.max(0, S.hp) + '%'; invbtn.textContent = `Inventory ${sizeUsed()}/${cap()}`; drawMini(); updateCtx(); refresh2(); }
   };
   const refresh2 = () => { const sh = S.started ? '' : 'none'; clock.style.display = hpbar.style.display = invbtn.style.display = mini.style.display = sh; };
-  const api = { S, upd, filmStart, filmEnd, triggerSlide, KAR, zones, car, drone, life, toast, A: { drone: () => useItem('drone'), carToggle: () => car.toggle() }, G: GS, setStarted(v) {
+  const api = { S, upd, lakeGeo, tmgStart, tmgHit, TM, filmStart, filmEnd, triggerSlide, KAR, zones, car, drone, life, toast, A: { drone: () => useItem('drone'), carToggle: () => car.toggle() }, G: GS, setStarted(v) {
     S.started = v; if (!v) return; refresh(); refresh2(); } };
   return api;
 }

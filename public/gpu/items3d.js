@@ -111,6 +111,20 @@ const BUILD = {
     add(g, box(.1, .05, .004), M(0xe8e8e0), 0, .11, .072);
     return g;
   },
+  scuba() {     // Pressluftflasche mit Ventil, Schlauch und Tauchmaske
+    const g = new THREE.Group(), yel = M(0xf0c020, { metalness: .3, roughness: .4, emissive: glow(0xf0c020, .25) }), blk = M(0x15181c, { emissive: 0x050505 });
+    add(g, cyl(.09, .09, .42, 14), yel, 0, .3, 0); add(g, sph(.09, 14, 8), yel, 0, .51, 0); add(g, cyl(.025, .025, .08, 8), M(0xb0b0b0, { metalness: .8 }), 0, .6, 0);
+    add(g, tor(.1, .01, 6, 14), blk, 0, .18, 0, Math.PI / 2, 0, 0);
+    add(g, tor(.16, .012, 6, 20, Math.PI * 1.3), blk, .1, .5, .05, 0, 0, 0.4);
+    add(g, box(.22, .12, .04), blk, 0, .12, .2); add(g, box(.18, .08, .02), M(0x7fd0ff, { transparent: true, opacity: .6, emissive: 0x103040 }), 0, .12, .222);
+    return g;
+  },
+  torch() {     // Stabtaschenlampe mit Reflektorkopf
+    const g = new THREE.Group(), blk = M(0x202428, { metalness: .5, roughness: .4, emissive: 0x08090a });
+    add(g, cyl(.03, .03, .26, 12), blk, 0, .15, 0, 0, 0, Math.PI / 2 * 0); add(g, cyl(.055, .035, .09, 14), M(0xf0c020, { emissive: glow(0xf0c020, .3) }), 0, .31, 0);
+    add(g, cyl(.045, .045, .01, 14), M(0xfff6c0, { emissive: 0xc0a040 }), 0, .36, 0); add(g, box(.02, .02, .03), M(0xd03020), .035, .15, 0);
+    return g;
+  },
 };
 export function build3d(id) { const f = BUILD[id]; return f ? f() : new THREE.Group(); }
 
@@ -129,5 +143,7 @@ const ICONS = {
   antenna: '<path d="M24 44V10M14 18h20M16 26h16M18 34h12" stroke="#c0c6cc" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="8" r="3.5" fill="#e03030"/><path d="M12 6c-4 4-4 8 0 12M36 6c4 4 4 8 0 12" stroke="#f0c030" stroke-width="2.5" fill="none"/>',
   mic: '<rect x="19" y="24" width="10" height="20" rx="4" fill="#25282c" stroke="#fff" stroke-width="2.5"/><circle cx="24" cy="15" r="10" fill="#9aa0a6" stroke="#fff" stroke-width="2.5"/><path d="M17 12h14M17 17h14M24 5v20" stroke="#25282c" stroke-width="1.5"/>',
   accu: '<rect x="6" y="14" width="36" height="24" rx="3" fill="#3a3f46" stroke="#fff" stroke-width="2.5"/><rect x="6" y="20" width="36" height="5" fill="#f07a20"/><rect x="12" y="8" width="6" height="6" fill="#bbb"/><rect x="30" y="8" width="6" height="6" fill="#bbb"/><path d="M42 30c6 0 6 8 0 8" stroke="#c82828" stroke-width="3" fill="none"/>',
+  scuba: '<rect x="14" y="14" width="14" height="28" rx="6" fill="#f0c020" stroke="#fff" stroke-width="2.5"/><path d="M21 14V8M18 8h6" stroke="#fff" stroke-width="3" stroke-linecap="round"/><rect x="30" y="28" width="14" height="9" rx="3" fill="#25282c" stroke="#fff" stroke-width="2.5"/><rect x="33" y="30" width="8" height="5" rx="1.5" fill="#7fd0ff"/>',
+  torch: '<rect x="20" y="20" width="9" height="24" rx="3" fill="#25282c" stroke="#fff" stroke-width="2.5"/><path d="M16 8h17l-4 12h-9z" fill="#f0c020" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/><path d="M24 2v3M12 6l2 2M36 6l-2 2" stroke="#ffe680" stroke-width="2.5" stroke-linecap="round"/>',
 };
 export const icon = (id, size = 36) => `<svg width="${size}" height="${size}" viewBox="0 0 48 48" aria-hidden="true">${ICONS[id] || ''}</svg>`;
