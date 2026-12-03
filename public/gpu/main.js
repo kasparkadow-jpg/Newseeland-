@@ -46,6 +46,7 @@ const TIERS = [
   { name: 'Hoch', pr: Math.min(devicePixelRatio || 1, 1.75), steps: 24, grow: 1.3, oct: 5, dens: 1, far: 1, bloom: true, rays: 18 },
 ];
 
+fetch('/version', { cache: 'no-store' }).then(r => r.json()).then(j => { const e = $('ver'); if (e) e.textContent = 'Version ' + j.v + ' · Server seit ' + j.since; }).catch(() => { });
 async function boot() {
   setBar(.03, 'WebGPU wird gestartet …');
   if (!navigator.gpu) throw new Error('NO_WEBGPU');

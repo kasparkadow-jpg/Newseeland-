@@ -25,9 +25,12 @@ const GZ = new Set(['.html', '.js', '.json', '.bin', '.svg']);
 const gzCache = new Map();   // Pfad -> {mtime, buf}
 const COLORS = ['#e4572e', '#2e86e4', '#f2c230', '#b04fd1'];
 
+let VERSION = '?'; try { VERSION = (await import('node:child_process')).execSync('git rev-parse --short HEAD', { cwd: path.dirname(fileURLToPath(import.meta.url)) }).toString().trim(); } catch (_) { }
+const STARTED = new Date().toISOString().slice(11, 16) + ' UTC';
 const server = http.createServer((req, res) => {
   const url = decodeURIComponent((req.url || '/').split('?')[0]);
   if (url === '/health') { res.writeHead(200); return res.end('ok'); }
+  if (url === '/version') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ v: VERSION, since: STARTED })); }
   if (url === '/auth/check') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ ok: authed(req) })); }
   if (url === '/auth' && req.method === 'POST') {
     const ip = req.socket.remoteAddress || '?', now = Date.now(); let t = tries.get(ip); if (!t || now - t.t > 60000) t = { n: 0, t: now }; t.n++; tries.set(ip, t);
