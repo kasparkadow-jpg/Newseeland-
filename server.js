@@ -20,7 +20,7 @@ const MAX = 4;
 const INTRO_MS = 26000;   // Flugzeug-Film, danach beginnt die Uhr für alle gleichzeitig
 const TICK_MS = 100;            // 10 Snapshots pro Sekunde
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
-const MIME = { '.html': 'text/html; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.bin': 'application/octet-stream', '.ico': 'image/x-icon', '.svg': 'image/svg+xml', '.wasm': 'application/wasm' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.mp3': 'audio/mpeg', '.bin': 'application/octet-stream', '.ico': 'image/x-icon', '.svg': 'image/svg+xml', '.wasm': 'application/wasm' };
 const GZ = new Set(['.html', '.js', '.json', '.bin', '.svg']);
 const gzCache = new Map();   // Pfad -> {mtime, buf}
 const COLORS = ['#e4572e', '#2e86e4', '#f2c230', '#b04fd1'];

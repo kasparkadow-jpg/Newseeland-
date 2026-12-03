@@ -371,7 +371,7 @@ export function createGame(ctx) {
   skipF.textContent = 'Skip'; for (const e of [skipF]) e.addEventListener('pointerdown', ev => ev.stopPropagation());
   const camQ = new THREE.Quaternion(), lm = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0), ve = new THREE.Vector3(), vt = new THREE.Vector3();
   const ease = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t;
-  const VOICE = { mount: ['NGĀURUHOE', .42, .78], kiwi: ['KIWI', .95, .88], tui: ['TŪĪ', 1.6, 1.18], falcon: ['KĀREAREA', .72, 1.12], base: ['RANGER BASE', .72, 1.05] };
+  const VOICE = { mount: ['NGĀURUHOE', .72, .8], kiwi: ['KIWI', 1.0, .92], tui: ['TŪĪ', 1.25, 1.12], falcon: ['KĀREAREA', .88, 1.08], base: ['RANGER BASE', 1.0, 1.0] };
   const gnd = (x, z, h = 0) => heightAt(x, z) + h;
   const SCENES = {
     wake: { dur: 8.5, cam(t) { const P = SCENES.wake.o, e = ease(0, 8.5, t); return { pos: [P.x, gnd(P.x, P.z, .35 + e * 1.3), P.z], look: [mix(P.x, CRASH.x, ease(1, 8, t)), mix(gnd(P.x, P.z, 40), gnd(CRASH.x, CRASH.z, 3), ease(1, 8, t)), mix(P.z, CRASH.z, ease(1, 8, t))] }; }, fadeIn: 2.4, lines: [[.9, 'mount', 'I have slept a thousand winters. You flew over me without asking, and now you lie in my plain.', 'Ich habe tausend Winter geschlafen. Ihr seid ohne zu fragen über mich geflogen, und nun liegt ihr in meiner Ebene.'], [5.4, 'mount', 'Listen, small ones. I will not hide what I am.', 'Hört zu, ihr Kleinen. Ich werde nicht verbergen, was ich bin.']] },
@@ -385,16 +385,23 @@ export function createGame(ctx) {
     S.cine = { name, t: 0, sc, mode: player.mode, lineI: -1 }; player.freeze = true; player.mode = 'cine'; for (const b of bars) b.style.height = '11%'; skipF.style.display = 'block'; subF.innerHTML = ''; if (sc.fadeIn) { fade.style.transition = 'none'; fade.style.opacity = 1; setTimeout(() => { fade.style.transition = `opacity ${sc.fadeIn}s`; fade.style.opacity = 0; }, 60); }
     if (sc.start) sc.start(); S.msgSeen.add('film:' + name); return true;
   };
-  const filmEnd = () => { if (!S.cine) return; const c = S.cine; S.cine = null; if (c.sc.end) c.sc.end(); player.freeze = false; player.mode = c.mode === 'heli' ? 'heli' : 'walk'; player.view = null; player.camQuat = null; for (const b of bars) b.style.height = 0; skipF.style.display = 'none'; subF.innerHTML = ''; speechSynthesis.cancel && speechSynthesis.cancel(); };
-  skipF.onclick = filmEnd;
+  const filmEnd = () => { if (!S.cine) return; const c = S.cine; S.cine = null; if (c.sc.end) c.sc.end(); player.freeze = false; player.mode = c.mode === 'heli' ? 'heli' : 'walk'; player.view = null; player.camQuat = null; for (const b of bars) b.style.height = 0; skipF.style.display = 'none'; subF.innerHTML = ''; };
+  skipF.onclick = () => { try { speechSynthesis.cancel(); } catch (_) { } try { S.voEl && S.voEl.pause(); } catch (_) { } filmEnd(); };
   const filmTick = (dt) => {
-    const c = S.cine; if (!c) return; c.t += dt; const cm = c.sc.cam(c.t); ve.set(...cm.pos); vt.set(...cm.look); lm.lookAt(ve, vt, UP); camQ.setFromRotationMatrix(lm);
+    const c = S.cine; if (!c) return; c.t += dt; const L0 = c.sc.lines; if (c.li === undefined) { c.li = -1; c.speechDone = true; c.lineStart = 0; }
+    // naechste Zeile erst, wenn die vorige zu Ende gesprochen ist
+    const nx = c.li + 1; if (nx < L0.length && c.speechDone && c.t - c.lineStart > .35 && c.t >= (c.sc.dyn ? 0 : L0[nx][0])) {
+      c.li = nx; c.lineStart = c.t; c.speechDone = false; const L = L0[nx], v = VOICE[L[1]];
+      subF.innerHTML = `<div style="font-size:12px;letter-spacing:.14em;color:#f0a860;margin-bottom:2px">${v[0]}</div>${L[2]}<div style="font-size:14px;opacity:.7;margin-top:2px">${L[3]}</div>`;
+      const cc = c; speakAs(L[1], L[2], () => { if (S.cine === cc) cc.speechDone = true; }, L[4] || (c.name + '_' + nx));
+    }
+    const cm = c.sc.cam(c.t); ve.set(...cm.pos); vt.set(...cm.look); lm.lookAt(ve, vt, UP); camQ.setFromRotationMatrix(lm);
     const sh = c.name === 'wake' ? .02 * (1 - ease(0, 8, c.t)) : 0; player.view = { x: cm.pos[0] + (Math.random() - .5) * sh, y: cm.pos[1], z: cm.pos[2] }; player.camQuat = camQ.clone();
-    let li = -1; for (let i = 0; i < c.sc.lines.length; i++) if (c.t >= c.sc.lines[i][0]) li = i;
-    if (li !== c.lineI) { c.lineI = li; const L = li >= 0 ? c.sc.lines[li] : null; if (L) { const v = VOICE[L[1]]; subF.innerHTML = `<div style="font-size:12px;letter-spacing:.14em;color:#f0a860;margin-bottom:2px">${v[0]}</div>${L[2]}<div style="font-size:14px;opacity:.7;margin-top:2px">${L[3]}</div>`; speakAs(L[1], L[2]); } else subF.innerHTML = ''; }
     if (c.sc.tick) c.sc.tick(c.t, dt);
-    if (c.t >= c.sc.dur) filmEnd();
+    const lastDone = c.li >= L0.length - 1 && c.speechDone && c.t - c.lineStart > .8;
+    if ((lastDone && c.t >= (c.sc.dyn ? 0 : c.sc.dur)) || c.t > c.sc.dur + 40) filmEnd();
   };
+
 
   // ---------- Abenteuer an den Stationen: Tauchen (Blue Lake), Mast (Emerald), Glühwürmchen-Höhle (Falls) ----------
   const lakeGeo = (() => {
@@ -581,9 +588,16 @@ export function createGame(ctx) {
   };
   // ---------- Stimmen: jede Figur klingt anders, jedes Gespraech ist ein Film ----------
   let voices = []; const loadVoices = () => { try { voices = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)); } catch (_) { } }; loadVoices(); try { speechSynthesis.addEventListener('voiceschanged', loadVoices); } catch (_) { }
-  const PREF = { mount: ['Daniel', 'Google UK English Male', 'Arthur', 'Fred', 'Alex', 'Oliver', 'Lee'], base: ['Aaron', 'Gordon', 'Matthew', 'Guy', 'Rishi', 'Google US English', 'Tom'], kiwi: ['Karen', 'Moira', 'Tessa', 'Fiona', 'Google UK English Female'], tui: ['Samantha', 'Zira', 'Victoria', 'Allison', 'Ava', 'Susan'], falcon: ['Ralph', 'Reed', 'Rocko', 'Eddy', 'Thomas', 'Fred'], you: ['Google US English', 'Alex', 'Samantha'] };
-  const vAssign = {};
-  const voiceFor = (who) => { if (vAssign[who]) return vAssign[who]; const taken = new Set(Object.values(vAssign)); let v = null; for (const n of PREF[who] || []) { v = voices.find(q => q.name.includes(n) && !taken.has(q)); if (v) break; } if (!v) v = voices.find(q => !taken.has(q)) || voices[0] || null; if (v) vAssign[who] = v; return v; };
+  const BAD = /compact|novelty|whisper|bad news|good news|bells|boing|cellos|organ|zarvox|trinoids|albert|bubbles|jester|junior|ralph|kathy|princess|superstar|wobble|deranged|hysterical/i;
+  const MALE = /daniel|arthur|oliver|fred|alex|aaron|gordon|matthew|guy|tom\b|lee\b|rishi|james|george|david|mark|male|ryan|brian|eddy|reed|rocko|thomas/i, FEMALE = /karen|moira|tessa|fiona|samantha|zira|victoria|allison|ava|susan|serena|kate|nicky|catherine|female|jenny|aria|sonia|libby|emma|amy|joanna|martha/i;
+  const vScore = (v) => (/premium|enhanced|siri|neural|natural|online/i.test(v.name) ? 3 : 0) + (v.localService ? 1 : 0) + (/en-(GB|AU|NZ|US)/i.test(v.lang) ? 1 : 0) - (BAD.test(v.name) ? 9 : 0);
+  let vAssign = {}; try { speechSynthesis.addEventListener('voiceschanged', () => { vAssign = {}; }); } catch (_) { }
+  const voiceFor = (who) => {
+    if (vAssign[who]) return vAssign[who]; if (!voices.length) loadVoices(); if (!voices.length) return null;
+    const sorted = voices.slice().sort((a, b) => vScore(b) - vScore(a)).filter(v => vScore(v) > -5), taken = new Set(Object.values(vAssign)), pick = (pred) => sorted.find(v => pred(v) && !taken.has(v));
+    const want = { mount: v => MALE.test(v.name), base: v => MALE.test(v.name), falcon: v => MALE.test(v.name), kiwi: v => FEMALE.test(v.name), tui: v => FEMALE.test(v.name), you: v => true }[who] || (v => true);
+    const v = pick(want) || pick(() => true) || sorted[0] || voices[0]; if (v) vAssign[who] = v; return v;
+  };
   const motif = (who) => {   // eigener Klang jeder Figur (zusaetzlich zur Stimme)
     if (who === 'mount') { boom(.5, 55); setTimeout(() => boom(.35, 70), 1800); setTimeout(() => boom(.3, 60), 3800); }
     else if (who === 'base') crackle();
@@ -591,7 +605,25 @@ export function createGame(ctx) {
     else if (who === 'kiwi') { blip(900, .22, 'sine', .06, 1400); setTimeout(() => blip(1500, .3, 'sine', .05, 1000), 260); }
     else if (who === 'falcon') { for (let i = 0; i < 4; i++) setTimeout(() => blip(2100, .05, 'square', .035), i * 100); }
   };
-  const speakAs = (who, txt) => { const v = VOICE[who] || VOICE.mount; try { const u = new SpeechSynthesisUtterance(txt), vo = voiceFor(who); if (vo) { u.voice = vo; u.lang = vo.lang; } else u.lang = 'en-GB'; u.pitch = v[1]; u.rate = v[2]; speechSynthesis.cancel(); setTimeout(() => { try { speechSynthesis.resume(); speechSynthesis.speak(u); } catch (_) { } }, who === 'base' ? 380 : 160); } catch (_) { } motif(who); };
+  const VO = new Set(); fetch('/audio/vo/index.json').then(r => r.json()).then(l => l.forEach(k => VO.add(k))).catch(() => { });
+  const speakAs = (who, txt, done, key) => {
+    const v = VOICE[who] || VOICE.mount; let fin0 = false; const fin = () => { if (!fin0) { fin0 = true; done && done(); } };
+    motif(who);
+    const tts = () => {
+      try {
+        if (!('speechSynthesis' in window)) throw 0; speechSynthesis.cancel(); const vo = voiceFor(who), parts = (txt.match(/[^.!?]+[.!?]*/g) || [txt]).map(q => q.trim()).filter(Boolean);
+        setTimeout(() => { try { parts.forEach((pt, i) => { const u = new SpeechSynthesisUtterance(pt); if (vo) { u.voice = vo; u.lang = vo.lang; } else u.lang = 'en-GB'; u.pitch = v[1]; u.rate = v[2]; if (i === parts.length - 1) { u.onend = fin; u.onerror = fin; } speechSynthesis.speak(u); }); speechSynthesis.resume(); } catch (_) { fin(); } }, who === 'base' ? 420 : 200);
+        setTimeout(fin, (txt.length / 8 + 7) * 1000);
+      } catch (_) { setTimeout(fin, 800 + txt.length * 55); }
+    };
+    if (key && VO.has(key)) { try { const a = new Audio('/audio/vo/' + key + '.mp3'); a.onended = fin; a.onerror = tts; a.play().catch(tts); S.voEl = a; setTimeout(fin, 60000); return; } catch (_) { } }
+    tts();
+  };
+  const voiceTest = () => {
+    const who = ['mount', 'base', 'kiwi', 'tui', 'falcon']; const names = who.map(w => { const vo = voiceFor(w); return VOICE[w][0] + ': ' + (vo ? vo.name : 'Standard'); });
+    let i = 0; const next = () => { if (i < who.length) { const w = who[i++]; speakAs(w, { mount: 'I am the mountain. I woke early tonight.', base: 'Ranger Base to the team. Do you read me? Over.', kiwi: 'Between the clouds, not through.', tui: 'Psst! The hut! Quick, quick!', falcon: 'Rock fall ahead. Run!' }[w], next); } }; next();
+    return `${voices.length} Stimmen gefunden. ` + names.join(' · ');
+  };
   // --- Bühnenbilder ---
   const STU = [0, 3500, 0];
   const studio = (() => {
@@ -636,16 +668,16 @@ export function createGame(ctx) {
     const mine = (net.roster.find(p => p.id === net.id) || {}); const myName = (mine.name || 'Ranger'); VOICE.you = [myName.toUpperCase(), 1.0, .98];
     const lines = []; let t0 = 0; const ld = (txt, who) => Math.max(3.4, txt.length / (13 * (VOICE[who] || VOICE.mount)[2]) + 1.0);
     if (items[0].who === 'base' && performance.now() - (S.lastYou || 0) > 90000) { S.lastYou = performance.now(); const yl = [`Ranger Base, this is ${myName}. Go ahead, Tama.`, `Tama, ${myName} here. We read you. Over.`, `Base, we copy. Say again, Tama.`][(dlg.scenes++) % 3]; lines.push([0, 'you', yl, 'Wir hören dich, Tama.']); t0 = ld(yl, 'you'); }
-    for (const it of items) { lines.push([t0, it.who, it.en, it.de]); t0 += ld(it.en, it.who) + .35; }
+    for (const it of items) { lines.push([t0, it.who, it.en, it.de, it.key]); t0 += ld(it.en, it.who) + .35; }
     dlg.lines = lines;
     const kinds = new Set(items.map(i => i.who)); dlg.items = items;
     SCENES.dlg = {
-      dur: t0 + .3, lines,
+      dyn: true, dur: t0 + .3, lines,
       start() { if (kinds.has('base') || lines.some(l => l[1] === 'base')) studio.g.visible = true; for (const k of ['kiwi', 'tui', 'falcon']) if (lines.some(l => l[1] === k)) { const a = getAnimal(k); a.g.visible = true; const x = dlg.P[0] + (k === 'tui' ? 0 : 0), z = dlg.P[1]; a.g.position.set(x, heightAt(x, z) + (k === 'tui' ? 1.1 : k === 'falcon' ? .8 : 0), z); a.g.rotation.y = Math.atan2(player.x - x, player.z - z) + Math.PI; }
         if (lines.some(l => l[1] === 'you')) { if (!selfAv) selfAv = net.makeAvatar({ name: myName, color: mine.color || '#e4572e' }); selfAv.g.visible = true; selfAv.g.position.set(dlg.P[0], heightAt(dlg.P[0], dlg.P[1]), dlg.P[1]); selfAv.g.rotation.y = Math.atan2(-(player.x - dlg.P[0]), -(player.z - dlg.P[1])); } },
       end() { studio.g.visible = false; for (const a of Object.values(animals)) a.g.visible = false; if (selfAv) selfAv.g.visible = false; dlg.gap = performance.now() + 22000; },
-      cam(t) { let i = 0; for (let k = 0; k < lines.length; k++) if (t >= lines[k][0]) i = k; const L = lines[i]; return dlgShot(L[1], i, t - L[0], o); },
-      tick(t, dt) { let i = 0; for (let k = 0; k < lines.length; k++) if (t >= lines[k][0]) i = k; const L = lines[i], nxt = lines[i + 1] ? lines[i + 1][0] : SCENES.dlg.dur, u = t - L[0], speaking = u < (nxt - L[0]) - .6, amp = speaking ? Math.max(0, Math.sin(t * 13) * .5 + Math.sin(t * 5.3) * .5) : 0;
+      cam(t) { const c = S.cine, i = Math.max(0, c.li), L = lines[i]; return dlgShot(L[1], i, t - c.lineStart, o); },
+      tick(t, dt) { const c = S.cine, i = Math.max(0, c.li), L = lines[i], speaking = !c.speechDone, amp = speaking ? Math.max(0, Math.sin(t * 13) * .5 + Math.sin(t * 5.3) * .5) : 0;
         studioTick(t, L[1] === 'base' ? amp : 0); for (const [k, a] of Object.entries(animals)) { a.g.visible = L[1] === k; if (a.g.visible) animTick(a, t, amp); }
         if (selfAv && selfAv.g.visible) { selfAv.arms[1].rotation.x = -1.7 + Math.sin(t * 3) * .05; selfAv.arms[0].rotation.x = -.2; selfAv.g.children[1] && (selfAv.g.children[1].rotation.z = Math.sin(t * 11) * .04 * amp); }
         if (L[1] === 'mount') S.shake = Math.max(S.shake || 0, .15); }
@@ -658,7 +690,7 @@ export function createGame(ctx) {
     if (S.cine || !Q.length) return; const now = performance.now();
     while (Q.length && now - Q[0].t > 100000 && !URG.has(Q[0].key)) Q.shift(); if (!Q.length) return;
     if (now < dlg.gap && !URG.has(Q[0].key)) return;
-    if (car.meSeat >= 0 || drone.on) { if (now < dlg.audio) return; const m = Q.shift(); speakAs(m.who, m.en); dlg.audio = now + 3500 + m.en.length * 75; return; }
+    if (car.meSeat >= 0 || drone.on) { if (now < dlg.audio) return; const m = Q.shift(); speakAs(m.who, m.en, null, m.key); dlg.audio = now + 6000 + m.en.length * 85; return; }
     if (!dlgSafe()) return;
     startDialog(Q.splice(0, 3));
   };
@@ -783,7 +815,7 @@ export function createGame(ctx) {
     hudT -= dt; if (hudT <= 0) { hudT = .2; const l = Math.ceil(left()), m = Math.floor(l / 60), s = String(l % 60).padStart(2, '0'); clock.innerHTML = `${m}:${s}<small>${GS().heli ? (heliState() && heliState().landed ? 'HELICOPTER HERE' : 'HELI ARRIVES ' + Math.max(0, Math.ceil((GS().heli.arrive - gnow()) / 1000)) + ' s') : 'TIME LEFT'}</small>`; const ob = objective(); clock.innerHTML += `<div style="font:600 13px system-ui;margin-top:3px;text-shadow:0 2px 6px #000;white-space:nowrap">${ob[0]}<small style="opacity:.65">${ob[1]}</small></div>`; clock.style.color = l < 120 ? '#ff6a50' : '#fff'; hpbar.firstChild.style.width = Math.max(0, S.hp) + '%'; invbtn.textContent = `Inventory ${sizeUsed()}/${cap()}`; drawMini(); updateCtx(); refresh2(); }
   };
   const refresh2 = () => { const sh = S.started ? '' : 'none'; clock.style.display = hpbar.style.display = invbtn.style.display = mini.style.display = sh; };
-  const api = { S, upd, enqueue, Q, dlgTick, lakeGeo, tmgStart, tmgHit, TM, filmStart, filmEnd, triggerSlide, KAR, zones, car, drone, life, toast, A: { drone: () => useItem('drone'), carToggle: () => car.toggle() }, G: GS, setStarted(v) {
+  const api = { S, upd, voiceTest, enqueue, Q, dlgTick, lakeGeo, tmgStart, tmgHit, TM, filmStart, filmEnd, triggerSlide, KAR, zones, car, drone, life, toast, A: { drone: () => useItem('drone'), carToggle: () => car.toggle() }, G: GS, setStarted(v) {
     S.started = v; if (!v) return; refresh(); refresh2(); } };
   return api;
 }

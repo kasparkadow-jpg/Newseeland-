@@ -274,6 +274,7 @@ async function boot() {
   });
   $('launch').addEventListener('click', () => { unlockSpeech(); net.send({ t: 'g', a: 'launch' }); });
   { const og = net.onGame; net.onGame = () => { og && og(); if (!started && lob.ready && net.G && net.G.phase === 'intro') begin(); else renderLobby(); }; }
+  $('vtest').addEventListener('click', (e) => { e.preventDefault(); unlockSpeech(); try { $('vinfo').textContent = team.voiceTest(); } catch (_) { $('vinfo').textContent = 'Stimmen nicht verfügbar'; } });
   nameIn.addEventListener('change', () => { net.setName(nameIn.value.trim().slice(0, 16)); });
   renderLobby();
   // (keine Schnellreise: das Rennen soll zu Fuß und mit dem Auto gewonnen werden)
