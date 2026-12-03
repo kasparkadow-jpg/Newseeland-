@@ -391,7 +391,8 @@ export function createGame(ctx) {
     const c = S.cine; if (!c) return; c.t += dt; const cm = c.sc.cam(c.t); ve.set(...cm.pos); vt.set(...cm.look); lm.lookAt(ve, vt, UP); camQ.setFromRotationMatrix(lm);
     const sh = c.name === 'wake' ? .02 * (1 - ease(0, 8, c.t)) : 0; player.view = { x: cm.pos[0] + (Math.random() - .5) * sh, y: cm.pos[1], z: cm.pos[2] }; player.camQuat = camQ.clone();
     let li = -1; for (let i = 0; i < c.sc.lines.length; i++) if (c.t >= c.sc.lines[i][0]) li = i;
-    if (li !== c.lineI) { c.lineI = li; const L = li >= 0 ? c.sc.lines[li] : null; if (L) { const v = VOICE[L[1]]; subF.innerHTML = `<div style="font-size:12px;letter-spacing:.14em;color:#f0a860;margin-bottom:2px">${v[0]}</div>${L[2]}<div style="font-size:14px;opacity:.7;margin-top:2px">${L[3]}</div>`; speak(L[2], v[1], v[2]); } else subF.innerHTML = ''; }
+    if (li !== c.lineI) { c.lineI = li; const L = li >= 0 ? c.sc.lines[li] : null; if (L) { const v = VOICE[L[1]]; subF.innerHTML = `<div style="font-size:12px;letter-spacing:.14em;color:#f0a860;margin-bottom:2px">${v[0]}</div>${L[2]}<div style="font-size:14px;opacity:.7;margin-top:2px">${L[3]}</div>`; speakAs(L[1], L[2]); } else subF.innerHTML = ''; }
+    if (c.sc.tick) c.sc.tick(c.t, dt);
     if (c.t >= c.sc.dur) filmEnd();
   };
 
@@ -578,13 +579,94 @@ export function createGame(ctx) {
     cam(t) { const e = ease(0, 11, t), a = 1.0 + e * 2.2, h = heli.position; return { pos: [h.x + Math.cos(a) * 24, h.y + 5 + e * 14, h.z + Math.sin(a) * 24], look: [h.x, h.y, h.z] }; },
     lines: [[.4, 'base', 'Tama here. I have you on the screen. Counting heads: everyone on board. Everyone. Good.', 'Hier Tama. Ich sehe euch auf dem Schirm. Ich zähle Köpfe: alle an Bord. Alle. Gut.'], [3.6, 'tui', 'Bye bye! Bye bye! Tell the world that Tūī talks!', 'Tschüss! Tschüss! Sagt der Welt, dass Tūī reden kann!'], [5.8, 'kiwi', 'Kiwi cannot fly. But I walked you to the sky. That is enough for me.', 'Der Kiwi kann nicht fliegen. Aber ich habe euch bis zum Himmel begleitet. Das reicht mir.'], [8, 'falcon', 'Kārearea flies beside you for a while. Then the wind is yours.', 'Kārearea fliegt eine Weile neben euch. Dann gehört euch der Wind.'], [9.4, 'mount', 'Go. I will wake and sleep again. Remember my name. Ngāuruhoe.', 'Geht. Ich werde erwachen und wieder schlafen. Merkt euch meinen Namen. Ngāuruhoe.']]
   };
+  // ---------- Stimmen: jede Figur klingt anders, jedes Gespraech ist ein Film ----------
+  let voices = []; const loadVoices = () => { try { voices = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)); } catch (_) { } }; loadVoices(); try { speechSynthesis.addEventListener('voiceschanged', loadVoices); } catch (_) { }
+  const PREF = { mount: ['Daniel', 'Google UK English Male', 'Arthur', 'Fred', 'Alex', 'Oliver', 'Lee'], base: ['Aaron', 'Gordon', 'Matthew', 'Guy', 'Rishi', 'Google US English', 'Tom'], kiwi: ['Karen', 'Moira', 'Tessa', 'Fiona', 'Google UK English Female'], tui: ['Samantha', 'Zira', 'Victoria', 'Allison', 'Ava', 'Susan'], falcon: ['Ralph', 'Reed', 'Rocko', 'Eddy', 'Thomas', 'Fred'], you: ['Google US English', 'Alex', 'Samantha'] };
+  const vAssign = {};
+  const voiceFor = (who) => { if (vAssign[who]) return vAssign[who]; const taken = new Set(Object.values(vAssign)); let v = null; for (const n of PREF[who] || []) { v = voices.find(q => q.name.includes(n) && !taken.has(q)); if (v) break; } if (!v) v = voices.find(q => !taken.has(q)) || voices[0] || null; if (v) vAssign[who] = v; return v; };
+  const motif = (who) => {   // eigener Klang jeder Figur (zusaetzlich zur Stimme)
+    if (who === 'mount') { boom(.5, 55); setTimeout(() => boom(.35, 70), 1800); setTimeout(() => boom(.3, 60), 3800); }
+    else if (who === 'base') crackle();
+    else if (who === 'tui') { [2800, 3500, 2600, 3300].forEach((f, i) => setTimeout(() => blip(f, .06, 'sine', .05, f * 1.2), i * 110)); }
+    else if (who === 'kiwi') { blip(900, .22, 'sine', .06, 1400); setTimeout(() => blip(1500, .3, 'sine', .05, 1000), 260); }
+    else if (who === 'falcon') { for (let i = 0; i < 4; i++) setTimeout(() => blip(2100, .05, 'square', .035), i * 100); }
+  };
+  const speakAs = (who, txt) => { const v = VOICE[who] || VOICE.mount; try { const u = new SpeechSynthesisUtterance(txt), vo = voiceFor(who); if (vo) { u.voice = vo; u.lang = vo.lang; } else u.lang = 'en-GB'; u.pitch = v[1]; u.rate = v[2]; speechSynthesis.cancel(); setTimeout(() => { try { speechSynthesis.speak(u); } catch (_) { } }, who === 'base' ? 380 : 120); } catch (_) { } motif(who); };
+  // --- Bühnenbilder ---
+  const STU = [0, 3500, 0];
+  const studio = (() => {
+    const g = new THREE.Group(); g.position.set(...STU); g.visible = false; scene.add(g);
+    const E = (c, e = .35, o = {}) => M(c, { emissive: new THREE.Color(c).multiplyScalar(e).getHex(), roughness: .8, ...o }), add = (geo, mat, x, y, z) => { const m = mesh(geo, mat, x, y, z); g.add(m); return m; };
+    add(new THREE.BoxGeometry(7, .2, 7), E(0x8a6a48, .5), 0, -.1, 0); add(new THREE.BoxGeometry(7, 3.2, .2), E(0xb8a888, .45), 0, 1.5, -3.1); add(new THREE.BoxGeometry(.2, 3.2, 7), E(0xb0a080, .45), -3.4, 1.5, 0); add(new THREE.BoxGeometry(.2, 3.2, 7), E(0xb0a080, .45), 3.4, 1.5, 0); add(new THREE.BoxGeometry(7, .2, 7), E(0x6a5a48, .4), 0, 3.1, 0);
+    const wc = document.createElement('canvas'); wc.width = 256; wc.height = 128; { const x = wc.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, '#2a1a3a'); gr.addColorStop(.7, '#d07040'); gr.addColorStop(1, '#f0a860'); x.fillStyle = gr; x.fillRect(0, 0, 256, 128); x.fillStyle = '#1a1220'; x.beginPath(); x.moveTo(0, 128); x.lineTo(70, 90); x.lineTo(130, 50); x.lineTo(150, 50); x.lineTo(210, 100); x.lineTo(256, 128); x.fill(); x.fillStyle = '#ff7030'; x.fillRect(136, 40, 8, 10); }
+    const wt = new THREE.CanvasTexture(wc); wt.colorSpace = THREE.SRGBColorSpace; add(new THREE.PlaneGeometry(2.4, 1.2), new THREE.MeshBasicNodeMaterial({ map: wt }), 1.7, 1.7, -2.98);
+    add(new THREE.BoxGeometry(2.6, .1, 1.0), E(0x6a4a30, .4), 0, .85, -1.5); for (const sx of [-1.1, 1.1]) add(new THREE.BoxGeometry(.1, .85, .8), E(0x5a3a28, .4), sx, .42, -1.5);
+    const radio = add(new THREE.BoxGeometry(.7, .32, .36), E(0x4a5a3a, .5), -.55, 1.06, -1.45); const leds = [0xff3020, 0x30ff60, 0xffc020].map((c, i) => add(new THREE.SphereGeometry(.025, 8, 6), M(c, { emissive: c }), -.8 + i * .09, 1.17, -1.27)); for (let i = 0; i < 2; i++) add(new THREE.CylinderGeometry(.05, .05, .04, 12), E(0x1a1a1a, .2), -.4 + i * .13, 1.12, -1.27).rotation.x = Math.PI / 2;
+    add(new THREE.CylinderGeometry(.01, .01, 1.0, 5), E(0xc0c6cc, .5), -.85, 1.7, -1.55); add(new THREE.CylinderGeometry(.045, .04, .09, 10), E(0xf0e8d8, .5), .8, .95, -1.25); add(new THREE.PlaneGeometry(1.0, .7), E(0xe8d8a0, .6), -2.0, 1.7, -2.97);
+    const T = new THREE.Group(); T.position.set(0, 0, -2.2); g.add(T); const skin = E(0xd9a98a, .4), jacket = E(0x3a6a4a, .45), dark = E(0x1a1a1a, .15);
+    const torso = mesh(new THREE.CapsuleGeometry(.27, .5, 4, 10), jacket, 0, 1.0, 0); T.add(torso); const head = new THREE.Group(); head.position.set(0, 1.62, 0); T.add(head);
+    head.add(mesh(new THREE.SphereGeometry(.17, 16, 12), skin)); const cap = mesh(new THREE.CylinderGeometry(.18, .19, .1, 14), E(0x2a4a38, .4), 0, .13, 0); head.add(cap); const brim = mesh(new THREE.BoxGeometry(.3, .02, .16), E(0x2a4a38, .4), 0, .09, .15); head.add(brim);
+    for (const sx of [-.06, .06]) head.add(mesh(new THREE.SphereGeometry(.018, 6, 6), dark, sx, .03, .16)); const mouth = mesh(new THREE.SphereGeometry(.04, 8, 6), E(0x5a1a1a, .3), 0, -.07, .15); mouth.scale.set(1.3, .3, .5); head.add(mouth);
+    const hs = mesh(new THREE.TorusGeometry(.19, .015, 6, 20, Math.PI), dark, 0, .02, 0); hs.rotation.set(0, 0, 0); head.add(hs); for (const sx of [-.18, .18]) head.add(mesh(new THREE.CylinderGeometry(.045, .045, .04, 10), dark, sx, 0, 0)).rotation.z = Math.PI / 2; const boom2 = mesh(new THREE.CylinderGeometry(.006, .006, .16, 5), dark, .15, -.05, .09); boom2.rotation.z = 1.1; head.add(boom2); head.add(mesh(new THREE.SphereGeometry(.02, 6, 6), dark, .09, -.1, .15));
+    const mkArm = (sx) => { const p = new THREE.Group(); p.position.set(sx, 1.3, 0); T.add(p); p.add(mesh(new THREE.CapsuleGeometry(.06, .32, 3, 8), jacket, 0, -.2, 0)); return p; }; const aL = mkArm(-.33), aR = mkArm(.33);
+    return { g, T, head, mouth, aL, aR, leds, torso };
+  })();
+  const studioTick = (t, amp) => { const s = studio; s.mouth.scale.y = .25 + amp * 1.5; s.head.rotation.z = Math.sin(t * 1.3) * .05 + amp * .03; s.head.rotation.x = Math.sin(t * 2.1) * .04; s.torso.position.y = 1.0 + Math.sin(t * 1.5) * .01; s.aR.rotation.x = -1.9 + Math.sin(t * 2) * .05; s.aR.rotation.z = -.5; s.aL.rotation.x = -1.2 + Math.sin(t * 7) * .1 * (amp > .2 ? 1 : .2); s.leds.forEach((l, i) => { l.visible = Math.sin(t * (3 + i * 2) + i) > -.3; }); };
+  const mkAnimal = (kind) => {
+    const g = new THREE.Group(), E = (c, e = .3, o = {}) => M(c, { emissive: new THREE.Color(c).multiplyScalar(e).getHex(), roughness: .85, ...o }), add = (geo, mat, x, y, z) => { const m = mesh(geo, mat, x, y, z); g.add(m); return m; }; let beakLow, head, sc = 1;
+    if (kind === 'kiwi') { sc = 1.5; const b = add(new THREE.SphereGeometry(.28, 14, 10), E(0x6a4a30, .35), 0, .34, 0); b.scale.set(1, .95, 1.15); head = new THREE.Group(); head.position.set(0, .5, -.28); g.add(head); head.add(mesh(new THREE.SphereGeometry(.1, 10, 8), E(0x7a5a3a, .35))); const up = mesh(new THREE.ConeGeometry(.025, .4, 8), E(0xd8c8a0, .4), 0, -.03, -.24); up.rotation.x = Math.PI / 2 + .12; head.add(up); beakLow = mesh(new THREE.ConeGeometry(.018, .34, 8), E(0xc8b890, .4), 0, -.06, -.22); beakLow.rotation.x = Math.PI / 2 + .12; head.add(beakLow); for (const sx of [-.05, .05]) head.add(mesh(new THREE.SphereGeometry(.014, 6, 6), M(0x101010), sx, .03, -.08)); for (const sx of [-.1, .1]) add(new THREE.CylinderGeometry(.015, .015, .26, 6), E(0x8a6a50, .3), sx, .13, .05); }
+    else if (kind === 'tui') { sc = 2.2; add(new THREE.CylinderGeometry(.03, .03, .8, 6), E(0x5a3a22, .3), 0, .1, 0).rotation.z = Math.PI / 2; const b = add(new THREE.SphereGeometry(.1, 12, 10), E(0x1a2a3a, .5, { metalness: .4 }), 0, .25, 0); b.scale.set(1, 1, 1.5); head = new THREE.Group(); head.position.set(0, .36, -.14); g.add(head); head.add(mesh(new THREE.SphereGeometry(.065, 10, 8), E(0x20384a, .5, { metalness: .3 }))); const up = mesh(new THREE.ConeGeometry(.02, .09, 6), M(0x101010), 0, -.01, -.1); up.rotation.x = Math.PI / 2; head.add(up); beakLow = mesh(new THREE.ConeGeometry(.015, .07, 6), M(0x101010), 0, -.03, -.09); beakLow.rotation.x = Math.PI / 2; head.add(beakLow); for (const sx of [-.025, .025]) head.add(mesh(new THREE.SphereGeometry(.022, 8, 6), M(0xf4f4f4, { emissive: 0x909090 }), sx, -.06, -.03)); for (const sx of [-.04, .04]) head.add(mesh(new THREE.SphereGeometry(.01, 6, 6), M(0x000000), sx, .015, -.05)); add(new THREE.ConeGeometry(.05, .2, 6), E(0x182838, .5), 0, .2, .2).rotation.x = -Math.PI / 2 - .3; }
+    else { sc = 1.6; add(new THREE.SphereGeometry(.5, 12, 8), E(0x7a7a78, .3), 0, .2, 0).scale.set(1, .6, 1); const b = add(new THREE.SphereGeometry(.2, 12, 10), E(0x6a5a48, .4), 0, .75, 0); b.scale.set(1, 1.2, 1.4); add(new THREE.SphereGeometry(.15, 10, 8), E(0xd0c098, .4), 0, .72, -.14); for (const sx of [-1, 1]) { const w = add(new THREE.BoxGeometry(.05, .4, .26), E(0x5a4a38, .4), sx * .2, .75, .08); w.rotation.z = sx * -.1; } add(new THREE.BoxGeometry(.14, .05, .5), E(0x5a4a38, .4), 0, .6, .4).rotation.x = -.3; head = new THREE.Group(); head.position.set(0, 1.03, -.12); g.add(head); head.add(mesh(new THREE.SphereGeometry(.1, 10, 8), E(0x8a7a62, .4))); const up = mesh(new THREE.ConeGeometry(.03, .1, 6), M(0xd8b030, { emissive: 0x4a3a08 }), 0, -.03, -.11); up.rotation.x = Math.PI / 2 + .3; head.add(up); beakLow = mesh(new THREE.ConeGeometry(.02, .08, 6), M(0xc8a028), 0, -.06, -.09); beakLow.rotation.x = Math.PI / 2; head.add(beakLow); for (const sx of [-.045, .045]) head.add(mesh(new THREE.SphereGeometry(.02, 6, 6), M(0x101010), sx, .02, -.07)); head.add(mesh(new THREE.BoxGeometry(.2, .03, .06), E(0x302820, .2), 0, .05, -.05)); }
+    g.scale.setScalar(sc); g.visible = false; scene.add(g); return { g, head, beakLow, kind, sc };
+  };
+  const animals = {}; const getAnimal = (k) => animals[k] || (animals[k] = mkAnimal(k));
+  const animTick = (a, t, amp) => { if (!a) return; a.beakLow.rotation.x = (a.kind === 'kiwi' ? Math.PI / 2 + .12 : Math.PI / 2) + amp * .55; a.head.rotation.y = Math.sin(t * 1.4) * .25; a.head.rotation.z = Math.sin(t * 2.3) * .08 + amp * .05; a.g.position.y += Math.sin(t * 9) * amp * .004; };
+  let selfAv = null;
+  const dlg = { P: [0, 0], fwd: [0, -1], ang: 0, gap: 0, audio: 0, lines: [], scenes: 0 };
+  const dlgShot = (who, i, u, o) => {
+    const ng = info.places.ngauruhoe;
+    if (who === 'base') { const k = i % 3, p = ease(0, 6, u); const P = [[0, 1.5, -.5 - p * .5], [-1.7 + p * .3, 1.3, -1.0], [1.6 - p * .4, 1.7, 1.0]][k], L = [[0, 1.5, -2.2], [-.3, 1.1, -1.9], [0, 1.2, -2.0]][k]; return { pos: [STU[0] + P[0], STU[1] + P[1], STU[2] + P[2]], look: [STU[0] + L[0], STU[1] + L[1], STU[2] + L[2]] }; }
+    if (who === 'mount') { const e = ease(0, 10, u); return { pos: [o.x, gnd(o.x, o.z, 1.7 + e * 1.5), o.z], look: [ng.x, gnd(ng.x, ng.z, 40 + e * 70), ng.z] }; }
+    if (who === 'you') { const a = selfAv; return { pos: [dlg.P[0] + dlg.fwd[1] * -1.3 - dlg.fwd[0] * 2.4, gnd(dlg.P[0], dlg.P[1], 1.7), dlg.P[1] + dlg.fwd[0] * 1.3 - dlg.fwd[1] * 2.4], look: [dlg.P[0], gnd(dlg.P[0], dlg.P[1], 1.45), dlg.P[1]] }; }
+    const A = animals[who === 'tui' ? 'tui' : who === 'kiwi' ? 'kiwi' : 'falcon'], ap = A.g.position, r = (who === 'falcon' ? 3.6 : who === 'tui' ? 2.0 : 2.4), ang = dlg.ang + u * .09 + i * .6, hh = who === 'falcon' ? 1.7 : who === 'tui' ? .9 : .7;
+    return { pos: [ap.x + Math.cos(ang) * r, ap.y + hh, ap.z + Math.sin(ang) * r], look: [ap.x, ap.y + (who === 'falcon' ? 1.45 : who === 'tui' ? .75 : .5), ap.z] };
+  };
+  const startDialog = (items) => {
+    const o = { x: player.x, z: player.z }; camera.getWorldDirection(_nv); const fl = Math.hypot(_nv.x, _nv.z) || 1; dlg.fwd = [_nv.x / fl, _nv.z / fl]; dlg.P = [o.x + dlg.fwd[0] * 4.6, o.z + dlg.fwd[1] * 4.6]; dlg.ang = Math.atan2(-dlg.fwd[1], -dlg.fwd[0]);
+    const mine = (net.roster.find(p => p.id === net.id) || {}); const myName = (mine.name || 'Ranger'); VOICE.you = [myName.toUpperCase(), 1.0, .98];
+    const lines = []; let t0 = 0; const ld = (txt, who) => Math.max(3.4, txt.length / (13 * (VOICE[who] || VOICE.mount)[2]) + 1.0);
+    if (items[0].who === 'base' && performance.now() - (S.lastYou || 0) > 90000) { S.lastYou = performance.now(); const yl = [`Ranger Base, this is ${myName}. Go ahead, Tama.`, `Tama, ${myName} here. We read you. Over.`, `Base, we copy. Say again, Tama.`][(dlg.scenes++) % 3]; lines.push([0, 'you', yl, 'Wir hören dich, Tama.']); t0 = ld(yl, 'you'); }
+    for (const it of items) { lines.push([t0, it.who, it.en, it.de]); t0 += ld(it.en, it.who) + .35; }
+    dlg.lines = lines;
+    const kinds = new Set(items.map(i => i.who)); dlg.items = items;
+    SCENES.dlg = {
+      dur: t0 + .3, lines,
+      start() { if (kinds.has('base') || lines.some(l => l[1] === 'base')) studio.g.visible = true; for (const k of ['kiwi', 'tui', 'falcon']) if (lines.some(l => l[1] === k)) { const a = getAnimal(k); a.g.visible = true; const x = dlg.P[0] + (k === 'tui' ? 0 : 0), z = dlg.P[1]; a.g.position.set(x, heightAt(x, z) + (k === 'tui' ? 1.1 : k === 'falcon' ? .8 : 0), z); a.g.rotation.y = Math.atan2(player.x - x, player.z - z) + Math.PI; }
+        if (lines.some(l => l[1] === 'you')) { if (!selfAv) selfAv = net.makeAvatar({ name: myName, color: mine.color || '#e4572e' }); selfAv.g.visible = true; selfAv.g.position.set(dlg.P[0], heightAt(dlg.P[0], dlg.P[1]), dlg.P[1]); selfAv.g.rotation.y = Math.atan2(-(player.x - dlg.P[0]), -(player.z - dlg.P[1])); } },
+      end() { studio.g.visible = false; for (const a of Object.values(animals)) a.g.visible = false; if (selfAv) selfAv.g.visible = false; dlg.gap = performance.now() + 22000; },
+      cam(t) { let i = 0; for (let k = 0; k < lines.length; k++) if (t >= lines[k][0]) i = k; const L = lines[i]; return dlgShot(L[1], i, t - L[0], o); },
+      tick(t, dt) { let i = 0; for (let k = 0; k < lines.length; k++) if (t >= lines[k][0]) i = k; const L = lines[i], nxt = lines[i + 1] ? lines[i + 1][0] : SCENES.dlg.dur, u = t - L[0], speaking = u < (nxt - L[0]) - .6, amp = speaking ? Math.max(0, Math.sin(t * 13) * .5 + Math.sin(t * 5.3) * .5) : 0;
+        studioTick(t, L[1] === 'base' ? amp : 0); for (const [k, a] of Object.entries(animals)) { a.g.visible = L[1] === k; if (a.g.visible) animTick(a, t, amp); }
+        if (selfAv && selfAv.g.visible) { selfAv.arms[1].rotation.x = -1.7 + Math.sin(t * 3) * .05; selfAv.arms[0].rotation.x = -.2; selfAv.g.children[1] && (selfAv.g.children[1].rotation.z = Math.sin(t * 11) * .04 * amp); }
+        if (L[1] === 'mount') S.shake = Math.max(S.shake || 0, .15); }
+    };
+    return filmStart('dlg', o);
+  };
+  const URG = new Set(['called', 'landed', 'wave', 'onboard', 'died', 'otherdead', 'rude', 'rudemic', 'slide', 'allparts', 'b1']);
+  const dlgSafe = () => player.mode === 'walk' && !S.dead && !S.inHeli && !S.cine && !player.underwater && !TM.on && !KAR.on && !inZone(player.x, player.z) && GS().phase === 'play';
+  const dlgTick = () => {
+    if (S.cine || !Q.length) return; const now = performance.now();
+    while (Q.length && now - Q[0].t > 100000 && !URG.has(Q[0].key)) Q.shift(); if (!Q.length) return;
+    if (now < dlg.gap && !URG.has(Q[0].key)) return;
+    if (car.meSeat >= 0 || drone.on) { if (now < dlg.audio) return; const m = Q.shift(); speakAs(m.who, m.en); dlg.audio = now + 3500 + m.en.length * 75; return; }
+    if (!dlgSafe()) return;
+    startDialog(Q.splice(0, 3));
+  };
   // ---------- Erzählung: Regie über die 15 Minuten ----------
   const Q = []; let qBusy = 0;
-  const enqueue = (key, who, en, de) => { if (S.msgSeen.has('s:' + key)) return; S.msgSeen.add('s:' + key); Q.push({ who, en, de }); };
+  const enqueue = (key, who, en, de) => { if (S.msgSeen.has('s:' + key)) return; S.msgSeen.add('s:' + key); Q.push({ who, en, de, key, t: performance.now() }); };
   const crackle = () => { blip(1900, .07, 'square', .04); setTimeout(() => blip(1200, .06, 'square', .03), 90); boom(.12, 3500); };
-  const playQ = () => { if (S.cine || !Q.length || performance.now() < qBusy) return; const m = Q.shift(); const base = m.who === 'base', v = VOICE[m.who] || VOICE.mount; if (base) crackle();
-    const el = document.createElement('div'); el.className = 'tmsg'; el.innerHTML = `<small style="color:#f0a860;opacity:1;letter-spacing:.12em;margin-bottom:2px">${v[0]}</small>` + m.en + `<small>${m.de}</small>`; gtoast.appendChild(el); while (gtoast.children.length > 3) gtoast.firstChild.remove(); setTimeout(() => el.remove(), 3000 + m.en.length * 70);
-    setTimeout(() => speak(m.en, v[1], v[2]), base ? 450 : 0); qBusy = performance.now() + 2200 + m.en.length * 70; };
+  const playQ = () => dlgTick();
   const inHut = () => { const dx = player.x - HUT.x, dz = player.z - HUT.z, c = Math.cos(HUT.yaw), s = Math.sin(HUT.yaw), lx = dx * c - dz * s, lz = dx * s + dz * c; return Math.abs(lx) < 4.8 && Math.abs(lz) < 3.8; };
   const partsFound = () => ['antenna', 'mic', 'accu'].filter(id => has(id) || GS().used.includes(id)).length;
   const objective = () => {
@@ -701,7 +783,7 @@ export function createGame(ctx) {
     hudT -= dt; if (hudT <= 0) { hudT = .2; const l = Math.ceil(left()), m = Math.floor(l / 60), s = String(l % 60).padStart(2, '0'); clock.innerHTML = `${m}:${s}<small>${GS().heli ? (heliState() && heliState().landed ? 'HELICOPTER HERE' : 'HELI ARRIVES ' + Math.max(0, Math.ceil((GS().heli.arrive - gnow()) / 1000)) + ' s') : 'TIME LEFT'}</small>`; const ob = objective(); clock.innerHTML += `<div style="font:600 13px system-ui;margin-top:3px;text-shadow:0 2px 6px #000;white-space:nowrap">${ob[0]}<small style="opacity:.65">${ob[1]}</small></div>`; clock.style.color = l < 120 ? '#ff6a50' : '#fff'; hpbar.firstChild.style.width = Math.max(0, S.hp) + '%'; invbtn.textContent = `Inventory ${sizeUsed()}/${cap()}`; drawMini(); updateCtx(); refresh2(); }
   };
   const refresh2 = () => { const sh = S.started ? '' : 'none'; clock.style.display = hpbar.style.display = invbtn.style.display = mini.style.display = sh; };
-  const api = { S, upd, lakeGeo, tmgStart, tmgHit, TM, filmStart, filmEnd, triggerSlide, KAR, zones, car, drone, life, toast, A: { drone: () => useItem('drone'), carToggle: () => car.toggle() }, G: GS, setStarted(v) {
+  const api = { S, upd, enqueue, Q, dlgTick, lakeGeo, tmgStart, tmgHit, TM, filmStart, filmEnd, triggerSlide, KAR, zones, car, drone, life, toast, A: { drone: () => useItem('drone'), carToggle: () => car.toggle() }, G: GS, setStarted(v) {
     S.started = v; if (!v) return; refresh(); refresh2(); } };
   return api;
 }
