@@ -72,7 +72,7 @@ const car = { x: 1045, z: -478, yaw: 1.57, driver: -1, pass: [], v: 0 };   // Te
 const flags = new Set(); let marks = [];
 // ---- Spielstand (gemeinsames Inventar, Uhr, Funk, Hubschrauber) ----
 const SIZE = { key: 1, battery: 1, medkit: 2, backpack: 0, drone: 2, map: 1, radio: 2, fuel: 2, water: 1, mask: 1, antenna: 1, mic: 1, accu: 1 };
-const GAME_MS = 15 * 60 * 1000, CALL_LAST_MS = 13 * 60 * 1000, HELI_MS = 180 * 1000, WAIT_BOARD_MS = 45 * 1000;
+const GAME_MS = 15 * 60 * 1000, CALL_LAST_MS = 13 * 60 * 1000, HELI_MS = 20 * 1000, WAIT_BOARD_MS = 45 * 1000;
 let G;
 const newGame = () => { G = { phase: 'wait', t0: 0, inv: [], used: [], drops: {}, carOn: false, heli: null, boarded: [], dead: [], endAt: 0, res: null }; };
 newGame();

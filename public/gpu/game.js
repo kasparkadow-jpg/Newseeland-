@@ -50,7 +50,7 @@ export function createGame(ctx) {
     if (o.a === 'pick' && DEF[id] && !g.inv.includes(id) && !g.used.includes(id) && sizeUsed() + DEF[id].size <= cap() + (id === 'backpack' ? 4 : 0)) { g.inv.push(id); delete g.drops[id]; }
     else if (o.a === 'drop' && g.inv.includes(id)) { g.inv = g.inv.filter(q => q !== id); g.drops[id] = [o.x, o.z]; }
     else if (o.a === 'startcar' && g.inv.includes('key') && g.inv.includes('fuel')) { g.inv = g.inv.filter(q => q !== 'key' && q !== 'fuel'); g.carOn = true; }
-    else if (o.a === 'build' && !g.heli && RADIO_PARTS.every(q => g.inv.includes(q))) { g.inv = g.inv.filter(q => !RADIO_PARTS.includes(q)); g.heli = { x: o.x, z: o.z, arrive: Date.now() + 180000, leave: 0 }; }
+    else if (o.a === 'build' && !g.heli && RADIO_PARTS.every(q => g.inv.includes(q))) { g.inv = g.inv.filter(q => !RADIO_PARTS.includes(q)); g.heli = { x: o.x, z: o.z, arrive: Date.now() + 20000, leave: 0 }; }
     else if (o.a === 'board' && g.heli && Date.now() >= g.heli.arrive) { if (!g.boarded.includes(0)) g.boarded.push(0); g.heli.leave = g.heli.leave || Date.now(); }
     else if (o.a === 'dead') g.dead.push(0);
     refresh();
@@ -185,7 +185,7 @@ export function createGame(ctx) {
     heli.add(mesh(new THREE.CylinderGeometry(.12, .16, .6, 8), steel, 0, 3.6, 0));
     const disk = mesh(new THREE.CylinderGeometry(4.6, 4.6, .04, 28), new THREE.MeshBasicNodeMaterial({ color: 0xdddddd, transparent: true, opacity: .22, depthWrite: false, fog: false }), 0, 3.9, 0); heli.add(disk); rotors.push(disk);
     const blade = mesh(new THREE.BoxGeometry(9.2, .05, .32), dark, 0, 3.92, 0); heli.add(blade); rotors.push(blade);
-    const lamp = new THREE.SpotLight(0xffffff, 3000, 140, .5, .6, 1.2); lamp.position.set(0, 1.2, -2); lamp.target.position.set(0, -4, -30); heli.add(lamp, lamp.target);
+    const lampBeam = mesh(new THREE.ConeGeometry(2.4, 14, 14, 1, true), new THREE.MeshBasicNodeMaterial({ color: 0xfff0c0, transparent: true, opacity: .13, depthWrite: false, side: THREE.DoubleSide, fog: false }), 0, -4.5, -8); lampBeam.rotation.x = -Math.PI / 2 + .55; heli.add(lampBeam);
     heli.visible = false; scene.add(heli); }
   const lzRing = mesh(new THREE.RingGeometry(9, 10.5, 40), new THREE.MeshBasicNodeMaterial({ color: 0x7affa0, transparent: true, opacity: .6, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); lzRing.rotation.x = -Math.PI / 2; lzRing.visible = false; scene.add(lzRing);
   const lzBeam = mesh(new THREE.CylinderGeometry(.6, .6, 60, 10, 1, true), new THREE.MeshBasicNodeMaterial({ color: 0x7affa0, transparent: true, opacity: .25, depthWrite: false, side: THREE.DoubleSide, fog: false }), 0, 30, 0); lzBeam.visible = false; scene.add(lzBeam);
@@ -371,8 +371,8 @@ export function createGame(ctx) {
     if (e > 720) enqueue('e12', 'narr', 'Ash began to burn the throat. Masks or speed: those were the only two prayers left.', 'Asche brannte jetzt im Hals. Masken oder Tempo: Das waren die beiden einzigen Gebete, die blieben.');
     if (e > 720 && !g.heli) enqueue('t12', 'base', 'One minute to send the call. After thirteen minutes it is too late.', 'Noch eine Minute für den Funkspruch. Nach Minute dreizehn ist es zu spät.');
     if (e > 840) enqueue('e14', 'narr', 'The sky turned the colour of embers, and far away something enormous began to move.', 'Der Himmel nahm die Farbe von Glut an, und weit weg begann sich etwas Gewaltiges zu bewegen.');
-    if (g.heli) enqueue('called', 'base', 'Mayday received. Helicopter is airborne, three minutes out. Go to the green circle and stay together.', 'Mayday empfangen. Hubschrauber ist unterwegs, drei Minuten. Geht zum grünen Kreis und bleibt zusammen.');
-    if (g.heli) enqueue('called2', 'narr', 'Three minutes. You had never known how long three minutes could be.', 'Drei Minuten. Ihr hattet nie gewusst, wie lang drei Minuten sein können.');
+    if (g.heli) enqueue('called', 'base', 'Mayday received. Helicopter is airborne, twenty seconds out. Go to the green circle and stay together.', 'Mayday empfangen. Hubschrauber ist unterwegs, zwanzig Sekunden. Geht zum grünen Kreis und bleibt zusammen.');
+    if (g.heli) enqueue('called2', 'narr', 'Twenty seconds. You had never known how long twenty seconds could be.', 'Zwanzig Sekunden. Ihr hattet nie gewusst, wie lang zwanzig Sekunden sein können.');
     { const hs = heliState(); if (hs && hs.landed) enqueue('landed', 'base', 'Helicopter landing! Everyone board now!', 'Hubschrauber landet! Alle sofort einsteigen!'); }
     if (S.inHeli) enqueue('onboard', 'narr', 'The ground fell away. Below, the hut, the car and the old road shrank into a story.', 'Der Boden fiel fort. Unten schrumpften Hütte, Auto und die alte Straße zu einer Geschichte.');
     if (g.dead.length > (S.dead ? 1 : 0)) enqueue('otherdead', 'narr', 'One of you did not make it this far. The others walked on, quieter than before.', 'Einer von euch hat es nicht so weit geschafft. Die anderen gingen leiser weiter.');
@@ -400,7 +400,7 @@ export function createGame(ctx) {
       const lz = [g.heli.x, g.heli.z], gy = heightAt(lz[0], lz[1]), n = gnow(), arrive = g.heli.arrive, leave = g.heli.leave, away = [lz[0] + 700, lz[1] + 500];
       lzRing.visible = lzBeam.visible = !leave; lzRing.position.set(lz[0], gy + .25, lz[1]); lzBeam.position.set(lz[0], gy + 30, lz[1]);
       let hx, hy, hz, spin = 1;
-      if (n < arrive - 30000) { heli.visible = false; } else if (n < arrive) { const u = (n - (arrive - 30000)) / 30000, e = 1 - Math.pow(1 - u, 2); hx = away[0] + (lz[0] - away[0]) * e; hz = away[1] + (lz[1] - away[1]) * e; hy = gy + 3 + (1 - e) * 140; heli.visible = true; }
+      if (n < arrive - 15000) { heli.visible = false; } else if (n < arrive) { const u = (n - (arrive - 15000)) / 15000, e = 1 - Math.pow(1 - u, 2); hx = away[0] + (lz[0] - away[0]) * e; hz = away[1] + (lz[1] - away[1]) * e; hy = gy + 3 + (1 - e) * 140; heli.visible = true; }
       else if (!leave) { hx = lz[0]; hz = lz[1]; hy = gy + .3; heli.visible = true; }
       else { const u = Math.min(1, (n - leave) / 12000); hx = lz[0] + (away[0] - lz[0]) * Math.pow(u, 2) * .8; hz = lz[1] + (away[1] - lz[1]) * Math.pow(u, 2) * .8; hy = gy + .3 + Math.pow(u, 1.5) * 220; heli.visible = u < 1; }
       if (heli.visible) { heli.position.set(hx, hy, hz); heli.rotation.y = Math.atan2(lz[0] - away[0], lz[1] - away[1]) + Math.PI + (leave ? Math.PI : 0); rotors[0].rotation.y = t * 40; rotors[1].rotation.y = t * 40; heliSound(Math.hypot(hx - camera.position.x, hy - camera.position.y, hz - camera.position.z), true); } else heliSound(9999, false);
