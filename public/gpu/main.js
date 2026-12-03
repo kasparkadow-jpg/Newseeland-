@@ -263,7 +263,8 @@ async function boot() {
     $('lobbyhint').textContent = !on ? (net.full ? 'Der Server ist voll, du spielst allein.' : 'Keine Verbindung zum Server.') : running ? 'Die Runde läuft schon, du steigst direkt ein.' : all ? 'Alle sind bereit. Jeder von euch kann die Runde starten, dann geht es bei allen gleichzeitig los.' : `${nReady} von ${ros.length} bereit. Wartet, bis alle drin sind.`;
   };
   $('go').addEventListener('click', () => {
-    if (!online() || (net.G && net.G.phase !== 'wait' && net.G.phase)) return begin();
+    if (!online()) { if (net.full || net.retry > 2 || location.protocol === 'file:') return begin(); $('lobbyhint').textContent = 'Verbinde mit dem Server … gleich nochmal tippen.'; return; }
+    if (net.G && net.G.phase !== 'wait' && net.G.phase) return begin();
     lob.ready = !lob.ready; if (lob.ready) { net.setName(nameIn.value.trim().slice(0, 16)); if (!lob.snd) { lob.snd = true; sound.start(); } } net.send({ t: 'ready', v: lob.ready }); renderLobby();
   });
   $('launch').addEventListener('click', () => net.send({ t: 'g', a: 'launch' }));

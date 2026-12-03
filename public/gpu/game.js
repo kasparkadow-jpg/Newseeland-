@@ -751,7 +751,7 @@ export function createGame(ctx) {
   // ---------- Update ----------
   const refresh = () => { for (const [id, o] of Object.entries(itemObjs)) { const g = GS(), gone = g.inv.includes(id) || g.used.includes(id); o.g.visible = !gone; if (!gone) { const [x, z] = itemPos(id); o.g.position.set(x, heightAt(x, z) + (g.drops[id] ? .05 : DEF[id].h + .05), z); } } if (panel.style.display === 'block') renderPanel(); };
   const isTable = (id) => ['map', 'radio', 'water', 'mask'].includes(id) && !GS().drops[id];
-  net.onGame = () => { refresh(); if (!S.msgSeen.has('g')) S.msgSeen.add('g'); const g = GS();  };
+  net.onGame = () => { if (S.started && net.G && net.G.phase === 'wait' && !(typeof location === 'undefined')) { toast('The server restarted. Back to the lobby.', 'Der Server wurde neu gestartet. Zurück zur Lobby.', 3000); setTimeout(() => location.reload(), 1500); return; } refresh(); if (!S.msgSeen.has('g')) S.msgSeen.add('g'); const g = GS();  };
   net.onFull = () => toast('Not enough space! Drop something.', 'Kein Platz mehr, lege etwas ab.');
   let hudT = 0, lastSeat = -2, startSent = false;
   const upd = (dt, now) => {
