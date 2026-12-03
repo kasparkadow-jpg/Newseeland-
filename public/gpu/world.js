@@ -103,7 +103,7 @@ export function inPool(x, z, margin = 0) {
 // Wasserspiegel an (x,z) oder null
 export function waterAt(x, z) {
   if (!info) return null;
-  const b = info.blueLake; if (Math.hypot(x - b.x, z - b.z) < b.r * 1.15) { if (heightAt(x, z) < b.y) return b.y; }
+  const b = info.blueLake; if (Math.hypot(x - b.x, z - b.z) < b.r * 1.4) { if (heightAt(x, z) < b.y) return b.y; }
   const F = info.falls; if (F && F.pool.lvl && Math.hypot(x - F.pool.x, z - F.pool.z) < 15.5 && heightAt(x, z) < F.pool.lvl) return F.pool.lvl;
   if (F && F.pool && x < F.pool.x - 12 && x > F.pool.x - 70 && info.creek) { const C = info.creek; let bd = 1e9, bl = 0; for (let k = 0; k < C.length; k++) { const dx = x - C[k][0]; if (dx > 14 || dx < -14) continue; const d = Math.hypot(dx, z - C[k][1]); if (d < bd) { bd = d; bl = C[k][2] + .62; } } if (bd < 9 && heightAt(x, z) < bl - .02) return bl; }
   return null;

@@ -1,7 +1,7 @@
 // Spielablauf: 15 Minuten, gemeinsames Inventar (10 Plätze), DOC-Hütte, Auto-Schlüssel, Funk bauen, Hubschrauber, zwei Enden
 import * as THREE from 'three/webgpu';
 import { Fn, vec3, vec4, float, mix, smoothstep, clamp, fract, sin, uv, length, instancedBufferAttribute } from 'three/tsl';
-import { heightAt, slopeAt, inPool, rng, addSolid, addClear } from './world.js';
+import { heightAt, slopeAt, inPool, waterAt, rng, addSolid, addClear } from './world.js';
 import { rockGeo } from './rocks.js';
 import { CRASH } from './wreck.js';
 import { timeU } from './sky.js';
@@ -396,10 +396,10 @@ export function createGame(ctx) {
   const lakeGeo = (() => {
     const lk = info.blueLake, st = stationPos.bl(); let dx = st[0] - lk.x, dz = st[1] - lk.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
     let shore = null, mic = null, deep = null, dd = 0;
-    for (let d = lk.r * 1.3; d > 4; d -= 1) { const x = lk.x + dx * d, z = lk.z + dz * d, dep = lk.y - heightAt(x, z); if (!shore && dep > .15) shore = [lk.x + dx * (d + 2.5), lk.z + dz * (d + 2.5)]; if (shore && dep > dd) { dd = dep; deep = [x, z]; } if (shore && dep >= 3.6) { mic = [x, z]; break; } }
+    for (let d = lk.r * 1.39; d > 4; d -= 1) { const x = lk.x + dx * d, z = lk.z + dz * d, wl = waterAt(x, z), dep = wl == null ? 0 : wl - heightAt(x, z); if (!shore && dep > .15) shore = [lk.x + dx * (d + 2.5), lk.z + dz * (d + 2.5)]; if (shore && dep > dd) { dd = dep; deep = [x, z]; } if (shore && dep >= 3.6) { mic = [x, z]; break; } }
     if (!shore) shore = [st[0], st[1]]; if (!mic) mic = deep || [lk.x + dx * lk.r * .5, lk.z + dz * lk.r * .5];
-    const px = -dz, pz = dx;
-    return { dx, dz, shore, mic, px, pz, scuba: [shore[0] + px * 4.2, shore[1] + pz * 4.2], stone: [shore[0] - px * 3.2, shore[1] - pz * 3.2] };
+    const px = -dz, pz = dx; let dry = shore.slice(); for (let k = 0; k < 40 && heightAt(dry[0], dry[1]) < lk.y + .5; k++) { dry[0] += dx; dry[1] += dz; }
+    return { dx, dz, shore, dry, mic, px, pz, scuba: [dry[0] + px * 4.2, dry[1] + pz * 4.2], stone: [dry[0] - px * 3.2, dry[1] - pz * 3.2] };
   })();
   const mastPos = () => { const e = stationPos.em(); return [e[0] + 3.2, e[1] - 4.8]; };
   DEF.mic.at = () => lakeGeo.mic; DEF.scuba.at = () => lakeGeo.scuba; DEF.antenna.at = mastPos; DEF.antenna.h = 9.7;
