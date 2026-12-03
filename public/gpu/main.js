@@ -30,7 +30,7 @@ const TEST = params.has('test') || params.get('loop') === '0';
 const diag = $('diag');
 const say = (t) => { diag.style.display = 'block'; diag.textContent += (typeof t === 'string' ? t : (t && (t.stack || t.message)) || String(t)) + '\n'; console.log(t); };
 addEventListener('error', e => { if (!e.filename && !e.lineno) { console.warn('Script error (ohne Details)', e.message); return; } say('Fehler: ' + e.message + ' (' + (e.filename || '').split('/').pop() + ':' + e.lineno + ')'); });
-addEventListener('unhandledrejection', e => say('Fehler: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)));
+addEventListener('unhandledrejection', e => say('Fehler: ' + (e.reason && (e.reason.stack || e.reason.message) || (e.reason && e.reason.type ? 'Ereignis ' + e.reason.type + ' bei ' + ((e.reason.target && (e.reason.target.src || e.reason.target.tagName)) || '?') : e.reason))));
 const touch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
 const prog = { t: performance.now(), txt: 'Start', done: false };
 const dev = () => (navigator.userAgent.match(/(iPad|iPhone|Android|Windows|Mac OS X|Linux)[^;)]*/) || ['Gerät'])[0];
@@ -38,6 +38,7 @@ const showLoadErr = (msg) => { const e = $('loaderr'); if (!e || prog.done) retu
 const setBar = (f, txt) => { prog.t = performance.now(); if (txt) prog.txt = txt; const b = document.querySelector('#bar i'); if (b) b.style.width = Math.round(f * 100) + '%'; if (txt) $('status').textContent = txt; };
 const unlockSpeech = () => { try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.getVoices(); speechSynthesis.speak(u); speechSynthesis.resume(); } catch (_) { } };
 addEventListener('pointerdown', unlockSpeech, { once: true }); addEventListener('touchend', unlockSpeech, { once: true }); addEventListener('keydown', unlockSpeech, { once: true });
+const describe = (e) => { try { if (e && e.message) return e.message; if (typeof Event !== 'undefined' && e instanceof Event) { const t = e.target || {}; return 'Ereignis ' + e.type + ' bei ' + (t.src || t.href || t.tagName || '?'); } return String(e); } catch (_) { return 'unbekannt'; } };
 const pause = () => new Promise(r => setTimeout(r, 20));
 setInterval(() => { if (!prog.done && performance.now() - prog.t > 25000) showLoadErr('Das Laden hängt'); }, 3000);
 addEventListener('DOMContentLoaded', () => { const r = $('relo'), l = $('lite'); if (r) r.onclick = () => location.reload(); if (l) l.onclick = () => { try { localStorage.setItem('lite', '1'); } catch (_) { } const u = new URL(location.href); u.searchParams.set('q', '0'); location.href = u.toString(); }; });
@@ -73,7 +74,7 @@ async function boot() {
   setBar(.08, 'Gelände wird geladen …');
   const data = await loadWorld(f => setBar(.08 + f * .4));
   setBar(.46, 'Gestein wird geformt …'); await new Promise(r => setTimeout(r, 0));
-  { const t = await new THREE.TextureLoader().loadAsync('/models/aerial_rocks_01_diff.jpg'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; data.cliffTex = t; }
+  { let t; try { t = await new THREE.TextureLoader().loadAsync('/models/aerial_rocks_01_diff.jpg'); } catch (e) { say('Felstextur fehlt: ' + describe(e)); t = new THREE.DataTexture(new Uint8Array([130, 105, 92, 255]), 1, 1); t.needsUpdate = true; } t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; data.cliffTex = t; }
   data.gravel = makeGravelTextures(touch ? 512 : 1024);
   setBar(.5, 'Himmel und Licht …');
   updateSun(+(params.get('sunel') || 9), +(params.get('sunaz') || -62));
@@ -297,5 +298,5 @@ async function boot() {
 
 boot().catch(e => {
   if (String(e && e.message) === 'NO_WEBGPU') { if (!TEST) location.replace('/classic.html'); else say('Kein WebGPU'); return; }
-  say(e); window.__ready = 'error'; setBar(0, 'Fehler beim Start'); $('status').textContent = 'Fehler: ' + (e && e.message); showLoadErr('Fehler: ' + (e && e.message));
+  const where = prog.txt; say(describe(e)); window.__ready = 'error'; setBar(0, 'Fehler beim Start'); $('status').textContent = 'Fehler: ' + describe(e); prog.txt = where; showLoadErr('Fehler: ' + describe(e));
 });
