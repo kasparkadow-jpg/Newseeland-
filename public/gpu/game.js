@@ -157,11 +157,12 @@ export function createGame(ctx) {
   // ---------- Gegenstände ----------
   const itemObjs = {}; const lbl = (txt) => { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d'); x.fillStyle = 'rgba(8,10,18,.72)'; x.beginPath(); x.roundRect(4, 8, 248, 48, 22); x.fill(); x.fillStyle = '#fff'; x.font = '600 26px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, 128, 33); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteNodeMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, fog: false })); s.scale.set(2.6, .65, 1); s.renderOrder = 20; return s; };
   const stationPos = { em: () => { const r = info.roads[1]; const p = r[r.length - 3]; return [p[0] + 5, p[1] + 3]; }, bl: () => { const r = info.roads[0]; const p = r[r.length - 4]; return [p[0] + 4, p[1] + 4]; }, wf: () => { return [-1802, 541]; } };
+  const haloTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 1, 32, 32, 31); gr.addColorStop(0, 'rgba(255,240,190,1)'); gr.addColorStop(.35, 'rgba(255,200,90,.45)'); gr.addColorStop(1, 'rgba(255,170,60,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
   const beamMat = new THREE.MeshBasicNodeMaterial({ color: 0xffe080, transparent: true, opacity: .1, depthWrite: false, side: THREE.DoubleSide, fog: false });
   for (const [id, d] of Object.entries(DEF)) {
     const g = new THREE.Group(), model = build3d(id); model.scale.setScalar((d.st ? 2.0 : 1.5) * (id === 'map' ? 1.7 : id === 'key' ? 1.4 : 1)); g.add(model);
-    const bh = d.st ? 24 : 2.6, beam = mesh(new THREE.CylinderGeometry(.14, .14, bh, 8, 1, true), beamMat, 0, bh / 2, 0); g.add(beam); const lb = lbl(d.en); lb.position.y = (d.st ? 1.7 : .95) + .55; g.add(lb);
-    g.frustumCulled = false; scene.add(g); itemObjs[id] = { g, b: model, lb, pos: null, d };
+    const halo = new THREE.Sprite(new THREE.SpriteNodeMaterial({ map: haloTex, color: 0xffd070, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .6, fog: false })); halo.renderOrder = 15; halo.position.y = d.st ? .9 : .35; halo.scale.setScalar(d.st ? 3.4 : 1.7); g.add(halo); const lb = lbl(d.en); lb.position.y = (d.st ? 1.7 : .95) + .55; g.add(lb);
+    g.frustumCulled = false; scene.add(g); itemObjs[id] = { g, b: model, lb, halo, pos: null, d };
   }
   const itemPos = (id) => { const g = GS(), dr = g.drops[id]; if (dr) return dr; const d = DEF[id]; if (d.at) return d.at(); return stationPos[d.st](); };
   const stationProps = () => {   // je ein kleines Gebäude neben dem Fundort (Tür zum Fundort gerichtet)
@@ -194,7 +195,7 @@ export function createGame(ctx) {
     const lampBeam = mesh(new THREE.ConeGeometry(2.4, 14, 14, 1, true), new THREE.MeshBasicNodeMaterial({ color: 0xfff0c0, transparent: true, opacity: .13, depthWrite: false, side: THREE.DoubleSide, fog: false }), 0, -4.5, -8); lampBeam.rotation.x = -Math.PI / 2 + .55; heli.add(lampBeam);
     heli.visible = false; scene.add(heli); }
   const lzRing = mesh(new THREE.RingGeometry(9, 10.5, 40), new THREE.MeshBasicNodeMaterial({ color: 0x7affa0, transparent: true, opacity: .6, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); lzRing.rotation.x = -Math.PI / 2; lzRing.visible = false; scene.add(lzRing);
-  const lzBeam = mesh(new THREE.CylinderGeometry(.6, .6, 60, 10, 1, true), new THREE.MeshBasicNodeMaterial({ color: 0x7affa0, transparent: true, opacity: .25, depthWrite: false, side: THREE.DoubleSide, fog: false }), 0, 30, 0); lzBeam.visible = false; scene.add(lzBeam);
+  const lzBeam = mesh(new THREE.CylinderGeometry(.6, .6, 60, 10, 1, true), new THREE.MeshBasicNodeMaterial({ color: 0x7affa0, transparent: true, opacity: .12, depthWrite: false, side: THREE.DoubleSide, fog: false }), 0, 30, 0); lzBeam.visible = false; scene.add(lzBeam);
   let heliAudio = null;
   const heliSound = (dist, on) => {
     try { const ac = sound.ac; if (!ac || !sound.noiseBuf) return; if (!heliAudio) { const s = ac.createBufferSource(); s.buffer = sound.noiseBuf; s.loop = true; const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 220; const g = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain(); g.gain.value = 0; lfo.frequency.value = 13; lg.gain.value = .5; lfo.connect(lg); lg.connect(g.gain); s.connect(lp); lp.connect(g); g.connect(ac.destination); s.start(); lfo.start(); heliAudio = { g, lp }; } heliAudio.g.gain.setTargetAtTime(on ? Math.max(.02, 1.1 * Math.exp(-dist / 260)) : 0, ac.currentTime, .3); } catch (_) { }
@@ -481,6 +482,30 @@ export function createGame(ctx) {
       if (near(w[0], w[1], 12) && has('torch')) enqueue('torchok', 'tui', 'You have the torch! Go to the fuse box, then switch it off. Trust me.', 'Ihr habt die Lampe! Geht zum Sicherungskasten und macht sie dann aus. Vertraut mir.');
     }
   };
+  // ---------- Zielpfeil: kleiner Pfeil zum nächsten Ziel ----------
+  { const st = document.createElement('style'); st.textContent = '#nav{position:fixed;left:50%;transform:translateX(-50%);top:104px;z-index:6;display:none;align-items:center;gap:8px;padding:5px 14px 5px 8px;border-radius:999px;background:#0a0d14aa;border:1px solid #ffffff33;color:#fff;pointer-events:none;font:13px system-ui}#nav svg{transition:transform .12s linear}#nav b{display:block;font-weight:650;font-size:13px}#nav small{display:block;opacity:.7;font-size:11px}#airbar{top:150px!important}#airlbl{top:164px!important}'; document.head.appendChild(st); }
+  const navEl = el('div', 'nav'); navEl.innerHTML = '<svg viewBox="0 0 40 40" width="30" height="30"><path d="M20 3L33 33L20 26L7 33Z" fill="#f0a860" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/></svg><div><b></b><small></small></div>'; const navSvg = navEl.querySelector('svg'), navB = navEl.querySelector('b'), navS = navEl.querySelector('small');
+  const goal = () => {   // {x,z,id,label,de} oder null
+    const g = GS(); if (!S.started || S.dead || S.inHeli || g.phase !== 'play') return null;
+    const it = (id) => { const p = itemPos(id); return { x: p[0], z: p[1], id, label: DEF[id].en, de: DEF[id].de }; };
+    if (g.heli) { const hs = heliState(); return { x: g.heli.x, z: g.heli.z, label: hs && hs.landed ? 'Helicopter: board now' : 'Landing zone', de: hs && hs.landed ? 'Hubschrauber: einsteigen' : 'Landezone' }; }
+    const miss = (id) => !has(id) && !g.used.includes(id);
+    const carG = { x: car.st.x, z: car.st.z, label: 'The car', de: 'Das Auto' };
+    if (!g.carOn) { for (const id of ['key', 'fuel']) if (miss(id)) return it(id); return carG; }
+    const cands = [];
+    if (miss('antenna')) cands.push(it('antenna'));
+    if (miss('accu')) cands.push(miss('torch') && !has('torch') ? it('torch') : it('accu'));
+    if (miss('mic')) cands.push(miss('scuba') && !has('scuba') ? it('scuba') : !S.respect ? { x: lakeGeo.stone[0], z: lakeGeo.stone[1], id: 'scuba', label: 'Tapu stone: ask first', de: 'Tapu-Stein: erst fragen' } : it('mic'));
+    if (cands.length) { cands.sort((a, b) => Math.hypot(a.x - player.x, a.z - player.z) - Math.hypot(b.x - player.x, b.z - player.z)); return cands[0]; }
+    for (const id of ['radio', 'battery']) if (miss(id)) return it(id);
+    return carG;
+  };
+  const navTick = () => {
+    const gl = S.cine || player.mode === 'ghost' ? null : goal(); S.goalId = gl && gl.id; if (!gl) { navEl.style.display = 'none'; return; }
+    camera.getWorldDirection(_nv); const dx = gl.x - camera.position.x, dz = gl.z - camera.position.z, fl = Math.hypot(_nv.x, _nv.z) || 1, fx = _nv.x / fl, fz = _nv.z / fl;
+    navSvg.style.transform = `rotate(${Math.atan2(dx * -fz + dz * fx, dx * fx + dz * fz)}rad)`; navEl.style.display = 'flex'; navB.textContent = gl.label; navS.textContent = `${gl.de} · ${Math.round(Math.hypot(dx, dz))} m`;
+  };
+  const _nv = new THREE.Vector3();
   // ---------- Kapitelkarten, Namen, weitere Filmszenen ----------
   { const st = document.createElement('style'); st.textContent = '#chap{position:fixed;left:0;right:0;top:26%;z-index:9;text-align:center;color:#fff;pointer-events:none;opacity:0;transition:opacity 1.2s;text-shadow:0 2px 14px #000}#chap small{display:block;letter-spacing:.4em;font-size:13px;color:#f0a860;margin-bottom:8px}#chap b{display:block;font:650 clamp(26px,6vw,46px)/1.1 system-ui;letter-spacing:.04em}#chap span{display:block;margin-top:8px;font-size:15px;opacity:.75}'; document.head.appendChild(st); }
   const chapEl = el('div', 'chap'); let chapT = 0;
@@ -603,7 +628,7 @@ export function createGame(ctx) {
     if (!S.started) return;
     if (!startSent) { if (online()) { startSent = true; if (/[?&]test=1/.test(location.search)) net.send({ t: 'g', a: 'start' }); } else if (!net.ws || net.retry > 2) { startSent = true; local.t0 = Date.now(); refresh(); } }
     // Gegenstände animieren
-    for (const o of Object.values(itemObjs)) if (o.g.visible) { o.b.rotation.y = Math.sin(t * .6 + o.g.position.x) * .5; o.lb.visible = Math.hypot(o.g.position.x - player.x, o.g.position.z - player.z) < 6; }
+    for (const o of Object.values(itemObjs)) if (o.g.visible) { o.b.rotation.y = Math.sin(t * .6 + o.g.position.x) * .5; { const dd = Math.hypot(o.g.position.x - player.x, o.g.position.z - player.z); o.halo.material.opacity = (.35 + .2 * Math.sin(t * 2.6 + o.g.position.z)) * (dd < 1.6 ? .4 : 1) + (o.d === DEF[S.goalId] ? .35 : 0); } o.lb.visible = Math.hypot(o.g.position.x - player.x, o.g.position.z - player.z) < 6; }
     S.waterCd = Math.max(0, S.waterCd - dt);
     if (S.dead && player.mode === 'ghost') ghost(dt);
     // Hubschrauber
@@ -620,7 +645,7 @@ export function createGame(ctx) {
       if (S.inHeli && heli.visible) { player.view = { x: hx + Math.sin(heli.rotation.y) * -3, y: hy + 3, z: hz + Math.cos(heli.rotation.y) * -3 }; player.x = hx; player.z = hz; }
     } else { lzRing.visible = lzBeam.visible = false; heli.visible = false; }
     if (g.phase === 'win' || g.phase === 'lose') showEnd(g);
-    filmTick(dt); karakiaTick(); zoneTick(dt, t); advTick(dt, t); phase(dt); director(dt);
+    filmTick(dt); karakiaTick(); zoneTick(dt, t); advTick(dt, t); navTick(); phase(dt); director(dt);
     if (S.shake > 0) { S.shake = Math.max(0, S.shake - dt); if (player.mode === 'walk') player.camY = (player.camY || player.y) + (Math.random() - .5) * Math.min(.18, S.shake * .1); }
     // HUD
     hudT -= dt; if (hudT <= 0) { hudT = .2; const l = Math.ceil(left()), m = Math.floor(l / 60), s = String(l % 60).padStart(2, '0'); clock.innerHTML = `${m}:${s}<small>${GS().heli ? (heliState() && heliState().landed ? 'HELICOPTER HERE' : 'HELI ARRIVES ' + Math.max(0, Math.ceil((GS().heli.arrive - gnow()) / 1000)) + ' s') : 'TIME LEFT'}</small>`; const ob = objective(); clock.innerHTML += `<div style="font:600 13px system-ui;margin-top:3px;text-shadow:0 2px 6px #000;white-space:nowrap">${ob[0]}<small style="opacity:.65">${ob[1]}</small></div>`; clock.style.color = l < 120 ? '#ff6a50' : '#fff'; hpbar.firstChild.style.width = Math.max(0, S.hp) + '%'; invbtn.textContent = `Inventory ${sizeUsed()}/${cap()}`; drawMini(); updateCtx(); refresh2(); }
