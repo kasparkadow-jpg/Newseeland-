@@ -85,15 +85,15 @@ export function createIntro(ctx) {
   const st = { on: false, t: 0, cab: null, curve: null, shakeFx: 0, lastCap: -1, alarm: 0, spoken: new Set() };
   const D = 24;   // Dauer des Flugs bis zum Aufprall (s)
   const CAPS = [
-    [.3, 'Listen, mokopuna. This is the story of the evening the mountain woke.', 'Hör zu, mokopuna. Das ist die Geschichte von dem Abend, an dem der Berg erwachte.', 'KUIA HINE', 1, .95],
+    [.3, 'Do you hear me, small ones? I woke early tonight.', 'Hört ihr mich, ihr Kleinen? Ich bin heute früh erwacht.', 'NGĀURUHOE', .42, .78],
     [3.0, 'Ladies and gentlemen, we are now over Tongariro National Park. Please look to your left.', 'Meine Damen und Herren, wir fliegen über den Tongariro-Nationalpark. Bitte schaut nach links.', 'PILOT', .8, 1],
     [6.2, 'Look! The volcano... it is smoking!', 'Seht! Der Vulkan... er raucht!', 'PASSENGER', 1.25, 1.05],
     [8.0, 'Ngāuruhoe is erupting. Everyone stay calm, we are turning away.', 'Ngāuruhoe bricht aus. Bleibt ruhig, wir drehen ab.', 'PILOT', .8, 1],
-    [11.0, 'Ash is a hungry wind. It does not care how well an engine is built.', 'Asche ist ein hungriger Wind. Es kümmert sie nicht, wie gut ein Triebwerk gebaut ist.', 'KUIA HINE', 1, .95],
+    [11.0, 'Ash is a hungry wind. It does not care how well an engine is built.', 'Asche ist ein hungriger Wind. Es kümmert sie nicht, wie gut ein Triebwerk gebaut ist.', 'NGĀURUHOE', .42, .78],
     [14.2, 'Mayday, mayday! Ash in both engines! We are losing power!', 'Mayday, Mayday! Asche in beiden Triebwerken! Wir verlieren Leistung!', 'PILOT', .8, 1.15],
     [16.6, 'Masks on! Everybody, masks on!', 'Masken auf! Alle, Masken auf!', 'CREW', 1.2, 1.1],
     [18.8, 'Brace, brace, brace! Heads down!', 'Festhalten! Köpfe runter!', 'PILOT', .8, 1.2],
-    [21.2, 'And the plane fell, slowly at first, and then all at once.', 'Und das Flugzeug fiel, erst langsam, dann auf einmal.', 'KUIA HINE', 1, .9],
+    [21.2, 'You fell, slowly at first, and then all at once. I did not mean it. I am only what I am.', 'Ihr fielt, erst langsam, dann auf einmal. Ich wollte es nicht. Ich bin nur, was ich bin.', 'NGĀURUHOE', .42, .78],
     [24.2, '', '', '', 1, 1],
   ];
   const speak = (t, pitch = 1, rate = .95) => { try { const u = new SpeechSynthesisUtterance(t); u.lang = 'en-GB'; u.rate = rate; u.pitch = pitch; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (_) { } };

@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { Fn, vec3, vec4, float, mix, smoothstep, clamp, fract, sin, uv, length, instancedBufferAttribute } from 'three/tsl';
 import { heightAt, slopeAt, inPool, rng, addSolid, addClear } from './world.js';
+import { rockGeo } from './rocks.js';
 import { CRASH } from './wreck.js';
 import { timeU } from './sky.js';
 import { createCar, createDrone, createLife } from './vehicles.js';
@@ -25,9 +26,9 @@ const DEF = {
   fuel: { en: 'Fuel can', de: 'Benzinkanister', size: 2, col: 0xc83a2a, h: 0, at: () => hutW(3.4, 2.4) },
   water: { en: 'Water bottle', de: 'Wasserflasche', size: 1, col: 0x6ab8e8, h: .95, at: () => hutW(-3.2, -.8) },
   mask: { en: 'Dust masks', de: 'Staubmasken', size: 1, col: 0xdddddd, h: 1.6, at: () => hutW(-4.6, -2.0) },
-  antenna: { en: 'Radio antenna', de: 'Funk-Antenne', size: 1, col: 0xffd040, h: 0, at: null, st: 'em' },
-  mic: { en: 'Microphone', de: 'Mikrofon', size: 1, col: 0xffd040, h: 0, at: null, st: 'bl' },
-  accu: { en: 'Radio battery pack', de: 'Funk-Akku', size: 1, col: 0xffd040, h: 0, at: null, st: 'wf' },
+  antenna: { en: 'Telemetry mast antenna', de: 'Antenne des Funkmasts', size: 1, col: 0xffd040, h: 0, at: null, st: 'em' },
+  mic: { en: 'Listening-post microphone', de: 'Mikrofon der Lauschstation', size: 1, col: 0xffd040, h: 0, at: null, st: 'bl' },
+  accu: { en: 'Solar battery bank', de: 'Solar-Akku der Hütte', size: 1, col: 0xffd040, h: 0, at: null, st: 'wf' },
 };
 const RADIO_PARTS = ['radio', 'battery', 'antenna', 'mic', 'accu'];
 
@@ -167,6 +168,9 @@ export function createGame(ctx) {
       const wallM = cabinMat(st === 'em' ? 0x8a6a48 : st === 'bl' ? 0x3f8a58 : 0x8a6a48), roofM = M(0x3a3a3c), b = (sx, sy, sz, m, bx, by, bz) => g.add(mesh(new THREE.BoxGeometry(sx, sy, sz), m, bx, by, bz));
       b(3.6, .15, 2.8, M(0x6a5a48), 0, .08, 0); b(3.4, 2.3, .12, wallM, 0, 1.25, -1.4); b(.12, 2.3, 2.8, wallM, -1.7, 1.25, 0); b(.12, 2.3, 2.8, wallM, 1.7, 1.25, 0); b(1.0, 2.2, .12, wallM, -1.1, 1.25, 1.4); b(1.0, 2.2, .12, wallM, 1.1, 1.25, 1.4); b(3.9, .14, 3.2, roofM, 0, 2.5, 0);
       if (st === 'em') { for (let k = -2; k <= 2; k++) b(.06, 1.0, .06, M(0x6a4a30), k * .8 + 0.3, .6, 2.6); b(3.2, .05, .05, M(0x6a4a30), 0, 1.1, 2.6); }   // Geländer der Aussichtsplattform
+      if (st === 'em') { const mast = mesh(new THREE.CylinderGeometry(.1, .16, 10, 8), M(0xc0c6cc, { metalness: .7, emissive: 0x1c1e20 }), 3.2, 5, -1.2); g.add(mast); for (let k = 0; k < 4; k++) g.add(mesh(new THREE.BoxGeometry(2.4 - k * .4, .06, .06), M(0xc0c6cc, { metalness: .7 }), 3.2, 4 + k * 1.3, -1.2)); g.add(mesh(new THREE.SphereGeometry(.45, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), M(0xeeeeee), 3.2, 9.8, -1.2)); g.add(mesh(new THREE.BoxGeometry(1.2, .06, .8), M(0x1c2a46, { emissive: 0x0a1020, metalness: .4 }), -1.0, 2.7, 0)); }
+      if (st === 'bl') { for (let k = 0; k < 7; k++) { const a = k / 7 * 6.28, r = 2.4; const st1 = mesh(new THREE.BoxGeometry(.6, .9 + (k % 3) * .25, .6), M(0x6a6a68, { emissive: 0x181818 }), (x - cx) + Math.cos(a) * r, .5, (z - cz) + Math.sin(a) * r); st1.rotation.y = a; g.add(st1); } g.add(mesh(new THREE.CylinderGeometry(.5, .6, .5, 8), M(0x7a7a78, { emissive: 0x1c1c1c }), x - cx, .25, z - cz)); }
+      if (st === 'wf') { for (let k = -1; k <= 1; k++) { const p = mesh(new THREE.BoxGeometry(1.0, .05, 1.8), M(0x1c2a46, { emissive: 0x0a1020, metalness: .4 }), k * 1.15, 2.85, 0); p.rotation.x = -.35; g.add(p); } }
       scene.add(g); addSolid(cx, cz, 1.8, 1.4, 0);
       const post = mesh(new THREE.BoxGeometry(.14, 2.2, .14), M(0x6a4a30), x - cx, 1.1, z - cz), sign = mesh(new THREE.BoxGeometry(1.4, .5, .08), M(0x1d4a2e, { emissive: 0x08180e }), x - cx, 2.0, z - cz); g.add(post, sign); }
   };
@@ -231,6 +235,7 @@ export function createGame(ctx) {
     let best = null, bd = 3.6; if (walking) for (const [id, o] of Object.entries(itemObjs)) { if (!o.g.visible) continue; const d = Math.hypot(o.g.position.x - player.x, o.g.position.z - player.z); if (d < bd) { bd = d; best = id; } }
     const hs = heliState();
     if (drone.on) ctxActionA = { t: drone.landing ? 'Landing ...' : 'Land the drone', f: () => drone.land() };
+    else if (best === 'mic' && !S.respect && !S.rude) { ctxActionA = { t: 'Hold: ask the lake (karakia)', hold: true, f: () => { } }; ctxActionB = { t: 'Take it now (rude)', f: () => { S.rude = true; send({ a: 'pick', id: 'mic' }); const a = Math.random() * 6.28, bx = player.x + Math.cos(a) * 14, bz = player.z + Math.sin(a) * 14, ring = new THREE.Mesh(bombGeo, bombMat); ring.rotation.x = -Math.PI / 2; ring.position.set(bx, heightAt(bx, bz) + .2, bz); scene.add(ring); S.bombs.push({ x: bx, z: bz, t: 2.2, ring }); S.shake = 1.6; boom(.8, 200); } }; }
     else if (best) ctxActionA = { t: `Pick up: ${DEF[best].en}`, f: () => send({ a: 'pick', id: best }) };
     else if (walking && hs && hs.landed && near(hs.x, hs.z, 12)) ctxActionA = { t: 'Board the helicopter', f: () => { send({ a: 'board' }); } };
     else if (!g.carOn && walking && car.near(player.x, player.z, 6.5)) ctxActionA = g.inv.includes('key') && g.inv.includes('fuel') ? { t: 'Fill up and start the car', f: () => send({ a: 'startcar' }) } : { t: 'Car: needs key + fuel', f: () => toast('The car needs the key (wreck) and fuel (hut).', 'Das Auto braucht den Schlüssel (Wrack) und Benzin (Hütte).') };
@@ -253,14 +258,14 @@ export function createGame(ctx) {
   const bombGeo = new THREE.RingGeometry(0, 5, 28), bombMat = new THREE.MeshBasicNodeMaterial({ color: 0xff4020, transparent: true, opacity: .55, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
   const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(1.6, 1), new THREE.MeshBasicNodeMaterial({ color: 0xff6a20, fog: false })); rock.visible = false; scene.add(rock);
   const flash = new THREE.Sprite(new THREE.SpriteNodeMaterial({ color: 0xffa040, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); flash.scale.set(30, 30, 1); flash.visible = false; scene.add(flash);
-  const damage = (n, why) => { if (S.dead || S.inHeli) return; S.hp -= n; hit.style.transition = 'none'; hit.style.opacity = Math.min(.6, n / 80); requestAnimationFrame(() => { hit.style.transition = 'opacity .5s'; hit.style.opacity = 0; }); if (S.hp <= 0) die(why); };
+  const damage = (n, why) => { if (S.dead || S.inHeli || S.cine) return; S.hp -= n; hit.style.transition = 'none'; hit.style.opacity = Math.min(.6, n / 80); requestAnimationFrame(() => { hit.style.transition = 'opacity .5s'; hit.style.opacity = 0; }); if (S.hp <= 0) die(why); };
   const die = (why) => {
     S.dead = true; S.hp = 0; send({ a: 'dead' }); if (drone.on) drone.stop(); if (car.meSeat >= 0) car.request('leave'); player.mode = 'ghost'; player.ic = 1; S.gx = player.x; S.gy = (player.camY || player.y) + 6; S.gz = player.z; blip(120, .8, 'sawtooth', .15, 40);
     toast('You died. You are now a ghost.', 'Du bist gestorben und schwebst jetzt als Geist. Hilf dem Team beim Suchen.', 9000);
   };
   const phase = (dt) => {
     const e = elapsed(), g = GS(); if (g.phase !== 'play') return;
-    const k = Math.min(1, e / 780);
+    const k = Math.min(1, e / 780); if (S.cine) return;
     if (sky) { sky.fogDensity.value = .00022 * (1 + k * 6.5 + (e > 870 ? 6 : 0)); cloud.value = .1 + .35 * k; }
     redv.style.opacity = Math.min(1, Math.max(0, (e - 120) / 700) * .65 + (e > 840 ? .35 * Math.min(1, (e - 840) / 30) : 0));
     const outside = !S.inHeli && player.mode !== 'ghost' && car.meSeat < 0 && !(Math.abs(player.x - HUT.x) < 3 && Math.abs(player.z - HUT.z) < 2.5);
@@ -311,18 +316,82 @@ export function createGame(ctx) {
   const showEnd = (g) => {
     if (S.shownEnd) return; S.shownEnd = true; const r = g.res || {}, win = g.phase === 'win', m = Math.floor((r.secs || 0) / 60), s = String((r.secs || 0) % 60).padStart(2, '0');
     endv.style.display = 'flex'; endv.style.background = win ? 'radial-gradient(circle,#ffb060cc,#301020f2)' : 'radial-gradient(circle,#802000dd,#100000f8)';
-    endv.innerHTML = win ? `<h1>Rescued!</h1><p>${r.boarded} of ${r.total} rangers made it out as the sun set over Tongariro.</p><p style="font-size:16px;opacity:.85">Below you, Ngāuruhoe sends a column of ash into the evening sky. And that, mokopuna, is how my life began again. I was twelve years old, and I carried that evening with me every day since.</p><p><small>${r.boarded} von ${r.total} Rangern wurden gerettet. Zeit: ${m}:${s}</small></p><b id="again">New round · Neue Runde</b>` : `<h1>Burned</h1><p>The ash cloud reached you. Nobody got out.</p><p style="font-size:16px;opacity:.85">The mountain keeps the stories it cannot finish. I tell this one so that you will remember them, and so that the next time you climb, you will listen.</p><p><small>Die Aschewolke hat euch erreicht. Niemand wurde gerettet.</small></p><b id="again">New round · Neue Runde</b>`;
+    endv.innerHTML = win ? `<h1>Rescued!</h1><p>${r.boarded} of ${r.total} rangers made it out as the sun set over Tongariro.</p><p style="font-size:16px;opacity:.85">Below you, Ngāuruhoe sends a column of ash into the evening sky. I do not hate you. I am a mountain: I wake. Go, and remember who spoke to you tonight: the lake, the kiwi, the tūī, the falcon, and me.</p><p><small>${r.boarded} von ${r.total} Rangern wurden gerettet. Zeit: ${m}:${s}</small></p><b id="again">New round · Neue Runde</b>` : `<h1>Burned</h1><p>The ash cloud reached you. Nobody got out.</p><p style="font-size:16px;opacity:.85">I keep the stories I cannot finish. The wind keeps what is left. The next time you climb, you will listen.</p><p><small>Die Aschewolke hat euch erreicht. Niemand wurde gerettet.</small></p><b id="again">New round · Neue Runde</b>`;
     endv.querySelector('#again').onclick = () => { if (online()) net.send({ t: 'g', a: 'newround' }); else location.reload(); };
     speak(win ? 'We made it. Thank you, rangers.' : 'The ash cloud is here.'); if (!win) boom(1, 120);
+  };
+
+  // ---------- Natur-Ereignisse: Schwefelgas, Erdrutsch, Karakia ----------
+  const zones = [];   // Schadenszonen {x,z,r,dps,kind}
+  { const em = stationPos.em(); for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Math.PI / 2, x = em[0] + Math.cos(a) * 8, z = em[1] + Math.sin(a) * 8; zones.push({ x, z, r: 4.6, dps: 9, kind: 'gas' }); } }
+  const puffTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 2, 32, 32, 30); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); return t; })();
+  const puffs = [];
+  const addPuffs = (z0, color, n) => { for (let i = 0; i < n; i++) { const s = new THREE.Sprite(new THREE.SpriteNodeMaterial({ map: puffTex, color, transparent: true, depthWrite: false, opacity: .35, fog: true })); s.userData = { z0, ph: Math.random() * 6.28, rr: Math.random() * z0.r * .8 }; scene.add(s); puffs.push(s); } };
+  for (const z of zones) addPuffs(z, 0xe8d850, 7);
+  const slide = { done: false, x: 0, z: 0, rocks: [], gap: null };
+  const triggerSlide = () => {
+    if (slide.done) return; slide.done = true; const R = info.roads[2]; let best = null, bs = 1e9;
+    for (let k = Math.floor(R.length * .28); k < Math.floor(R.length * .6); k += 6) { const p = R[k], q = R[k + 3]; let tx = q[0] - p[0], tz = q[1] - p[1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l; let sc = 0; for (const sgn of [-1, 1]) { let ok = 0; for (let d = 34; d <= 70; d += 6) ok += slopeAt(p[0] - tz * d * sgn, p[1] + tx * d * sgn) < .5 ? 0 : 1; sc = Math.min(sc || 99, ok); } if (sc < bs) { bs = sc; best = { p, tx, tz }; } }
+    const { p, tx, tz } = best, nx = -tz, nz = tx; slide.x = p[0]; slide.z = p[1];
+    const geo = rockGeo(1, .35, 5), mat = new THREE.MeshStandardNodeMaterial({ color: 0x77706a, roughness: 1, flatShading: true, emissive: 0x201c18 }), n = 34, im = new THREE.InstancedMesh(geo, mat, n), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e1 = new THREE.Euler(), V = new THREE.Vector3(), Sc = new THREE.Vector3(), R0 = rng(321);
+    for (let i = 0; i < n; i++) { const lat = (i / (n - 1) * 2 - 1) * 32; if (Math.abs(lat) < 5) { Sc.set(0, 0, 0); m4.compose(V.set(0, -50, 0), q, Sc); im.setMatrixAt(i, m4); slide.rocks.push(null); continue; } const x = p[0] + nx * lat, z = p[1] + nz * lat, s = 1.6 + R0() * 2.4; e1.set(R0() * 3, R0() * 6, R0() * 3); q.setFromEuler(e1); m4.compose(V.set(x, heightAt(x, z) + s * .3, z), q, Sc.set(s * 1.2, s * .8, s)); im.setMatrixAt(i, m4); slide.rocks.push([x, z, s]); }
+    im.frustumCulled = false; scene.add(im);
+    for (const sgn of [-1, 1]) { const c = [p[0] + nx * 18.5 * sgn, p[1] + nz * 18.5 * sgn]; addSolid(c[0], c[1], 13.6, 3, Math.atan2(nx * sgn, nz * sgn) * 0 + Math.atan2(tx, tz)); }
+    const gapZone = { x: p[0], z: p[1], r: 6.5, dps: 6, kind: 'ash', slow: true }; zones.push(gapZone); addPuffs(gapZone, 0x7a7068, 10);
+    toast('Landslide! The road is blocked.', 'Erdrutsch! Die Straße ist blockiert.', 6000); boom(1, 140); S.shake = 2.2;
+  };
+  const inZone = (x, z) => zones.find(q => Math.hypot(x - q.x, z - q.z) < q.r);
+  const zoneTick = (dt, t) => {
+    for (const s of puffs) { const u = s.userData, a = t * .3 + u.ph; s.position.set(u.z0.x + Math.cos(a) * u.rr, heightAt(u.z0.x, u.z0.z) + 1.2 + (Math.sin(t + u.ph) * .5 + .5) * 2.6, u.z0.z + Math.sin(a * 1.3) * u.rr); s.scale.setScalar(4.2 + Math.sin(t * .8 + u.ph) * 1.2); }
+    if (S.dead || S.inHeli || S.cine) return;
+    const px = player.mode === 'walk' ? player.x : car.st.x, pz = player.mode === 'walk' ? player.z : car.st.z, zn = inZone(px, pz);
+    if (zn) { const prot = car.meSeat >= 0 ? .25 : 1, mk = has('mask') ? .45 : 1; damage(dt * zn.dps * prot * mk, zn.kind); if (zn.slow && car.meSeat === 0 && car.st.v > 6) car.st.v = 6; if (!S.msgSeen.has('zonewarn' + zn.kind)) { S.msgSeen.add('zonewarn' + zn.kind); toast(zn.kind === 'gas' ? 'Sulphur gas! Get out of the yellow cloud.' : 'Ash field! Go through quickly or go around.', zn.kind === 'gas' ? 'Schwefelgas! Raus aus der gelben Wolke.' : 'Ascheschleier! Schnell durch oder außen herum.', 4000); } }
+  };
+  // Karakia: 5 Sekunden gehalten
+  const KAR = { t0: 0, on: false };
+  const karakiaStart = () => { if (KAR.on || S.respect) return; KAR.on = true; KAR.t0 = performance.now(); };
+  const karakiaStop = () => { KAR.on = false; };
+  ctxA.addEventListener('pointerdown', () => { if (ctxActionA && ctxActionA.hold) karakiaStart(); }); addEventListener('pointerup', karakiaStop); addEventListener('pointercancel', karakiaStop);
+  addEventListener('keydown', (e) => { if (e.code === 'KeyE' && !e.repeat && ctxActionA && ctxActionA.hold) karakiaStart(); }); addEventListener('keyup', (e) => { if (e.code === 'KeyE') karakiaStop(); });
+  const karakiaTick = () => { if (!KAR.on) return; const p = (performance.now() - KAR.t0) / 5000; if (!ctxActionA || !ctxActionA.hold) { KAR.on = false; return; } ctxA.textContent = `Karakia ... ${Math.min(100, Math.round(p * 100))}%`; if (p >= 1) { KAR.on = false; S.respect = true; filmStart('karakia'); } };
+
+  // ---------- Film: Kamerafahrten mit Letterbox und Untertiteln ----------
+  const bars = [el('div', 'barT'), el('div', 'barB')]; const fade = el('div', 'fadeF'); const skipF = el('div', 'skipF'); const subF = el('div', 'subF');
+  { const st = document.createElement('style'); st.textContent = '#barT,#barB{position:fixed;left:0;right:0;height:0;background:#000;z-index:11;pointer-events:none;transition:height .8s}#barT{top:0}#barB{bottom:0}#fadeF{position:fixed;inset:0;background:#000;z-index:12;opacity:0;pointer-events:none}#skipF{position:fixed;right:14px;top:max(14px,env(safe-area-inset-top));z-index:13;padding:8px 16px;border-radius:999px;background:#0008;border:1px solid #fff6;color:#fff;font-size:14px;display:none;cursor:pointer}#subF{position:fixed;left:50%;transform:translateX(-50%);bottom:14%;z-index:13;width:min(92vw,640px);text-align:center;color:#fff;font-size:19px;line-height:1.35;text-shadow:0 2px 8px #000;pointer-events:none}'; document.head.appendChild(st); }
+  skipF.textContent = 'Skip'; for (const e of [skipF]) e.addEventListener('pointerdown', ev => ev.stopPropagation());
+  const camQ = new THREE.Quaternion(), lm = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0), ve = new THREE.Vector3(), vt = new THREE.Vector3();
+  const ease = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t;
+  const VOICE = { mount: ['NGĀURUHOE', .42, .78], kiwi: ['KIWI', .95, .88], tui: ['TŪĪ', 1.6, 1.18], falcon: ['KĀREAREA', .72, 1.12], base: ['RANGER BASE', .72, 1.05] };
+  const gnd = (x, z, h = 0) => heightAt(x, z) + h;
+  const SCENES = {
+    wake: { dur: 8.5, cam(t) { const P = SCENES.wake.o, e = ease(0, 8.5, t); return { pos: [P.x, gnd(P.x, P.z, .35 + e * 1.3), P.z], look: [mix(P.x, CRASH.x, ease(1, 8, t)), mix(gnd(P.x, P.z, 40), gnd(CRASH.x, CRASH.z, 3), ease(1, 8, t)), mix(P.z, CRASH.z, ease(1, 8, t))] }; }, fadeIn: 2.4, lines: [[.9, 'mount', 'I have slept a thousand winters. You flew over me without asking, and now you lie in my plain.', 'Ich habe tausend Winter geschlafen. Ihr seid ohne zu fragen über mich geflogen, und nun liegt ihr in meiner Ebene.'], [5.4, 'mount', 'Listen, small ones. I will not hide what I am.', 'Hört zu, ihr Kleinen. Ich werde nicht verbergen, was ich bin.']] },
+    mountain: { dur: 12, cam(t) { const P = SCENES.mountain.o, e = ease(0, 12, t), ng = info.places.ngauruhoe; return { pos: [P.x - 4 * e, gnd(P.x, P.z, 1.7 + 24 * e), P.z + 6 * e], look: [mix(CRASH.x, ng.x, ease(0, 5, t)), mix(gnd(CRASH.x, CRASH.z, 3), gnd(ng.x, ng.z, 40), ease(0, 5, t)), mix(CRASH.z, ng.z, ease(0, 5, t))] }; }, lines: [[.6, 'mount', 'Ngātoroirangi, the priest, called my fire from far away, so that his people would not freeze.', 'Der Priester Ngātoroirangi rief mein Feuer aus der Ferne, damit sein Volk nicht fror.'], [5.6, 'mount', 'I am that fire. I am also the cold you feel tonight when I breathe out.', 'Ich bin dieses Feuer. Ich bin auch die Kälte, die ihr heute spürt, wenn ich ausatme.'], [9.4, 'mount', 'Go west by the road my watchers built. Then see if you deserve to leave.', 'Geht nach Westen auf der Straße meiner Wächter. Dann seht, ob ihr es verdient, zu gehen.']] },
+    karakia: { dur: 8, cam(t) { const o = SCENES.karakia.o, a = 1.2 + ease(0, 8, t) * 1.5, r = 9 - ease(0, 8, t) * 3; const bl = info.blueLake; return { pos: [o.x + Math.cos(a) * r, gnd(o.x, o.z, 2.2 + ease(0, 8, t) * 3), o.z + Math.sin(a) * r], look: [mix(o.x, bl.x, ease(2, 8, t)), mix(gnd(o.x, o.z, 1), bl.y || 715, ease(2, 8, t)), mix(o.z, bl.z, ease(2, 8, t))] }; }, lines: [[.8, 'mount', 'You asked. That is more than most do. The mirror water remembers kindness.', 'Ihr habt gefragt. Das ist mehr, als die meisten tun. Das Spiegelwasser erinnert sich an Freundlichkeit.'], [4.6, 'tui', 'Oh! Oh! They said please! Take the ear, quickly, take the ear!', 'Oh! Oh! Sie haben gebeten! Nehmt das Ohr, schnell, nehmt das Ohr!']] },
+    emerald: { dur: 8, cam(t) { const o = SCENES.emerald.o, e = ease(0, 8, t); return { pos: [o.x - 26 + e * 14, gnd(o.x, o.z, 14 - e * 8), o.z + 20 - e * 8], look: [o.x, gnd(o.x, o.z, 2), o.z] }; }, lines: [[.7, 'mount', 'The Emerald Lakes. My breath turns the water green, and it will burn you.', 'Die Emerald Lakes. Mein Atem färbt das Wasser grün, und es verbrennt euch.'], [4.6, 'kiwi', 'Kiwi here. Sulphur sleeps low. Walk between the yellow clouds, never through.', 'Hier der Kiwi. Der Schwefel schläft tief. Geht zwischen den gelben Wolken, nie hindurch.']] },
+    falls: { dur: 9, cam(t) { const f = info.falls, e = ease(0, 9, t); return { pos: [f.pool.x - 70 + e * 28, gnd(f.pool.x - 60, f.pool.z + 25, 9 - e * 4), f.pool.z + 32 - e * 10], look: [f.x, gnd(f.x, f.z, 8), f.z] }; }, lines: [[.8, 'tui', 'The forest is calm here. The mountain can hardly hear us under these trees.', 'Der Wald ist hier ruhig. Der Berg hört uns unter diesen Bäumen kaum.'], [4.8, 'mount', 'Taranaki fled west from Tongariro, and the water still falls where he passed. Hurry, small ones.', 'Taranaki floh nach Westen vor Tongariro, und das Wasser fällt noch dort, wo er vorbeikam. Beeilt euch, ihr Kleinen.']] },
+  };
+  const filmStart = (name, o) => {
+    const sc = SCENES[name]; if (!sc || S.cine || S.dead) return false; sc.o = o || { x: player.x, z: player.z };
+    S.cine = { name, t: 0, sc, mode: player.mode, lineI: -1 }; player.freeze = true; player.mode = 'cine'; for (const b of bars) b.style.height = '11%'; skipF.style.display = 'block'; subF.innerHTML = ''; if (sc.fadeIn) { fade.style.transition = 'none'; fade.style.opacity = 1; setTimeout(() => { fade.style.transition = `opacity ${sc.fadeIn}s`; fade.style.opacity = 0; }, 60); }
+    S.msgSeen.add('film:' + name); return true;
+  };
+  const filmEnd = () => { if (!S.cine) return; const c = S.cine; S.cine = null; player.freeze = false; player.mode = 'walk'; player.view = null; player.camQuat = null; for (const b of bars) b.style.height = 0; skipF.style.display = 'none'; subF.innerHTML = ''; speechSynthesis.cancel && speechSynthesis.cancel(); };
+  skipF.onclick = filmEnd;
+  const filmTick = (dt) => {
+    const c = S.cine; if (!c) return; c.t += dt; const cm = c.sc.cam(c.t); ve.set(...cm.pos); vt.set(...cm.look); lm.lookAt(ve, vt, UP); camQ.setFromRotationMatrix(lm);
+    const sh = c.name === 'wake' ? .02 * (1 - ease(0, 8, c.t)) : 0; player.view = { x: cm.pos[0] + (Math.random() - .5) * sh, y: cm.pos[1], z: cm.pos[2] }; player.camQuat = camQ.clone();
+    let li = -1; for (let i = 0; i < c.sc.lines.length; i++) if (c.t >= c.sc.lines[i][0]) li = i;
+    if (li !== c.lineI) { c.lineI = li; const L = li >= 0 ? c.sc.lines[li] : null; if (L) { const v = VOICE[L[1]]; subF.innerHTML = `<div style="font-size:12px;letter-spacing:.14em;color:#f0a860;margin-bottom:2px">${v[0]}</div>${L[2]}<div style="font-size:14px;opacity:.7;margin-top:2px">${L[3]}</div>`; speak(L[2], v[1], v[2]); } else subF.innerHTML = ''; }
+    if (c.t >= c.sc.dur) filmEnd();
   };
 
   // ---------- Erzählung: Regie über die 15 Minuten ----------
   const Q = []; let qBusy = 0;
   const enqueue = (key, who, en, de) => { if (S.msgSeen.has('s:' + key)) return; S.msgSeen.add('s:' + key); Q.push({ who, en, de }); };
   const crackle = () => { blip(1900, .07, 'square', .04); setTimeout(() => blip(1200, .06, 'square', .03), 90); boom(.12, 3500); };
-  const playQ = () => { if (!Q.length || performance.now() < qBusy) return; const m = Q.shift(); const base = m.who === 'base'; if (base) crackle();
-    const el = document.createElement('div'); el.className = 'tmsg'; el.innerHTML = `<small style="color:#f0a860;opacity:1;letter-spacing:.12em;margin-bottom:2px">${base ? 'RANGER BASE' : 'KUIA HINE'}</small>` + m.en + `<small>${m.de}</small>`; gtoast.appendChild(el); while (gtoast.children.length > 3) gtoast.firstChild.remove(); setTimeout(() => el.remove(), 3000 + m.en.length * 70);
-    setTimeout(() => speak(m.en, base ? .72 : 1, base ? 1.05 : .93), base ? 450 : 0); qBusy = performance.now() + 2200 + m.en.length * 70; };
+  const playQ = () => { if (S.cine || !Q.length || performance.now() < qBusy) return; const m = Q.shift(); const base = m.who === 'base', v = VOICE[m.who] || VOICE.mount; if (base) crackle();
+    const el = document.createElement('div'); el.className = 'tmsg'; el.innerHTML = `<small style="color:#f0a860;opacity:1;letter-spacing:.12em;margin-bottom:2px">${v[0]}</small>` + m.en + `<small>${m.de}</small>`; gtoast.appendChild(el); while (gtoast.children.length > 3) gtoast.firstChild.remove(); setTimeout(() => el.remove(), 3000 + m.en.length * 70);
+    setTimeout(() => speak(m.en, v[1], v[2]), base ? 450 : 0); qBusy = performance.now() + 2200 + m.en.length * 70; };
   const inHut = () => { const dx = player.x - HUT.x, dz = player.z - HUT.z, c = Math.cos(HUT.yaw), s = Math.sin(HUT.yaw), lx = dx * c - dz * s, lz = dx * s + dz * c; return Math.abs(lx) < 4.8 && Math.abs(lz) < 3.8; };
   const partsFound = () => ['antenna', 'mic', 'accu'].filter(id => has(id) || GS().used.includes(id)).length;
   const objective = () => {
@@ -336,46 +405,56 @@ export function createGame(ctx) {
     if (!RADIO_PARTS.every(id => has(id))) return ['Bring the radio and its battery to the car', 'Funkgerät und Batterie zum Auto bringen'];
     return ['Build the radio next to the car', 'Funk am Auto zusammenbauen'];
   };
-  const ITEM_STORY = {
-    key: ['A small brass key, and suddenly the world had a road.', 'Ein kleiner Messingschlüssel, und plötzlich hatte die Welt eine Straße.'],
-    fuel: ['The smell of petrol: the smell of leaving.', 'Der Geruch von Benzin: der Geruch des Aufbruchs.'],
-    medkit: ['Bandages and hope in a white box. Someone in this hut had thought of you before you ever came.', 'Verbände und Hoffnung in einer weißen Kiste. Jemand hatte an euch gedacht, lange bevor ihr kamt.'],
-    backpack: ['An old backpack, its straps worn smooth by other journeys.', 'Ein alter Rucksack, die Riemen glatt gescheuert von anderen Reisen.'],
-    drone: ['A small machine with four eyes. From above, the world would look small and kind.', 'Eine kleine Maschine mit vier Augen. Von oben würde die Welt klein und freundlich aussehen.'],
-    water: ['Cold water: the first kindness of the evening.', 'Kaltes Wasser: die erste Freundlichkeit des Abends.'],
-    mask: ['The masks were thin as paper, but breath is breath.', 'Die Masken waren dünn wie Papier, aber Atem ist Atem.'],
-  };
   const director = (dt) => {
-    const g = GS(), e = elapsed(); if (g.phase !== 'play' || S.dead) { if (g.phase === 'play' && S.dead) { enqueue('died', 'narr', 'We do not forget the ones who fall on a mountain. You are a breath of wind now, and you can still show the others the way.', 'Wer auf einem Berg fällt, wird nicht vergessen. Du bist jetzt ein Hauch Wind und kannst den anderen noch den Weg zeigen.'); } playQ(); return; }
-    if (e > 1.5) enqueue('start', 'narr', 'When the dust settled the world went quiet. Four of you stood in front of the wreck, ears ringing, and the old DOC hut was still standing at the edge of the plain. Fifteen minutes is all the mountain gave you.', 'Als sich der Staub legte, wurde die Welt still. Ihr standet zu viert vor dem Wrack, die Ohren klingelten, und die alte DOC-Hütte stand noch am Rand der Ebene. Fünfzehn Minuten ließ der Berg euch.');
-    if (e > 22) enqueue('legend', 'narr', 'The old people say that Ngātoroirangi, the priest who first climbed these mountains, called for fire to save his people from the cold. They say the fire never left. Tonight it was awake.', 'Die Alten erzählen, dass Ngātoroirangi, der Priester, der diese Berge als Erster bestieg, das Feuer rief, um sein Volk vor der Kälte zu retten. Das Feuer ging nie fort. Heute Nacht war es wach.');
-    if (inHut()) enqueue('hut', 'narr', 'Inside the hut it smelled of wood smoke and old coffee. On the wall hung a faded photo of a ranger with a kiwi, and under it somebody had written: look after the land and it will look after you.', 'In der Hütte roch es nach Holzrauch und altem Kaffee. An der Wand hing ein verblasstes Foto eines Rangers mit einem Kiwi, darunter stand: Sorge für das Land, und es sorgt für dich.');
-    if (e > 60 && !inHut() && !has('key') && !g.carOn) enqueue('nudge', 'narr', 'You will not find a road while you stand around, but the hut door is open.', 'Eine Straße findet man nicht im Stehen, aber die Hüttentür steht offen.');
-    for (const id of Object.keys(ITEM_STORY)) if (has(id) || g.used.includes(id)) enqueue('i' + id, 'narr', ITEM_STORY[id][0], ITEM_STORY[id][1]);
-    if (has('map')) enqueue('map', 'narr', 'The map showed three yellow question marks along one long road: the Blue Lake, the Emerald Lakes, and the Taranaki Falls, always westward.', 'Die Karte zeigte drei gelbe Fragezeichen entlang einer langen Straße: den Blue Lake, die Emerald Lakes und die Taranaki-Fälle, immer nach Westen.');
-    if (has('radio')) enqueue('radio', 'base', 'Ranger Base to survivors. We hear fragments. Fix your radio with an antenna, a microphone and a battery pack from three places along the road. Call before thirteen minutes. Over.', 'Ranger-Basis an die Überlebenden. Repariert das Funkgerät mit Antenne, Mikrofon und Akku von drei Orten entlang der Straße. Ruft vor Minute dreizehn. Ende.');
-    if (g.carOn) enqueue('car', 'narr', 'The engine coughed, then roared, and all at once the dead plain had a heartbeat.', 'Der Motor hustete, dann brüllte er, und auf einmal hatte die tote Ebene einen Herzschlag.');
-    if (g.carOn && car.st.v > 8) enqueue('drive', 'narr', 'The dust rose behind you like a pale tail. In the mirror, the mountain was smoking.', 'Der Staub stieg hinter euch auf wie ein heller Schweif. Im Spiegel rauchte der Berg.');
-    if (drone.on) enqueue('drone', 'narr', 'From up there the plain looked small and kind. For a few minutes the little machine was the safest place on earth.', 'Von dort oben wirkte die Ebene klein und freundlich. Für ein paar Minuten war die kleine Maschine der sicherste Ort der Welt.');
-    if (life.critters.some(c => c.type === 'kiwi' && near(c.pos[0], c.pos[1], 40))) enqueue('kiwi', 'narr', 'Something small ran across the track: a kiwi, out long before dusk, as if even the birds were running from the mountain.', 'Etwas Kleines huschte über den Weg: ein Kiwi, lange vor der Dämmerung unterwegs, als flöhen selbst die Vögel vor dem Berg.');
-    for (const [st, id, en, de] of [['bl', 'mic', 'The Blue Lake, Te Wai Whakaata, the mirror water. It is tapu, sacred, and even now it lay perfectly still. Take the microphone and leave quietly.', 'Der Blue Lake, Te Wai Whakaata, das Spiegelwasser. Er ist tapu, heilig, und lag selbst jetzt vollkommen still. Nehmt das Mikrofon und geht leise.'], ['em', 'antenna', 'The Emerald Lakes. Their colours come from minerals washed out of the mountain, and the water is acid, so keep your hands out of it. The antenna lay on the old viewing platform.', 'Die Emerald Lakes. Ihre Farben stammen von Mineralien aus dem Berg, und das Wasser ist sauer, also keine Hände hinein. Die Antenne lag auf der alten Aussichtsplattform.'], ['wf', 'accu', 'The Taranaki Falls carry the name of the mountain Taranaki, who, the story says, quarrelled with Tongariro and fled west. Here the stream falls over an old lava flow, and the battery pack waited in the hut by the car park.', 'Die Taranaki-Fälle tragen den Namen des Berges Taranaki, der sich nach der Sage mit Tongariro stritt und nach Westen floh. Hier stürzt der Bach über einen alten Lavastrom, und der Akku wartete in der Hütte am Parkplatz.']]) { const [x, z] = stationPos[st](); if (near(x, z, 55) && !has(id)) enqueue('st' + st, 'narr', en, de); }
-    if (near(info.falls.x - 140, info.falls.z + 90, 90)) enqueue('tui', 'narr', 'In the beech trees a tūī sang two songs at once, as if to tell you that the forest was not afraid.', 'In den Südbuchen sang ein Tūī zwei Lieder zugleich, als wollte er sagen, dass der Wald keine Angst hatte.');
-    for (const [id, name] of [['mic', 'Microphone'], ['antenna', 'Antenna'], ['accu', 'Battery pack']]) if (has(id)) enqueue('got' + id, 'narr', `${name} found. ${partsFound()} of 3 radio parts collected.`, `${name} gefunden. ${partsFound()} von 3 Funkteilen gesammelt.`);
-    if (RADIO_PARTS.every(id => has(id)) && !g.heli) enqueue('allparts', 'narr', 'Every piece was in your hands now. All that was left was to bring them back to the car and to believe that somebody was listening.', 'Jedes Teil war jetzt in euren Händen. Nun musstet ihr sie zum Auto bringen und daran glauben, dass jemand zuhört.');
-    if (e > 180) enqueue('e3', 'narr', 'Grey ash fell like snow that had forgotten how to be cold.', 'Grauer Ascheregen fiel wie Schnee, der vergessen hatte, kalt zu sein.');
-    if (e > 300 && !g.carOn) enqueue('hint1', 'narr', 'Hint: the car key sits on the shelf at the back of the hut, and the fuel can stands by the door.', 'Tipp: Der Autoschlüssel liegt im Regal an der Rückwand der Hütte, der Kanister steht an der Tür.');
-    if (e > 360) enqueue('e6', 'narr', 'The mountain threw its first stone. You watched a red circle open in the dust, and you ran.', 'Der Berg warf seinen ersten Stein. Ein roter Kreis öffnete sich im Staub, und ihr rannten los.');
-    if (e > 420) enqueue('e7', 'narr', 'Seven minutes gone. The mountain did not hurry, but it did not wait either.', 'Sieben Minuten vorbei. Der Berg hetzte nicht, aber er wartete auch nicht.');
-    if (e > 540) enqueue('e9', 'narr', 'The air grew thick. Every breath tasted of old matches.', 'Die Luft wurde dick. Jeder Atemzug schmeckte nach alten Streichhölzern.');
-    if (e > 600 && !g.heli) enqueue('t10', 'base', 'Ranger Base. Five minutes left before the ash cloud. If you do not call soon, no helicopter can reach you.', 'Ranger-Basis. Noch fünf Minuten bis zur Aschewolke. Ohne Funkspruch kommt kein Hubschrauber.');
-    if (e > 720) enqueue('e12', 'narr', 'Ash began to burn the throat. Masks or speed: those were the only two prayers left.', 'Asche brannte jetzt im Hals. Masken oder Tempo: Das waren die beiden einzigen Gebete, die blieben.');
+    const g = GS(), e = elapsed(), walking = player.mode === 'walk';
+    if (g.phase !== 'play') { playQ(); return; }
+    if (S.dead) { enqueue('died', 'mount', 'One of you has become ash. I am sorry. I am what I am.', 'Einer von euch ist zu Asche geworden. Es tut mir leid. Ich bin, was ich bin.'); playQ(); return; }
+    if (S.cine) return;
+    const ng = !S.rude;   // Tiere sprechen nur, wenn ihr höflich wart
+    // ---- Filmszenen ----
+    if (!S.msgSeen.has('film:wake') && walking && e > .4) { filmStart('wake', { x: player.x, z: player.z }); return; }
+    if (!S.msgSeen.has('film:mountain') && S.msgSeen.has('film:wake') && walking && e > 22 && Math.hypot(player.x - CRASH.x, player.z - CRASH.z) < 120) { filmStart('mountain', { x: player.x, z: player.z }); return; }
+    { const em = stationPos.em(); if (!S.msgSeen.has('film:emerald') && walking && near(em[0], em[1], 60)) { filmStart('emerald', { x: em[0], z: em[1] }); return; } }
+    if (!S.msgSeen.has('film:falls') && walking && near(info.falls.pool.x, info.falls.pool.z, 120)) { filmStart('falls', {}); return; }
+    // ---- Erdrutsch ----
+    if (e > 570 && !slide.done) triggerSlide();
+    // ---- Hinweise und Gegenstände ----
+    if (e > 35 && !has('key') && !g.carOn && ng) enqueue('tuihint', 'tui', 'Psst! The hut! Brass shiny thing on the shelf at the back, quick quick!', 'Psst! Die Hütte! Ein glänzendes Messingding im Regal hinten, schnell!');
+    if (inHut()) enqueue('hut', 'mount', 'That hut was built by people who listen to me. Take what they left. They will not need it tonight.', 'Die Hütte bauten Menschen, die mir zuhören. Nehmt, was sie ließen. Sie brauchen es heute Nacht nicht.');
+    if (has('key')) enqueue('ikey', 'tui', 'Brass! The car key! Yes yes yes!', 'Messing! Der Autoschlüssel! Ja ja ja!');
+    if (has('fuel') || g.used.includes('fuel')) enqueue('ifuel', 'mount', 'Petrol. Old sunlight from dead plants. Strange to burn the past to escape me.', 'Benzin. Altes Sonnenlicht toter Pflanzen. Seltsam, die Vergangenheit zu verbrennen, um mir zu entkommen.');
+    if (has('drone') || g.used.includes('drone')) enqueue('idrone', 'falcon', 'Your little flyer? Ha. The sky is mine. Fly low and stay out of my way.', 'Euer kleiner Flieger? Ha. Der Himmel gehört mir. Fliegt tief und kommt mir nicht in die Quere.');
+    if (has('map')) enqueue('map', 'mount', 'The map shows the service road of my watchers: three sites that listen to me. Tonight I broke their ears.', 'Die Karte zeigt die Wartungsstraße meiner Wächter: drei Stationen, die mich belauschen. Heute Nacht habe ich ihre Ohren zerbrochen.');
+    if (has('radio')) enqueue('radio', 'base', 'Ranger Base, Tama here. Your radio is dead. Repair it from the watch line: microphone at the listening post by the Blue Lake, antenna on the mast at the Emerald Lakes, battery from the solar bank in the Falls hut. Call before thirteen minutes. Over.', 'Ranger-Basis, hier Tama. Euer Funk ist tot. Repariert ihn aus der Messkette: Mikrofon aus der Lauschstation am Blue Lake, Antenne vom Funkmast an den Emerald Lakes, Akku aus der Solarbank der Hütte am Wasserfall. Ruft vor Minute dreizehn. Ende.');
+    if (g.carOn) enqueue('car', 'mount', 'An engine. How loud you are. East first, to the still water. Then always west, away from me.', 'Ein Motor. Wie laut ihr seid. Erst nach Osten zum stillen Wasser. Dann immer nach Westen, weg von mir.');
+    if (g.carOn && car.st.v > 8) enqueue('drive', 'falcon', 'I see you from above. Stay on the road. I will tell you when a rock comes.', 'Ich sehe euch von oben. Bleibt auf der Straße. Ich sage euch, wenn ein Stein kommt.');
+    // ---- Blue Lake ----
+    { const [x, z] = stationPos.bl(); if (near(x, z, 90) && !has('mic')) enqueue('stbl', 'mount', 'The Blue Lake, Te Wai Whakaata, the mirror water. It is tapu, sacred. Ask before you take.', 'Der Blue Lake, Te Wai Whakaata, das Spiegelwasser. Er ist tapu, heilig. Fragt, bevor ihr nehmt.'); }
+    if (S.rude) enqueue('rude', 'mount', 'You took without asking. The lake remembers, and so do I.', 'Ihr habt genommen, ohne zu fragen. Der See erinnert sich, und ich auch.');
+    // ---- Emerald Lakes ----
+    { const [x, z] = stationPos.em(); if (near(x, z, 40) && !has('antenna') && ng) enqueue('kiwi1', 'kiwi', 'Between the clouds, not through. I will count your steps.', 'Zwischen den Wolken, nicht hindurch. Ich zähle eure Schritte.'); }
+    // ---- Teile ----
+    for (const [id, name] of [['mic', 'Microphone'], ['antenna', 'Antenna'], ['accu', 'Battery bank']]) if (has(id)) enqueue('got' + id, 'mount', `${name} taken. ${partsFound()} of 3 pieces of my watchers' ears gathered.`, `${name} genommen. ${partsFound()} von 3 Ohren meiner Wächter gesammelt.`);
+    if (RADIO_PARTS.every(id => has(id)) && !g.heli) enqueue('allparts', 'mount', 'You carry my watchers\' ears and eyes. Now make them speak.', 'Ihr tragt die Ohren und Augen meiner Wächter. Nun lasst sie sprechen.');
+    // ---- Zeitverlauf ----
+    if (e > 180) enqueue('e3', 'mount', 'I breathe out. Grey snow falls, and it is not cold.', 'Ich atme aus. Grauer Schnee fällt, und er ist nicht kalt.');
+    if (e > 300 && !g.carOn) enqueue('hint1', 'tui', 'Key on the shelf at the back, fuel can by the door! Hurry!', 'Schlüssel im Regal hinten, Kanister an der Tür! Beeilt euch!');
+    if (e > 345 && S.bombs.length) enqueue('b1', 'falcon', 'Red circle! There! Run, run!', 'Roter Kreis! Da! Lauft, lauft!');
+    if (e > 360) enqueue('e6', 'mount', 'My first stone. Do you hear how it sings as it falls?', 'Mein erster Stein. Hört ihr, wie er singt, wenn er fällt?');
+    if (e > 420) enqueue('e7', 'mount', 'Seven minutes. I am patient, but I am not slow.', 'Sieben Minuten. Ich bin geduldig, aber nicht langsam.');
+    if (slide.done) enqueue('slide', 'falcon', 'Rock fall! The road is closed. Short through the ash, or long around: you choose!', 'Steinschlag! Die Straße ist zu. Kurz durch die Asche oder lang außen herum: ihr entscheidet!');
+    if (e > 540) enqueue('e9', 'mount', 'The air grows thick. Every breath tastes of old matches.', 'Die Luft wird dick. Jeder Atemzug schmeckt nach alten Streichhölzern.');
+    if (e > 600 && !g.heli) enqueue('t10', 'base', 'Ranger Base. Five minutes left before the ash cloud. Without your call no helicopter can reach you.', 'Ranger-Basis. Noch fünf Minuten bis zur Aschewolke. Ohne euren Funkspruch kann kein Hubschrauber zu euch.');
+    if (near(info.falls.x - 140, info.falls.z + 90, 90) && ng) enqueue('tui2', 'tui', 'Beech trees! Tūī loves beech trees! Almost safe here, almost!', 'Südbuchen! Der Tūī liebt Südbuchen! Fast sicher hier, fast!');
+    if (e > 720) enqueue('e12', 'mount', 'Ash burns the throat now. Masks or speed: those are the only prayers left.', 'Asche brennt jetzt im Hals. Masken oder Tempo: Das sind die letzten Gebete.');
     if (e > 720 && !g.heli) enqueue('t12', 'base', 'One minute to send the call. After thirteen minutes it is too late.', 'Noch eine Minute für den Funkspruch. Nach Minute dreizehn ist es zu spät.');
-    if (e > 840) enqueue('e14', 'narr', 'The sky turned the colour of embers, and far away something enormous began to move.', 'Der Himmel nahm die Farbe von Glut an, und weit weg begann sich etwas Gewaltiges zu bewegen.');
-    if (g.heli) enqueue('called', 'base', 'Mayday received. Helicopter is airborne, twenty seconds out. Go to the green circle and stay together.', 'Mayday empfangen. Hubschrauber ist unterwegs, zwanzig Sekunden. Geht zum grünen Kreis und bleibt zusammen.');
-    if (g.heli) enqueue('called2', 'narr', 'Twenty seconds. You had never known how long twenty seconds could be.', 'Zwanzig Sekunden. Ihr hattet nie gewusst, wie lang zwanzig Sekunden sein können.');
+    if (e > 840) enqueue('e14', 'mount', 'The sky is the colour of embers. Something very large is moving toward you.', 'Der Himmel hat die Farbe von Glut. Etwas sehr Großes bewegt sich auf euch zu.');
+    if (e > 870) enqueue('wave', 'falcon', 'The cloud! It is here! Fly! I mean run!', 'Die Wolke! Sie ist da! Fliegt! Ich meine: lauft!');
+    // ---- Hubschrauber ----
+    if (g.heli) enqueue('called', 'base', 'Mayday received! Helicopter airborne, twenty seconds out. Go to the green circle and stay together.', 'Mayday empfangen! Hubschrauber ist unterwegs, zwanzig Sekunden. Geht zum grünen Kreis und bleibt zusammen.');
     { const hs = heliState(); if (hs && hs.landed) enqueue('landed', 'base', 'Helicopter landing! Everyone board now!', 'Hubschrauber landet! Alle sofort einsteigen!'); }
-    if (S.inHeli) enqueue('onboard', 'narr', 'The ground fell away. Below, the hut, the car and the old road shrank into a story.', 'Der Boden fiel fort. Unten schrumpften Hütte, Auto und die alte Straße zu einer Geschichte.');
-    if (g.dead.length > (S.dead ? 1 : 0)) enqueue('otherdead', 'narr', 'One of you did not make it this far. The others walked on, quieter than before.', 'Einer von euch hat es nicht so weit geschafft. Die anderen gingen leiser weiter.');
+    if (S.inHeli) enqueue('onboard', 'mount', 'Go. Remember who spoke to you tonight.', 'Geht. Erinnert euch, wer heute Nacht zu euch sprach.');
+    if (g.dead.length > (S.dead ? 1 : 0)) enqueue('otherdead', 'mount', 'One of you did not make it this far. The others walk quieter now.', 'Einer von euch hat es nicht so weit geschafft. Die anderen gehen jetzt leiser.');
     playQ();
   };
 
@@ -408,12 +487,13 @@ export function createGame(ctx) {
       if (S.inHeli && heli.visible) { player.view = { x: hx + Math.sin(heli.rotation.y) * -3, y: hy + 3, z: hz + Math.cos(heli.rotation.y) * -3 }; player.x = hx; player.z = hz; }
     } else { lzRing.visible = lzBeam.visible = false; heli.visible = false; }
     if (g.phase === 'win' || g.phase === 'lose') showEnd(g);
-    phase(dt); director(dt);
+    filmTick(dt); karakiaTick(); zoneTick(dt, t); phase(dt); director(dt);
+    if (S.shake > 0) { S.shake = Math.max(0, S.shake - dt); if (player.mode === 'walk') player.camY = (player.camY || player.y) + (Math.random() - .5) * Math.min(.18, S.shake * .1); }
     // HUD
     hudT -= dt; if (hudT <= 0) { hudT = .2; const l = Math.ceil(left()), m = Math.floor(l / 60), s = String(l % 60).padStart(2, '0'); clock.innerHTML = `${m}:${s}<small>${GS().heli ? (heliState() && heliState().landed ? 'HELICOPTER HERE' : 'HELI ARRIVES ' + Math.max(0, Math.ceil((GS().heli.arrive - gnow()) / 1000)) + ' s') : 'TIME LEFT'}</small>`; const ob = objective(); clock.innerHTML += `<div style="font:600 13px system-ui;margin-top:3px;text-shadow:0 2px 6px #000;white-space:nowrap">${ob[0]}<small style="opacity:.65">${ob[1]}</small></div>`; clock.style.color = l < 120 ? '#ff6a50' : '#fff'; hpbar.firstChild.style.width = Math.max(0, S.hp) + '%'; invbtn.textContent = `Inventory ${sizeUsed()}/${cap()}`; drawMini(); updateCtx(); refresh2(); }
   };
   const refresh2 = () => { const sh = S.started ? '' : 'none'; clock.style.display = hpbar.style.display = invbtn.style.display = mini.style.display = sh; };
-  const api = { S, upd, car, drone, life, toast, A: { drone: () => useItem('drone'), carToggle: () => car.toggle() }, G: GS, setStarted(v) {
+  const api = { S, upd, filmStart, filmEnd, triggerSlide, KAR, zones, car, drone, life, toast, A: { drone: () => useItem('drone'), carToggle: () => car.toggle() }, G: GS, setStarted(v) {
     S.started = v; if (!v) return; refresh(); refresh2(); } };
   return api;
 }
