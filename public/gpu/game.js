@@ -240,14 +240,16 @@ export function createGame(ctx) {
     if (drone.on) ctxActionA = { t: drone.landing ? 'Landing ...' : 'Land the drone', f: () => drone.land() };
     else if (TM.on) ctxActionA = { t: 'PULL!', f: tmgHit };
     else if (best === 'mic') ctxActionA = player.underwater ? { t: 'Free the hydrophone cable', f: tmgStart } : { t: 'The hydrophone lies below. Dive!', f: () => toast('Swim out, look down and dive. Breathe at the surface.', 'Schwimm hinaus, schau nach unten und tauche. Atme an der Oberfläche.') };
-    else if (best === 'antenna') ctxActionA = { t: 'Climb the mast', f: () => { const m = mastPos(); filmStart('mast', { x: m[0], z: m[1] }); } };
+    else if (best === 'antenna') ctxActionA = coop() && !spotterOver() ? { t: 'Need a spotter: a teammate flies the drone over the mast', f: () => toast('One of you climbs, the other flies the drone over the mast and calls the gas.', 'Einer klettert, der andere fliegt die Drohne über den Mast und sagt das Gas an.') } : coop() && mastGasOn() ? { t: 'Gas! Wait for the cloud to thin', f: () => toast('Wait until your spotter says the mast is clear.', 'Warte, bis dein Beobachter sagt, dass der Mast frei ist.') } : { t: 'Climb the mast', f: () => { const m = mastPos(); filmStart('mast', { x: m[0], z: m[1] }); } };
+    else if (best === 'accu' && coop()) ctxActionA = has('torch') ? { t: 'Two people must hold the two switches together', f: () => toast('Each of you holds one switch post at the same time (red and green).', 'Jeder hält gleichzeitig einen Schalterpfosten (rot und grün).') } : { t: 'Too dark to find the fuse box', f: () => toast('Find a torch near the hut first.', 'Finde zuerst eine Taschenlampe in der Nähe der Hütte.') };
     else if (best === 'accu') ctxActionA = has('torch') ? { t: 'Switch the torch off and look up', f: () => filmStart('glow', { x: player.x, z: player.z }) } : { t: 'Too dark to find the fuse box', f: () => toast('Find a torch near the hut first.', 'Finde zuerst eine Taschenlampe in der Nähe der Hütte.') };
     else if (best) ctxActionA = { t: `Pick up: ${DEF[best].en}`, f: () => send({ a: 'pick', id: best }) };
+    else if (walking && coop() && has('torch') && !has('accu') && (near(...swPos(1), 2.6) || near(...swPos(2), 2.6))) { const k = near(...swPos(1), 2.6) ? 1 : 2; ctxActionA = { t: `Hold switch ${k === 1 ? '(red)' : '(green)'} until your partner holds the other`, sw: k, f: () => { } }; }
     else if (walking && !S.respect && near(lakeGeo.stone[0], lakeGeo.stone[1], 4.5)) ctxActionA = { t: 'Hold: ask the lake (karakia)', hold: true, f: () => { } };
     else if (walking && hs && hs.landed && near(hs.x, hs.z, 12)) ctxActionA = { t: 'Board the helicopter', f: () => { send({ a: 'board' }); } };
     else if (!g.carOn && walking && car.near(player.x, player.z, 6.5)) ctxActionA = g.inv.includes('key') && g.inv.includes('fuel') ? { t: 'Fill up and start the car', f: () => send({ a: 'startcar' }) } : { t: 'Car: needs key + fuel', f: () => toast('The car needs the key (wreck) and fuel (hut).', 'Das Auto braucht den Schlüssel (Wrack) und Benzin (Hütte).') };
     else if (g.carOn && (car.meSeat >= 0 || (walking && car.near(player.x, player.z, 6.5)))) ctxActionA = { t: car.meSeat >= 0 ? 'Get out' : 'Get in', f: () => { const r = car.toggle(); if (r === 'far') toast('Too far from the car.', 'Zu weit vom Auto.'); } };
-    if (!g.heli && g.carOn && car.near(player.x, player.z, 12) && RADIO_PARTS.every(id => g.inv.includes(id)) && walking) ctxActionB = { t: 'Build radio and call for help', f: () => buildRadio() };
+    if (!g.heli && g.carOn && car.near(player.x, player.z, 12) && RADIO_PARTS.every(id => g.inv.includes(id)) && walking) { const far = coop() ? peers().filter(o => Math.hypot(o.x - car.st.x, o.z - car.st.z) > 14).length : 0; ctxActionB = far ? { t: `Everyone must be at the car (${far} still missing)`, f: () => toast('The whole team has to stand at the car to build the radio.', 'Das ganze Team muss am Auto stehen, um das Funkgerät zu bauen.') } : { t: 'Build radio and call for help', f: () => buildRadio() }; }
     ctxA.style.display = ctxActionA ? 'block' : 'none'; if (ctxActionA) ctxA.textContent = ctxActionA.t; ctxB.style.display = ctxActionB ? 'block' : 'none'; if (ctxActionB) ctxB.textContent = ctxActionB.t;
   };
   ctxA.onclick = () => ctxActionA && ctxActionA.f(); ctxB.onclick = () => ctxActionB && ctxActionB.f();
@@ -349,7 +351,7 @@ export function createGame(ctx) {
   };
   const inZone = (x, z) => zones.find(q => q.on !== false && Math.hypot(x - q.x, z - q.z) < q.r);
   const zoneTick = (dt, t) => {
-    zones.forEach((q, i) => { if (q.kind === 'gas') q.on = Math.sin(t * .5 + i * 1.9) > -.15; });
+    zones.forEach((q, i) => { if (q.kind === 'gas') q.on = Math.sin(gnow() / 1000 * .5 + i * 1.9) > -.15; });
     for (const s of puffs) { const u = s.userData, a = t * .3 + u.ph; s.position.set(u.z0.x + Math.cos(a) * u.rr, heightAt(u.z0.x, u.z0.z) + 1.2 + (Math.sin(t + u.ph) * .5 + .5) * 2.6, u.z0.z + Math.sin(a * 1.3) * u.rr); s.scale.setScalar(4.2 + Math.sin(t * .8 + u.ph) * 1.2); s.material.opacity = u.z0.on === false ? .05 : .38; }
     if (S.dead || S.inHeli || S.cine) return;
     const px = player.mode === 'walk' ? player.x : car.st.x, pz = player.mode === 'walk' ? player.z : car.st.z, zn = inZone(px, pz);
@@ -462,7 +464,9 @@ export function createGame(ctx) {
     faunaTick(t); const walking = player.mode === 'walk' && !S.dead && GS().phase === 'play';
     // Luft
     const uw = walking && player.underwater; S.airMax = has('scuba') ? 60 : 14;
-    if (uw) { S.air -= dt; if (S.air <= 0) { S.air = 0; damage(dt * 16, 'drown'); } if (!S.msgSeen.has('dive1')) { S.msgSeen.add('dive1'); toast(has('scuba') ? 'Dive kit on. 60 seconds of air.' : 'No dive kit: only 14 seconds of air!', has('scuba') ? 'Tauchausrüstung an. 60 Sekunden Luft.' : 'Ohne Tauchausrüstung: nur 14 Sekunden Luft!', 5000); } if (S.air < 7 && !S.msgSeen.has('airlow' + Math.floor(t / 20))) { S.msgSeen.add('airlow' + Math.floor(t / 20)); toast('Air running low. Swim up!', 'Luft wird knapp. Auftauchen!', 2500); } }
+    if (uw && !dive.on) { dive.on = true; if (coop()) net.send({ t: 'ev', k: 'dive', d: { on: 1 } }); } else if (!uw && dive.on) dive.on = false;
+    const watch = !coop() || peerNear(lakeGeo.dry[0], lakeGeo.dry[1], 12); S.watch = watch;
+    if (uw) { S.air -= dt * (watch ? 1 : S.airMax / 14); if (!watch && !S.msgSeen.has('nowatch' + Math.floor(t / 15))) { S.msgSeen.add('nowatch' + Math.floor(t / 15)); toast('Nobody holds your air line! A teammate must stand at the shore stone.', 'Niemand hält deine Luftleine! Ein Teammitglied muss am Ufer-Stein stehen.', 3500); } if (S.air <= 0) { S.air = 0; damage(dt * 16, 'drown'); } if (!S.msgSeen.has('dive1')) { S.msgSeen.add('dive1'); toast(has('scuba') ? 'Dive kit on. 60 seconds of air.' : 'No dive kit: only 14 seconds of air!', has('scuba') ? 'Tauchausrüstung an. 60 Sekunden Luft.' : 'Ohne Tauchausrüstung: nur 14 Sekunden Luft!', 5000); } if (S.air < 7 && !S.msgSeen.has('airlow' + Math.floor(t / 20))) { S.msgSeen.add('airlow' + Math.floor(t / 20)); toast('Air running low. Swim up!', 'Luft wird knapp. Auftauchen!', 2500); } }
     else S.air = Math.min(S.airMax, S.air + dt * 14);
     const show = uw || S.air < S.airMax - .3; airbar.style.display = airlbl.style.display = show ? 'block' : 'none'; airbar.firstChild.style.width = Math.max(0, S.air / S.airMax * 100) + '%';
     // Zeitgefühl: Fauna-Entdeckung, Aal-Angriff
@@ -506,6 +510,52 @@ export function createGame(ctx) {
     navSvg.style.transform = `rotate(${Math.atan2(dx * -fz + dz * fx, dx * fx + dz * fz)}rad)`; navEl.style.display = 'flex'; navB.textContent = gl.label; navS.textContent = `${gl.de} · ${Math.round(Math.hypot(dx, dz))} m`;
   };
   const _nv = new THREE.Vector3();
+  // ---------- Teamwork: ab zwei Spielern braucht man sich gegenseitig, allein geht alles solo ----------
+  const coop = () => online() && (net.roster || []).length >= 2;
+  const peers = () => [...net.others.values()].filter(o => o.seen);
+  const peerNear = (x, z, r) => peers().some(o => Math.hypot(o.x - x, o.z - z) < r);
+  const gasOn = (i, ms) => Math.sin(ms / 1000 * .5 + i * 1.9) > -.15;
+  const mastGasOn = () => gasOn(3, gnow());   // die Zone neben dem Mast (Index 3)
+  const gasCountdown = () => { const on = mastGasOn(); for (let s = .25; s < 20; s += .25) if (gasOn(3, gnow() + s * 1000) !== on) return { on, s: Math.ceil(s) }; return { on, s: 20 }; };
+  const spotterOver = () => { const m = mastPos(); return peers().some(o => o.dr && Math.hypot(o.dr[0] - m[0], o.dr[2] - m[1]) < 75); };
+  const sw = { seen: [0, 0, 0], my: 0, sendT: 0 };
+  const swPos = (k) => { const w = stationPos.wf(); return [w[0] + (k === 1 ? -3.2 : 3.2), w[1] + 2.6]; };
+  { // Schalterpfosten am Wasserfall-Haus
+    for (const k of [1, 2]) { const [x, z] = swPos(k), g = new THREE.Group(); g.position.set(x, heightAt(x, z), z); g.add(mesh(new THREE.BoxGeometry(.25, 1.3, .25), M(0x6a6a70, { metalness: .5 }), 0, .65, 0)); g.add(mesh(new THREE.BoxGeometry(.4, .3, .15), M(k === 1 ? 0xe04030 : 0x30c060, { emissive: k === 1 ? 0x601008 : 0x084020 }), 0, 1.35, .05)); scene.add(g); }
+  }
+  addEventListener('keydown', (e) => { if (e.code === 'KeyE' && !e.repeat && ctxActionA && ctxActionA.sw) sw.my = ctxActionA.sw; }); addEventListener('keyup', (e) => { if (e.code === 'KeyE') sw.my = 0; });
+  ctxA.addEventListener('pointerdown', () => { if (ctxActionA && ctxActionA.sw) sw.my = ctxActionA.sw; }); addEventListener('pointerup', () => { sw.my = 0; }); addEventListener('pointercancel', () => { sw.my = 0; });
+  const dive = { on: false };
+  const spotEl = el('div', 'spot'); { const st = document.createElement('style'); st.textContent = '#spot{position:fixed;left:50%;transform:translateX(-50%);top:150px;z-index:6;padding:6px 16px;border-radius:999px;background:#0a0d14cc;border:1px solid #ffffff44;color:#fff;font:600 14px system-ui;display:none;pointer-events:none}#pingbtn{position:fixed;left:12px;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 56px);z-index:6;padding:9px 16px;border-radius:999px;background:#10141cdd;border:1px solid #ffffff66;color:#fff;font-size:14px;cursor:pointer;display:none}'; document.head.appendChild(st); }
+  const pingBtn = el('div', 'pingbtn'); pingBtn.textContent = 'Ping (Q)';
+  const pings = [];
+  const addPing = (x, z, name, color) => {
+    const sp = new THREE.Sprite(new THREE.SpriteNodeMaterial({ map: haloTex, color: new THREE.Color(color || '#4ad8ff'), transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, opacity: .9, fog: false })); sp.renderOrder = 18; sp.scale.setScalar(7); const l = lbl(name + ': here!'); l.position.y = 2.2; sp.add(l); l.scale.set(.4, .1, 1); l.position.set(0, .35, 0); scene.add(sp); pings.push({ sp, x, z, t: 12 }); blip(880, .25, 'sine', .07); toast(`${name} pings a place.`, `${name} markiert einen Ort.`, 2500);
+  };
+  const doPing = () => { if (!S.started || S.dead) return; const f = camera.getWorldDirection(new THREE.Vector3()), fl = Math.hypot(f.x, f.z) || 1, x = player.x + f.x / fl * 18, z = player.z + f.z / fl * 18; addPing(x, z, nameOf(net.id), (net.roster.find(p => p.id === net.id) || {}).color); net.send({ t: 'ev', k: 'ping', d: { x: Math.round(x), z: Math.round(z) } }); };
+  pingBtn.onclick = doPing; addEventListener('keydown', (e) => { if (e.code === 'KeyQ' && !e.repeat) doPing(); });
+  net.onEv = (m) => {
+    const who = nameOf(m.from), col = (net.roster.find(p => p.id === m.from) || {}).color;
+    if (m.k === 'ping' && m.d) addPing(+m.d.x || 0, +m.d.z || 0, who, col);
+    else if (m.k === 'sw' && m.d) sw.seen[m.d.k | 0] = performance.now();
+    else if (m.k === 'dive') { if (m.d && m.d.on) { toast(`${who} is diving! Stand at the stone on the shore and hold the air line.`, `${who} taucht! Stell dich an den Stein am Ufer und halte die Luftleine.`, 6000); } }
+  };
+  const coopTick = (dt, t) => {
+    const walking = player.mode === 'walk' && !S.dead && GS().phase === 'play', c = coop();
+    pingBtn.style.display = S.started && c ? 'block' : 'none';
+    for (let i = pings.length - 1; i >= 0; i--) { const p = pings[i]; p.t -= dt; p.sp.position.set(p.x, heightAt(p.x, p.z) + 3 + Math.sin(t * 3) * .4, p.z); p.sp.material.opacity = Math.min(.9, p.t / 2); if (p.t <= 0) { scene.remove(p.sp); pings.splice(i, 1); } }
+    // Auto: ohne Beifahrer nur 70 % Tempo
+    if (c && walking && elapsed() > 25) enqueue('coopintro', 'base', 'Several of you? Good. Every station needs two pairs of hands: a diver and an air-line holder, a climber and a drone spotter, two switches at the falls. Ping a place with Q.', 'Ihr seid mehrere? Gut. Jede Station braucht zwei Paar Hände: Taucher und Luftleinen-Halter, Kletterer und Drohnen-Beobachter, zwei Schalter am Wasserfall. Mit Q markiert ihr einen Ort.');
+    car.cap = c && car.occupied() < 2 ? .7 : 1;
+    if (c && car.meSeat === 0 && car.occupied() < 2) enqueue('navhint', 'base', 'Driver: take a passenger. With a navigator calling the road you can drive at full speed.', 'Fahrer: nimm einen Beifahrer mit. Mit einem Navigator, der die Straße ansagt, fährst du volle Geschwindigkeit.');
+    // Drohnenpilot bekommt die Gaswelle am Mast angezeigt
+    const m = mastPos(); let sp = '';
+    if (c && drone.on && Math.hypot(drone.x - m[0], drone.z - m[1]) < 90) { const gc = gasCountdown(); sp = gc.on ? `GAS at the mast, ${gc.s} s left` : `Mast clear, gas returns in ${gc.s} s`; }
+    spotEl.textContent = sp; spotEl.style.display = sp ? 'block' : 'none';
+    // Schalter am Wasserfall: zwei Spieler gleichzeitig
+    if (walking && sw.my) { const [x, z] = swPos(sw.my); if (!near(x, z, 3.2)) sw.my = 0; else { sw.sendT -= dt; sw.seen[sw.my] = performance.now(); if (sw.sendT <= 0) { sw.sendT = .35; net.send({ t: 'ev', k: 'sw', d: { k: sw.my } }); } } }
+    if (c && walking && has('torch') && !has('accu')) { const n = performance.now(); if (n - sw.seen[1] < 900 && n - sw.seen[2] < 900 && (near(...swPos(1), 5) || near(...swPos(2), 5))) { sw.seen = [0, 0, 0]; sw.my = 0; filmStart('glow', { x: player.x, z: player.z }); } }
+  };
   // ---------- Kapitelkarten, Namen, weitere Filmszenen ----------
   { const st = document.createElement('style'); st.textContent = '#chap{position:fixed;left:0;right:0;top:26%;z-index:9;text-align:center;color:#fff;pointer-events:none;opacity:0;transition:opacity 1.2s;text-shadow:0 2px 14px #000}#chap small{display:block;letter-spacing:.4em;font-size:13px;color:#f0a860;margin-bottom:8px}#chap b{display:block;font:650 clamp(26px,6vw,46px)/1.1 system-ui;letter-spacing:.04em}#chap span{display:block;margin-top:8px;font-size:15px;opacity:.75}'; document.head.appendChild(st); }
   const chapEl = el('div', 'chap'); let chapT = 0;
@@ -645,7 +695,7 @@ export function createGame(ctx) {
       if (S.inHeli && heli.visible) { player.view = { x: hx + Math.sin(heli.rotation.y) * -3, y: hy + 3, z: hz + Math.cos(heli.rotation.y) * -3 }; player.x = hx; player.z = hz; }
     } else { lzRing.visible = lzBeam.visible = false; heli.visible = false; }
     if (g.phase === 'win' || g.phase === 'lose') showEnd(g);
-    filmTick(dt); karakiaTick(); zoneTick(dt, t); advTick(dt, t); navTick(); phase(dt); director(dt);
+    filmTick(dt); karakiaTick(); zoneTick(dt, t); advTick(dt, t); coopTick(dt, t); navTick(); phase(dt); director(dt);
     if (S.shake > 0) { S.shake = Math.max(0, S.shake - dt); if (player.mode === 'walk') player.camY = (player.camY || player.y) + (Math.random() - .5) * Math.min(.18, S.shake * .1); }
     // HUD
     hudT -= dt; if (hudT <= 0) { hudT = .2; const l = Math.ceil(left()), m = Math.floor(l / 60), s = String(l % 60).padStart(2, '0'); clock.innerHTML = `${m}:${s}<small>${GS().heli ? (heliState() && heliState().landed ? 'HELICOPTER HERE' : 'HELI ARRIVES ' + Math.max(0, Math.ceil((GS().heli.arrive - gnow()) / 1000)) + ' s') : 'TIME LEFT'}</small>`; const ob = objective(); clock.innerHTML += `<div style="font:600 13px system-ui;margin-top:3px;text-shadow:0 2px 6px #000;white-space:nowrap">${ob[0]}<small style="opacity:.65">${ob[1]}</small></div>`; clock.style.color = l < 120 ? '#ff6a50' : '#fff'; hpbar.firstChild.style.width = Math.max(0, S.hp) + '%'; invbtn.textContent = `Inventory ${sizeUsed()}/${cap()}`; drawMini(); updateCtx(); refresh2(); }

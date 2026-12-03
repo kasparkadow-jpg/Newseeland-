@@ -25,10 +25,11 @@ export function createCar(ctx) {
   g.frustumCulled = false; scene.add(g);
 
   const st = { x: net.car.x, z: net.car.z, yaw: net.car.yaw, v: 0, y: 0, pitch: 0, roll: 0, init: false };
-  let turboT = 0, lights = false, sendT = 0, wheelRot = 0, local = { driver: false, pass: false };
+  let capK = 1, turboT = 0, lights = false, sendT = 0, wheelRot = 0, local = { driver: false, pass: false };
   const SEATS = [[-.45, 1.45, -.15], [.45, 1.45, -.15], [-.45, 1.45, 1.0], [.45, 1.45, 1.0]];
   const online = () => net.ws && net.ws.readyState === 1 && net.id >= 0;
   const api = {
+    set cap(v) { capK = v; },
     st, mesh: g, get lights() { return lights; },
     near(x, z, r = 6.5) { return Math.hypot(st.x - x, st.z - z) < r; },
     get driverId() { return online() ? net.car.driver : (local.driver ? 0 : -1); },
@@ -64,7 +65,7 @@ export function createCar(ctx) {
       let thr = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) - joy.dy, steer = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + joy.dx;
       thr = Math.max(-1, Math.min(1, thr)); steer = Math.max(-1, Math.min(1, steer));
       if (turboT > 0) turboT -= dt;
-      const turbo = turboT > 0, vmax = turbo ? 34 : 21;
+      const turbo = turboT > 0, vmax = (turbo ? 34 : 21) * capK;
       if (thr > 0) st.v += thr * (turbo ? 20 : 12) * dt; else if (thr < 0) st.v += thr * (st.v > 0 ? 15 : 5) * dt;
       st.v -= st.v * .3 * dt; if (Math.abs(thr) < .05) st.v *= 1 - 1.4 * dt;
       st.v = Math.max(-5, Math.min(vmax, st.v));
