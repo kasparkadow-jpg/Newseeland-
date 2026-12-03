@@ -12,7 +12,27 @@ canvas{display:block;width:100vw;height:100vh;touch-action:none}
 #start p{margin:4px 0;opacity:.8}
 #bar{width:min(260px,60vw);height:4px;border-radius:2px;background:#ffffff22;margin:18px auto 0;overflow:hidden}#bar i{display:block;height:100%;width:0;background:#f0a860;transition:width .3s}
 #name{display:block;margin:20px auto 0;padding:10px 16px;border-radius:999px;border:1px solid #ffffff55;background:#0007;color:#fff;font:inherit;text-align:center;width:min(240px,60vw);-webkit-user-select:text;user-select:text}
-#go{display:inline-block;margin-top:18px;padding:13px 28px;border-radius:999px;background:#f0a860;color:#2a1408;font-weight:650;visibility:hidden;cursor:pointer}
+#start{background:radial-gradient(ellipse at 50% 0%,#4a2a3a,#140f1c 60%,#07080d)}
+.lb{max-width:640px;width:100%}
+.vol{width:min(420px,86vw);height:auto;display:block;margin:0 auto -6px;filter:drop-shadow(0 0 24px #f0a86044)}
+.kia{letter-spacing:.32em;opacity:.7;font-size:13px;margin:6px 0 2px}
+.sub{font-size:clamp(18px,4vw,24px);color:#f0a860;letter-spacing:.06em;margin-top:0!important}
+.tag{max-width:480px;margin:10px auto!important;font-size:15px;opacity:.78!important}
+#lobby{display:none;margin-top:14px}
+#slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:16px auto 0;max-width:600px}
+.card{border:1px solid #ffffff33;border-radius:14px;padding:10px 8px;background:#0006;font-size:14px;min-height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;transition:border-color .3s,background .3s}
+.card i{width:12px;height:12px;border-radius:50%;display:block}
+.card b{font-weight:650;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card span{font-size:12px;opacity:.7}
+.card.on{border-color:#4ade80aa;background:#0f2a1a99}.card.on span{color:#7ff0a8;opacity:1}
+.card.empty{opacity:.35;border-style:dashed}
+.btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+#go,#launch{margin-top:0!important;visibility:visible!important;display:inline-block;padding:13px 26px;border-radius:999px;font-weight:650;cursor:pointer}
+#go{background:#f0a860;color:#2a1408}#go.rdy{background:#2a3a2f;color:#9ff0b8;border:1px solid #4ade80aa}
+#launch{display:none;background:#4ade80;color:#06210f}
+#lobbyhint{font-size:13px;opacity:.65;margin-top:10px}
+.foot{margin-top:20px!important;font-size:12px;opacity:.45!important}.foot a{color:inherit}
+.cred{opacity:.3!important;font-size:10px;max-width:520px;margin:6px auto!important}
 .ui{position:fixed;z-index:3}
 #qual{top:max(12px,env(safe-area-inset-top));right:12px;padding:10px 16px;min-height:44px;border-radius:999px;border:1px solid #ffffff55;background:#0007;color:#fff;font:inherit;font-size:15px}
 #roster{left:12px;top:max(14px,env(safe-area-inset-top));font-size:13px;line-height:1.5;text-shadow:0 1px 3px #000;pointer-events:none;opacity:.92}
@@ -33,15 +53,20 @@ if(!navigator.gpu&&!/[?&]gpu=1/.test(location.search)&&!/[?&]test=1/.test(locati
 </script>
 <script type="importmap">{"imports":{"three":"/vendor/three/three.webgpu.js","three/webgpu":"/vendor/three/three.webgpu.js","three/tsl":"/vendor/three/three.tsl.js","three/addons/":"/vendor/three/addons/"}}</script>
 </head><body>
-<div id="start"><div>
-<svg width="76" height="76" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 92C20 92 12 62 24 42C36 22 66 22 74 42C82 62 62 74 52 62C44 52 54 44 58 50" stroke="#f0a860" stroke-width="7" fill="none" stroke-linecap="round"/></svg>
-<p style="letter-spacing:.35em;opacity:.7;font-size:15px;margin:6px 0 2px">KIA ORA</p>
-<h1>Tongariro</h1><p>Ranger Track · Der älteste Nationalpark Neuseelands</p>
-<p style="opacity:.55;font-size:14px">Am schönsten mit Kopfhörern</p>
-<p style="opacity:.4;font-size:11px;max-width:520px;margin:4px auto">Modelle: Poly Haven (CC0). Tree Fern 1 von b_nealie, Realistic HD Cabbage Tree von PlantCatalog, Low Poly Forest Tree Pack von 99.Miles (alle CC BY 4.0, Sketchfab).</p>
-<p id="status" style="opacity:.6">Wird aufgebaut …</p><div id="bar"><i></i></div>
-<select id="spot" style="margin:0 0 8px;padding:8px;border-radius:8px;font:inherit"><option value="lakes">Start: Emerald Lakes</option><option value="falls">Start: Taranaki Falls (Wasserfall)</option></select><br><input id="name" placeholder="Dein Name (optional)" maxlength="16" autocomplete="off"><b id="go">Eintreten</b>
-<p style="margin-top:22px;font-size:12px;opacity:.45"><a href="/classic.html" style="color:inherit">Probleme? Klassische Version starten</a></p>
+<div id="start"><div class="lb">
+<svg class="vol" viewBox="0 0 400 150" aria-hidden="true"><defs><linearGradient id="vg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6a3a4a"/><stop offset="1" stop-color="#1a1220"/></linearGradient></defs><path d="M0 150L70 96l40 14 60-52 22-4 18-26 12 22 20-4 56 56 36-18 66 62z" fill="url(#vg)"/><path d="M190 28c-6-14 4-20 2-28 10 8 14 18 8 28" stroke="none" fill="#f0a860"><animate attributeName="opacity" values=".9;.4;.9" dur="2.4s" repeatCount="indefinite"/></path><circle cx="196" cy="30" r="3" fill="#ffd9a0"/></svg>
+<p class="kia">KIA ORA · NGĀURUHOE ERWACHT</p>
+<h1>Tongariro</h1><p class="sub">Die letzten 15 Minuten</p>
+<p class="tag">Ihr seid abgestürzt. Der Berg bebt. Repariert das Funkgerät, rettet euch gemeinsam in den Hubschrauber, und zwar alle.</p>
+<div id="bar"><i></i></div><p id="status">Wird aufgebaut …</p>
+<div id="lobby">
+<input id="name" placeholder="Dein Name" maxlength="16" autocomplete="off">
+<div id="slots"></div>
+<div class="btns"><b id="go">Bereit</b><b id="launch">Alle gemeinsam starten</b></div>
+<p id="lobbyhint"></p>
+</div>
+<p class="foot">Am schönsten mit Kopfhörern · bis zu 4 Spieler · <a href="/classic.html">Probleme? Klassische Version</a></p>
+<p class="cred">Modelle: Poly Haven (CC0). Tree Fern 1 von b_nealie, Realistic HD Cabbage Tree von PlantCatalog, Low Poly Forest Tree Pack von 99.Miles (alle CC BY 4.0, Sketchfab).</p>
 </div></div>
 <button id="qual" class="ui">Qualität</button>
 <div id="roster" class="ui"></div><div id="place" class="ui"></div>

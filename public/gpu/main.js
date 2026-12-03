@@ -99,7 +99,9 @@ async function boot() {
   const sound = new Sound(); player.onStep = (run) => sound.step(run);
   let spawnDone = false;
   const net = new Net(scene, () => player, null);
+  let renderLobby = () => { }, loaded = false;
   net.onRoster = () => {
+    renderLobby();
     if (net.full) $('roster').textContent = 'Server voll (4/4) – Einzelspieler';
     else if (!net.ws || net.ws.readyState !== 1) $('roster').textContent = location.protocol === 'file:' ? '' : 'Verbinde …';
     else $('roster').innerHTML = net.roster.map(p => `<span style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:${p.color}"></span> ${p.name.replace(/[<>&]/g, '')}${p.id === net.id ? ' (du)' : ''}`).join('<br>');
@@ -197,7 +199,7 @@ async function boot() {
   setBar(.72, 'Pflanzen werden gepflanzt …');
   terrain.update(camera.position);
   for (let k = 0; k < 40; k++) { camera.position.set(player.x, player.y, player.z); flora.update(camera.position, 24); if (k % 8 === 0) { await new Promise(r => setTimeout(r, 0)); setBar(.72 + k / 40 * .2); } }
-  setBar(1); $('status').textContent = '';
+  setBar(1); $('status').textContent = ''; loaded = true; renderLobby();
 
   // ---------- Schleife ----------
   const offscreenRT = params.has('offscreen') ? new THREE.RenderTarget(innerWidth, innerHeight, { type: THREE.UnsignedByteType, depthBuffer: true }) : null;   // nur für Tests ohne Bildschirm
@@ -225,20 +227,38 @@ async function boot() {
     if (!TEST || params.get('loop') !== '0') requestAnimationFrame(frame);
   }
 
-  // ---------- Start ----------
+  // ---------- Start: gemeinsame Lobby, alle starten gleichzeitig ----------
   let started = false;
   const nameIn = $('name'); try { nameIn.value = net.name || ''; } catch (_) { }
   nameIn.addEventListener('click', e => e.stopPropagation()); nameIn.addEventListener('keydown', e => e.stopPropagation());
-  $('go').style.visibility = 'visible';
-  const start = () => {
-    if (started) return; started = true; net.setName(nameIn.value.trim().slice(0, 16)); sound.start();
-    if (params.has('nointro') || params.has('at')) { eruptU.value = 14; team.setStarted(true); } else intro.play();
-    if ($('spot') && $('spot').value === 'falls' && !params.has('at')) { spawnDone = true; player.spawn(-1968 + net.id * 2, 372, -1.2); player.pitch = .08; }
+  const lob = { ready: false, snd: false };
+  const esc = (t) => String(t).replace(/[<>&"]/g, '');
+  const online = () => net.ws && net.ws.readyState === 1 && net.id >= 0;
+  const begin = () => {
+    if (started) return; started = true; net.setName(nameIn.value.trim().slice(0, 16)); if (!lob.snd) { lob.snd = true; sound.start(); }
+    const gp = net.G && net.G.phase, late = gp === 'play';
+    if (params.has('nointro') || params.has('at') || late) { eruptU.value = 14; team.setStarted(true); } else intro.play();
     $('start').style.opacity = 0; setTimeout(() => $('start').remove(), 1400); setTimeout(() => { $('hint').style.opacity = 0; }, 9000);
     try { if (!touch) renderer.domElement.requestPointerLock(); } catch (_) { }
     last = performance.now(); ft = last; fc = 0;
   };
-  $('go').addEventListener('click', start);
+  renderLobby = () => {
+    const box = $('lobby'); if (!box || started || !loaded) return; box.style.display = 'block';
+    const ros = net.roster || [], gp = net.G && net.G.phase, running = gp && gp !== 'wait', on = online();
+    $('slots').innerHTML = [0, 1, 2, 3].map(i => { const p = ros.find(q => q.id === i); return p ? `<div class="card${p.ready ? ' on' : ''}"><i style="background:${p.color}"></i><b>${esc(p.name)}${p.id === net.id ? ' (du)' : ''}</b><span>${p.ready ? 'bereit' : 'macht sich fertig'}</span></div>` : '<div class="card empty"><i style="background:#555"></i><b>frei</b><span>wartet auf Spieler</span></div>'; }).join('');
+    const nReady = ros.filter(p => p.ready).length, all = ros.length > 0 && nReady === ros.length;
+    $('go').textContent = !on ? 'Allein spielen' : running ? 'Mitspielen' : lob.ready ? 'Doch noch nicht' : 'Bereit'; $('go').classList.toggle('rdy', lob.ready && !running);
+    $('launch').style.display = on && !running && all && lob.ready ? 'inline-block' : 'none';
+    $('lobbyhint').textContent = !on ? (net.full ? 'Der Server ist voll, du spielst allein.' : 'Keine Verbindung zum Server.') : running ? 'Die Runde läuft schon, du steigst direkt ein.' : all ? 'Alle sind bereit. Jeder von euch kann die Runde starten, dann geht es bei allen gleichzeitig los.' : `${nReady} von ${ros.length} bereit. Wartet, bis alle drin sind.`;
+  };
+  $('go').addEventListener('click', () => {
+    if (!online() || (net.G && net.G.phase !== 'wait' && net.G.phase)) return begin();
+    lob.ready = !lob.ready; if (lob.ready) { net.setName(nameIn.value.trim().slice(0, 16)); if (!lob.snd) { lob.snd = true; sound.start(); } } net.send({ t: 'ready', v: lob.ready }); renderLobby();
+  });
+  $('launch').addEventListener('click', () => net.send({ t: 'g', a: 'launch' }));
+  { const og = net.onGame; net.onGame = () => { og && og(); if (!started && lob.ready && net.G && net.G.phase === 'intro') begin(); else renderLobby(); }; }
+  nameIn.addEventListener('change', () => { net.setName(nameIn.value.trim().slice(0, 16)); });
+  renderLobby();
   // (keine Schnellreise: das Rennen soll zu Fuß und mit dem Auto gewonnen werden)
   if (TEST && params.has('introtest')) { started = true; intro.play(); $('start').style.display = 'none'; }
   else if (TEST) { started = true; team.setStarted(true); eruptU.value = 14; $('start').style.display = 'none'; }

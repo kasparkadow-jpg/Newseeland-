@@ -17,6 +17,7 @@ const authed = req => !PASSWORD || cookies(req.headers.cookie).rt === TOKEN;
 const PUBLIC = new Set(['/', '/index.html', '/health', '/favicon.ico', '/auth', '/auth/check']);
 const tries = new Map();   // IP -> {n, t}  (einfache Bremse gegen Raten)
 const MAX = 4;
+const INTRO_MS = 26000;   // Flugzeug-Film, danach beginnt die Uhr für alle gleichzeitig
 const TICK_MS = 100;            // 10 Snapshots pro Sekunde
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.bin': 'application/octet-stream', '.ico': 'image/x-icon', '.svg': 'image/svg+xml', '.wasm': 'application/wasm' };
@@ -101,6 +102,7 @@ wss.on('connection', (ws, req) => {
     let m; try { m = JSON.parse(raw); } catch { return; }
     if (m.t === 'hello') { const n = cleanName(m.name); if (n) me.name = n; broadcastRoster(); }
     else if (m.t === 's') me.st = { x: num(m.x), y: num(m.y), z: num(m.z), yaw: num(m.yaw, 10), pitch: num(m.pitch, 3), sw: m.sw ? 1 : 0, mv: num(m.mv, 10), ic: m.ic ? 1 : 0, dr: Array.isArray(m.dr) ? m.dr.slice(0, 3).map(v => num(v)) : null, th: m.th ? 1 : 0 };
+    else if (m.t === 'ready') { me.ready = !!m.v; broadcastRoster(); }
     else if (m.t === 'role') {   // Rolle wählen (jede nur einmal)
       const r = m.r === null ? null : String(m.r);
       if (r !== null && (!ROLES.includes(r) || slots.some((q, i) => q && i !== slot && q.role === r))) return send(ws, { t: 'rolefail' });
@@ -123,7 +125,8 @@ wss.on('connection', (ws, req) => {
     }
     else if (m.t === 'g') {
       const id = String(m.id || '').slice(0, 14), ok = (c) => c && G.phase === 'play';
-      if (m.a === 'start') { if (G.phase === 'wait') { G.phase = 'play'; G.t0 = Date.now(); gcast(); } }
+      if (m.a === 'start') { if (process.env.GAME_DEV && G.phase === 'wait') { G.phase = 'play'; G.t0 = Date.now(); gcast(); } }
+      else if (m.a === 'launch') { if (G.phase === 'wait' && slots.filter(Boolean).every(q => q.ready)) { G.phase = 'intro'; G.goAt = Date.now(); gcast(); } }
       else if (m.a === 'pick' && ok(SIZE[id] != null && !G.inv.includes(id) && !G.used.includes(id))) { const room = capacity() + (id === 'backpack' ? 4 : 0) - usedSlots(); if (SIZE[id] <= room) { G.inv.push(id); delete G.drops[id]; gcast(); } else send(ws, { t: 'gfull' }); }
       else if (m.a === 'drop' && ok(G.inv.includes(id))) { G.inv = G.inv.filter(q => q !== id); if (usedSlots() > capacity()) { G.inv.push(id); return send(ws, { t: 'gfull' }); } G.drops[id] = [num(m.x), num(m.z)]; gcast(); }
       else if (m.a === 'startcar' && ok(!G.carOn && G.inv.includes('key') && G.inv.includes('fuel'))) { G.inv = G.inv.filter(q => q !== 'key' && q !== 'fuel'); G.used.push('key', 'fuel'); G.carOn = true; gcast(); }
@@ -149,7 +152,7 @@ wss.on('connection', (ws, req) => {
 });
 
 function broadcastRoster() {
-  const players = slots.map((s, i) => s && { id: i, name: s.name, color: COLORS[i], role: s.role || null }).filter(Boolean);
+  const players = slots.map((s, i) => s && { id: i, name: s.name, color: COLORS[i], role: s.role || null, ready: !!s.ready }).filter(Boolean);
   for (const s of slots) if (s) send(s.ws, { t: 'roster', players });
 }
 
@@ -163,6 +166,7 @@ setInterval(() => {
 }, TICK_MS);
 
 setInterval(() => {
+  if (G.phase === 'intro' && Date.now() - G.goAt >= INTRO_MS) { G.phase = 'play'; G.t0 = Date.now(); gcast(); }
   if (G.phase !== 'play') return; const now = Date.now();
   if (G.heli && !G.heli.leave && now >= G.heli.arrive) { const al = alive().filter(i => !G.boarded.includes(i)); if ((al.length === 0 && G.boarded.length) || now >= G.heli.arrive + WAIT_BOARD_MS) { G.heli.leave = now; gcast(); } }
   if (G.heli && G.heli.leave && now >= G.heli.leave + 12000) return finish(G.boarded.length ? 'win' : 'lose');

@@ -43,7 +43,7 @@ export function createGame(ctx) {
   const local = { ...G0, local: true };
   const GS = () => net.G || local;
   const gnow = () => Date.now() + (net.G ? net.gOff : 0);
-  const elapsed = () => { const g = GS(); return g.phase === 'wait' ? 0 : (gnow() - g.t0) / 1000; };
+  const elapsed = () => { const g = GS(); return g.phase === 'wait' || g.phase === 'intro' ? 0 : (gnow() - g.t0) / 1000; };
   const left = () => Math.max(0, GAME_S - elapsed());
   const has = (id) => GS().inv.includes(id);
   const send = (o) => { if (online()) net.send({ t: 'g', ...o }); else localApply(o); };
@@ -564,7 +564,7 @@ export function createGame(ctx) {
     const t = now / 1000, g = GS();
     car.update(dt); drone.update(dt, car.near(player.x, player.z, 8) || car.near(drone.x, drone.z, 8)); life.update(dt, t, false, player.view || { x: player.x, y: 0, z: player.z }, null);
     if (!S.started) return;
-    if (!startSent) { if (online()) { startSent = true; net.send({ t: 'g', a: 'start' }); } else if (!net.ws || net.retry > 2) { startSent = true; local.t0 = Date.now(); refresh(); } }
+    if (!startSent) { if (online()) { startSent = true; if (/[?&]test=1/.test(location.search)) net.send({ t: 'g', a: 'start' }); } else if (!net.ws || net.retry > 2) { startSent = true; local.t0 = Date.now(); refresh(); } }
     // Gegenstände animieren
     for (const o of Object.values(itemObjs)) if (o.g.visible) { o.b.rotation.y = Math.sin(t * .6 + o.g.position.x) * .5; o.lb.visible = Math.hypot(o.g.position.x - player.x, o.g.position.z - player.z) < 6; }
     S.waterCd = Math.max(0, S.waterCd - dt);
