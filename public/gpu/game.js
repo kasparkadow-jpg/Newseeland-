@@ -725,12 +725,33 @@ export function createGame(ctx) {
     if (!RADIO_PARTS.every(id => has(id))) return ['Bring the radio and its battery to the car', 'Funkgerät und Batterie zum Auto bringen'];
     return ['Build the radio next to the car', 'Funk am Auto zusammenbauen'];
   };
+  // ---------- Grosses Regelschild nach dem Absturz (nach 40 s ueberspringbar) ----------
+  const SIGN = [
+    ['Oh no! Your plane has crashed because of a volcanic eruption. You are in Tongariro National Park on the North Island of New Zealand.', 'Euer Flugzeug ist wegen eines Vulkanausbruchs abgestürzt. Ihr seid im Tongariro-Nationalpark auf der Nordinsel Neuseelands.'],
+    ['You have 15 minutes. Mount Ngāuruhoe is waking up!', 'Ihr habt 15 Minuten. Der Ngāuruhoe erwacht!'],
+    ['Find the car key and the fuel in the hut. The car only drives when everybody sits inside.', 'Findet Schlüssel und Benzin in der Hütte. Das Auto fährt nur, wenn alle drinsitzen.'],
+    ['Every player has a role: Driver, Diver, Climber, Technician (and an optional Scout). Only you can do your own job.', 'Jeder hat eine Rolle: Fahrer, Taucher, Kletterer, Techniker (und optional Späher). Nur du kannst deine Aufgabe erledigen.'],
+    ['Find three radio parts: microphone (Blue Lake), antenna (Emerald Lakes), battery (Taranaki Falls).', 'Findet drei Funkteile: Mikrofon (Blue Lake), Antenne (Emerald Lakes), Batterie (Taranaki Falls).'],
+    ['Bring all parts to the car and build the radio before 13:00. Then call for help.', 'Bringt alle Teile zum Auto und baut vor 13:00 das Funkgerät. Dann ruft um Hilfe.'],
+    ['Listen to the animals and be polite: ask before you take. Press Q to ping a place for your team.', 'Hört auf die Tiere und seid höflich: erst fragen, dann nehmen. Mit Q markiert ihr einen Ort für das Team.'],
+    ['The helicopter comes 20 seconds after the call. Everybody must get in, or nobody escapes!', 'Der Hubschrauber kommt 20 Sekunden nach dem Funkruf. Alle müssen einsteigen, sonst entkommt niemand!']];
+  { const st = document.createElement('style'); st.textContent = '#signv{position:fixed;inset:0;z-index:14;display:none;align-items:center;justify-content:center;background:#000a;padding:12px}#signb{width:min(94vw,760px);max-height:92vh;overflow:auto;border-radius:18px;padding:18px 22px 16px;background:linear-gradient(#8a5a32,#6d4524);border:6px solid #3d2410;box-shadow:0 10px 40px #000c,inset 0 0 40px #3d241088;color:#fff4e0;font-family:system-ui}#signb h1{margin:0 0 2px;text-align:center;font-size:clamp(22px,5vw,34px);letter-spacing:.08em;color:#ffe2a8;text-shadow:0 2px 0 #3d2410}#signb h2{margin:0 0 10px;text-align:center;font-weight:500;font-size:14px;opacity:.8}#signb ol{margin:0;padding-left:26px}#signb li{margin:0 0 8px;font-size:clamp(14px,2.6vw,18px);line-height:1.3;font-weight:600}#signb li small{display:block;font-weight:400;opacity:.72;font-size:.78em}#signrole{text-align:center;margin:8px 0 0;font-weight:700;color:#ffd27a}#signgo{display:block;margin:12px auto 0;padding:12px 30px;border-radius:999px;background:#3d2410;color:#fff4e0;font-size:17px;font-weight:650;border:2px solid #ffe2a866;cursor:pointer;opacity:.55}#signgo.on{background:#f0a860;color:#2a1408;opacity:1}'; document.head.appendChild(st); }
+  const signV = el('div', 'signv'); signV.innerHTML = '<div id="signb"><h1>SURVIVAL RULES</h1><h2>Game instructions · Spielregeln</h2><ol>' + SIGN.map(r => `<li>${r[0]}<small>${r[1]}</small></li>`).join('') + '</ol><div id="signrole"></div><b id="signgo"></b></div>';
+  const signGo = signV.querySelector('#signgo');
+  const showSign = () => {
+    S.sign = { t0: performance.now() }; player.freeze = true; signV.style.display = 'flex'; signV.querySelector('#signrole').textContent = online() && rolesOf(net.id).length ? 'Your role: ' + roleStr(rolesOf(net.id)) : '';
+    const iv = setInterval(() => { const r = 40 - (performance.now() - S.sign.t0) / 1000; if (r > 0) { signGo.textContent = `Read first … ${Math.ceil(r)} s`; signGo.classList.remove('on'); } else { signGo.textContent = 'Start! · Los geht’s'; signGo.classList.add('on'); } }, 200);
+    S.sign.iv = iv;
+  };
+  signGo.onclick = () => { if (!S.sign || performance.now() - S.sign.t0 < 40000) return; clearInterval(S.sign.iv); S.sign = null; signV.style.display = 'none'; player.freeze = false; };
   const director = (dt) => {
     const g = GS(), e = elapsed(), walking = player.mode === 'walk';
     if (g.phase !== 'play') { playQ(); return; }
     if (S.dead) { enqueue('died', 'mount', 'One of you has become ash. I am sorry. I am what I am.', 'Einer von euch ist zu Asche geworden. Es tut mir leid. Ich bin, was ich bin.'); playQ(); return; }
     if (g.heli && g.heli.leave && S.inHeli && !S.msgSeen.has('film:liftoff') && !S.cine) { filmStart('liftoff', {}); return; }
     if (S.cine) return;
+    if (S.sign) return;
+    if (S.msgSeen.has('film:wake') && !S.msgSeen.has('sign') && walking) { S.msgSeen.add('sign'); showSign(); return; }
     const ng = !S.rude;   // Tiere sprechen nur, wenn ihr höflich wart
     // ---- Filmszenen ----
     if (!S.msgSeen.has('film:wake') && walking && e > .4) { filmStart('wake', { x: player.x, z: player.z }); return; }
