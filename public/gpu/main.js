@@ -28,7 +28,7 @@ const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const TEST = params.has('test') || params.get('loop') === '0';
 const diag = $('diag');
-const say = (t) => { diag.style.display = 'block'; diag.textContent += (typeof t === 'string' ? t : (t && (t.stack || t.message)) || String(t)) + '\n'; console.log(t); };
+const say = window.__say = (t) => { diag.style.display = 'block'; diag.textContent += (typeof t === 'string' ? t : (t && (t.stack || t.message)) || String(t)) + '\n'; console.log(t); };
 addEventListener('error', e => { if (!e.filename && !e.lineno) { console.warn('Script error (ohne Details)', e.message); return; } say('Fehler: ' + e.message + ' (' + (e.filename || '').split('/').pop() + ':' + e.lineno + ')'); });
 addEventListener('unhandledrejection', e => say('Fehler: ' + (e.reason && (e.reason.stack || e.reason.message) || (e.reason && e.reason.type ? 'Ereignis ' + e.reason.type + ' bei ' + ((e.reason.target && (e.reason.target.src || e.reason.target.tagName)) || '?') : e.reason))));
 const touch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;

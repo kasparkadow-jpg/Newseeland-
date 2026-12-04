@@ -787,9 +787,9 @@ export function createGame(ctx) {
   net.onGame = () => { if (S.started && net.G && net.G.phase === 'wait' && !(typeof location === 'undefined')) { toast('The server restarted. Back to the lobby.', 'Der Server wurde neu gestartet. Zurück zur Lobby.', 3000); setTimeout(() => location.reload(), 1500); return; } refresh(); if (!S.msgSeen.has('g')) S.msgSeen.add('g'); const g = GS();  };
   net.onFull = () => toast('Not enough space! Drop something.', 'Kein Platz mehr, lege etwas ab.');
   let hudT = 0, lastSeat = -2, startSent = false;
-  const upd = (dt, now) => {
+  const upd0 = (dt, now) => {
     const t = now / 1000, g = GS();
-    car.update(dt); drone.update(dt, car.near(player.x, player.z, 8) || car.near(drone.x, drone.z, 8)); life.update(dt, t, false, player.view || { x: player.x, y: 0, z: player.z }, null);
+    safe('car', () => car.update(dt)); safe('drone', () => drone.update(dt, car.near(player.x, player.z, 8) || car.near(drone.x, drone.z, 8))); safe('life', () => life.update(dt, t, false, player.view || { x: player.x, y: 0, z: player.z }, null));
     if (!S.started) return;
     if (!startSent) { if (online()) { startSent = true; if (/[?&]test=1/.test(location.search)) net.send({ t: 'g', a: 'start' }); } else if (!net.ws || net.retry > 2) { startSent = true; local.t0 = Date.now(); refresh(); } }
     // Gegenstände animieren
@@ -810,11 +810,16 @@ export function createGame(ctx) {
       if (S.inHeli && heli.visible) { player.view = { x: hx + Math.sin(heli.rotation.y) * -3, y: hy + 3, z: hz + Math.cos(heli.rotation.y) * -3 }; player.x = hx; player.z = hz; }
     } else { lzRing.visible = lzBeam.visible = false; heli.visible = false; }
     if (g.phase === 'win' || g.phase === 'lose') showEnd(g);
-    filmTick(dt); karakiaTick(); zoneTick(dt, t); advTick(dt, t); coopTick(dt, t); navTick(); phase(dt); director(dt);
+    safe('film', () => filmTick(dt)); safe('karakia', karakiaTick); safe('zone', () => zoneTick(dt, t)); safe('adv', () => advTick(dt, t)); safe('coop', () => coopTick(dt, t)); safe('nav', navTick); safe('phase', () => phase(dt)); safe('director', () => director(dt));
     if (S.shake > 0) { S.shake = Math.max(0, S.shake - dt); if (player.mode === 'walk') player.camY = (player.camY || player.y) + (Math.random() - .5) * Math.min(.18, S.shake * .1); }
-    // HUD
+
+  };
+  const safe = (name, f) => { try { f(); } catch (e) { S.errs = S.errs || {}; if (!S.errs[name]) { S.errs[name] = 1; try { window.__say && window.__say('Fehler in ' + name + ': ' + (e && (e.stack || e.message) || e)); } catch (_) { } } } };
+  const hud = (dt) => {
+    if (!S.started) return;
     hudT -= dt; if (hudT <= 0) { hudT = .2; const l = Math.ceil(left()), m = Math.floor(l / 60), s = String(l % 60).padStart(2, '0'); clock.innerHTML = `${m}:${s}<small>${GS().heli ? (heliState() && heliState().landed ? 'HELICOPTER HERE' : 'HELI ARRIVES ' + Math.max(0, Math.ceil((GS().heli.arrive - gnow()) / 1000)) + ' s') : 'TIME LEFT'}</small>`; const ob = objective(); clock.innerHTML += `<div style="font:600 13px system-ui;margin-top:3px;text-shadow:0 2px 6px #000;white-space:nowrap">${ob[0]}<small style="opacity:.65">${ob[1]}</small></div>`; clock.style.color = l < 120 ? '#ff6a50' : '#fff'; hpbar.firstChild.style.width = Math.max(0, S.hp) + '%'; invbtn.textContent = `Inventory ${sizeUsed()}/${cap()}`; drawMini(); updateCtx(); refresh2(); }
   };
+  const upd = (dt, now) => { safe('upd', () => upd0(dt, now)); safe('hud', () => hud(dt)); };
   const refresh2 = () => { const sh = S.started ? '' : 'none'; clock.style.display = hpbar.style.display = invbtn.style.display = mini.style.display = sh; };
   const api = { S, upd, voiceTest, enqueue, Q, dlgTick, lakeGeo, tmgStart, tmgHit, TM, filmStart, filmEnd, triggerSlide, KAR, zones, car, drone, life, toast, A: { drone: () => useItem('drone'), carToggle: () => car.toggle() }, G: GS, setStarted(v) {
     S.started = v; if (!v) return; refresh(); refresh2(); } };
