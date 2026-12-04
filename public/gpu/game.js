@@ -736,21 +736,33 @@ export function createGame(ctx) {
     ['Listen to the animals and be polite: ask before you take. Press Q to ping a place for your team.', 'Hört auf die Tiere und seid höflich: erst fragen, dann nehmen. Mit Q markiert ihr einen Ort für das Team.'],
     ['The helicopter comes 20 seconds after the call. Everybody must get in, or nobody escapes!', 'Der Hubschrauber kommt 20 Sekunden nach dem Funkruf. Alle müssen einsteigen, sonst entkommt niemand!']];
   { const st = document.createElement('style'); st.textContent = '#signv{position:fixed;inset:0;z-index:14;display:none;align-items:center;justify-content:center;background:#000a;padding:12px}#signb{width:min(94vw,760px);max-height:92vh;overflow:auto;border-radius:18px;padding:18px 22px 16px;background:linear-gradient(#8a5a32,#6d4524);border:6px solid #3d2410;box-shadow:0 10px 40px #000c,inset 0 0 40px #3d241088;color:#fff4e0;font-family:system-ui}#signb h1{margin:0 0 2px;text-align:center;font-size:clamp(22px,5vw,34px);letter-spacing:.08em;color:#ffe2a8;text-shadow:0 2px 0 #3d2410}#signb h2{margin:0 0 10px;text-align:center;font-weight:500;font-size:14px;opacity:.8}#signb ol{margin:0;padding-left:26px}#signb li{margin:0 0 8px;font-size:clamp(14px,2.6vw,18px);line-height:1.3;font-weight:600}#signb li small{display:block;font-weight:400;opacity:.72;font-size:.78em}#signrole{text-align:center;margin:8px 0 0;font-weight:700;color:#ffd27a}#signgo{display:block;margin:12px auto 0;padding:12px 30px;border-radius:999px;background:#3d2410;color:#fff4e0;font-size:17px;font-weight:650;border:2px solid #ffe2a866;cursor:pointer;opacity:.55}#signb li{transition:opacity .4s}#signb li.fut{opacity:.28}#signb li.act{color:#fff;text-shadow:0 0 10px #ffd27a}#signgo.on{background:#f0a860;color:#2a1408;opacity:1}'; document.head.appendChild(st); }
-  const signV = el('div', 'signv'); signV.innerHTML = '<div id="signb"><h1>SURVIVAL RULES</h1><h2>Game instructions · Spielregeln</h2><ol>' + SIGN.map(r => `<li>${r[0]}<small>${r[1]}</small></li>`).join('') + '</ol><div id="signrole"></div><b id="signgo"></b></div>';
+  const signV = el('div', 'signv'); signV.innerHTML = '<div id="signb"><h1>SURVIVAL RULES</h1><h2>Game instructions · Spielregeln</h2><ol>' + SIGN.map(r => `<li>${r[0]}<small>${r[1]}</small></li>`).join('') + '</ol><div id="signrole"></div><div id="signhint" style="text-align:center;font-size:12px;opacity:.7;margin-top:6px">Kein Ton? Tippe auf das Schild.</div><b id="signgo"></b></div>';
   const signGo = signV.querySelector('#signgo');
   const SIGN_LEN = SIGN.map(r => r[0].length), SIGN_SUM = SIGN_LEN.reduce((a, b) => a + b, 0);
+  let rulesBuf = null, rulesLoading = false;
+  const loadRules = () => { try { const ac = sound.ac; if (!ac || rulesBuf || rulesLoading) return; rulesLoading = true; fetch('/audio/vo/rules.mp3').then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => ac.decodeAudioData(b, ok, no))).then(buf => { rulesBuf = buf; rulesLoading = false; if (S.sign && !S.sign.at) startRulesAudio(); }).catch(() => { rulesLoading = false; }); } catch (_) { } };
+  const startRulesAudio = () => {
+    const sg = S.sign; if (!sg || sg.at != null) return;
+    try {
+      const ac = sound.ac; if (ac && ac.state === 'suspended') ac.resume();
+      if (ac && rulesBuf) { const src = ac.createBufferSource(); src.buffer = rulesBuf; const g = ac.createGain(); g.gain.value = 1; src.connect(g); g.connect(ac.destination); src.start(); sg.src = src; sg.at = ac.currentTime; sg.dur = rulesBuf.duration; return; }
+      if (ac && !rulesBuf) { loadRules(); return; }
+      const au = new Audio('/audio/vo/rules.mp3'); sg.au = au; const pr = au.play(); pr && pr.catch && pr.catch(() => { }); sg.at = -1;
+    } catch (_) { }
+  };
   const showSign = () => {
     S.sign = { t0: performance.now(), dur: 34.43 }; player.freeze = true; signV.style.display = 'flex'; signV.querySelector('#signrole').textContent = online() && rolesOf(net.id).length ? 'Your role: ' + roleStr(rolesOf(net.id)) : '';
     const lis = [...signV.querySelectorAll('li')];
-    try { const au = new Audio('/audio/vo/rules.mp3'); au.volume = 1; S.sign.au = au; au.addEventListener('loadedmetadata', () => { if (isFinite(au.duration) && au.duration > 5) S.sign.dur = au.duration; }); const pr = au.play(); pr && pr.catch && pr.catch(() => { }); } catch (_) { }
+    startRulesAudio();
     S.sign.iv = setInterval(() => {
-      const sg = S.sign; if (!sg) return; const au = sg.au, playing = au && !au.paused && au.currentTime > 0, ct = playing ? au.currentTime : (performance.now() - sg.t0) / 1000, r = sg.dur - ct;
+      const sg = S.sign; if (!sg) return; const ac = sound.ac, ct = sg.at != null && sg.at >= 0 && ac ? ac.currentTime - sg.at : sg.au && !sg.au.paused && sg.au.currentTime > 0 ? sg.au.currentTime : (performance.now() - sg.t0) / 1000, r = sg.dur - ct;
       let acc = 0, cur = 0; for (let k = 0; k < lis.length; k++) { acc += SIGN_LEN[k] / SIGN_SUM * sg.dur; if (ct < acc) { cur = k; break; } cur = k; }
       lis.forEach((li, k) => { const done = ct >= sg.dur; li.classList.toggle('fut', !done && k > cur); li.classList.toggle('act', !done && k === cur); });
-      if (r > .3 && !(au && au.ended)) { signGo.textContent = `Listen … ${Math.ceil(r)} s`; signGo.classList.remove('on'); sg.ok = false; } else { signGo.textContent = 'Start! · Los geht’s'; signGo.classList.add('on'); sg.ok = true; }
+      if (r > .3) { signGo.textContent = `Listen … ${Math.ceil(r)} s`; signGo.classList.remove('on'); sg.ok = false; } else { signGo.textContent = 'Start! · Los geht’s'; signGo.classList.add('on'); sg.ok = true; }
     }, 150);
   };
-  signGo.onclick = () => { if (!S.sign || !S.sign.ok) return; clearInterval(S.sign.iv); try { S.sign.au && S.sign.au.pause(); } catch (_) { } S.sign = null; signV.style.display = 'none'; player.freeze = false; };
+  signV.addEventListener('pointerdown', () => { if (S.sign && S.sign.at == null) startRulesAudio(); });
+  signGo.onclick = () => { if (!S.sign || !S.sign.ok) return; clearInterval(S.sign.iv); try { S.sign.au && S.sign.au.pause(); S.sign.src && S.sign.src.stop(); } catch (_) { } S.sign = null; signV.style.display = 'none'; player.freeze = false; };
   const director = (dt) => {
     const g = GS(), e = elapsed(), walking = player.mode === 'walk';
     if (g.phase !== 'play') { playQ(); return; }
@@ -758,7 +770,6 @@ export function createGame(ctx) {
     if (g.heli && g.heli.leave && S.inHeli && !S.msgSeen.has('film:liftoff') && !S.cine) { filmStart('liftoff', {}); return; }
     if (S.cine) return;
     if (S.sign) return;
-    if (S.msgSeen.has('film:wake') && !S.msgSeen.has('sign') && walking) { S.msgSeen.add('sign'); showSign(); return; }
     const ng = !S.rude;   // Tiere sprechen nur, wenn ihr höflich wart
     // ---- Filmszenen ----
     if (!S.msgSeen.has('film:wake') && walking && e > .4) { filmStart('wake', { x: player.x, z: player.z }); return; }
@@ -857,11 +868,12 @@ export function createGame(ctx) {
   const safe = (name, f) => { try { f(); } catch (e) { S.errs = S.errs || {}; if (!S.errs[name]) { S.errs[name] = 1; try { window.__say && window.__say('Fehler in ' + name + ': ' + (e && (e.stack || e.message) || e)); } catch (_) { } } } };
   const hud = (dt) => {
     if (!S.started) return;
+    if (GS().phase === 'play' && !S.cine && !S.sign && !S.msgSeen.has('sign') && !S.dead) { S.msgSeen.add('sign'); showSign(); }
     hudT -= dt; if (hudT <= 0) { hudT = .2; const l = Math.ceil(left()), m = Math.floor(l / 60), s = String(l % 60).padStart(2, '0'); clock.innerHTML = `${m}:${s}<small>${GS().heli ? (heliState() && heliState().landed ? 'HELICOPTER HERE' : 'HELI ARRIVES ' + Math.max(0, Math.ceil((GS().heli.arrive - gnow()) / 1000)) + ' s') : 'TIME LEFT'}</small>`; const ob = objective(); clock.innerHTML += `<div style="font:600 13px system-ui;margin-top:3px;text-shadow:0 2px 6px #000;white-space:nowrap">${ob[0]}<small style="opacity:.65">${ob[1]}</small></div>`; { const g = GS(), tm = ['mic', 'antenna', 'accu'].map(id => (has(id) || g.used.includes(id) ? '✔ ' : '· ') + PART_NAME[id][1]).join('   '); if (online() && rolesOf(net.id).length) clock.innerHTML += `<div style="font:600 12px system-ui;margin-top:3px;opacity:.85;text-shadow:0 2px 6px #000;white-space:nowrap">${roleStr(rolesOf(net.id))}</div><div style="font:12px system-ui;opacity:.75;text-shadow:0 2px 6px #000;white-space:nowrap">Team: ${tm}</div>`; } clock.style.color = l < 120 ? '#ff6a50' : '#fff'; hpbar.firstChild.style.width = Math.max(0, S.hp) + '%'; invbtn.textContent = `Inventory ${sizeUsed()}/${cap()}`; drawMini(); updateCtx(); refresh2(); }
   };
   const upd = (dt, now) => { safe('upd', () => upd0(dt, now)); safe('hud', () => hud(dt)); };
   const refresh2 = () => { const sh = S.started ? '' : 'none'; clock.style.display = hpbar.style.display = invbtn.style.display = mini.style.display = sh; };
-  const api = { S, upd, voiceTest, enqueue, Q, dlgTick, lakeGeo, tmgStart, tmgHit, TM, filmStart, filmEnd, triggerSlide, KAR, zones, car, drone, life, toast, A: { drone: () => useItem('drone'), carToggle: () => car.toggle() }, G: GS, setStarted(v) {
-    S.started = v; if (!v) return; refresh(); refresh2(); } };
+  const api = { S, upd, loadRules, voiceTest, enqueue, Q, dlgTick, lakeGeo, tmgStart, tmgHit, TM, filmStart, filmEnd, triggerSlide, KAR, zones, car, drone, life, toast, A: { drone: () => useItem('drone'), carToggle: () => car.toggle() }, G: GS, setStarted(v) {
+    S.started = v; if (!v) return; loadRules(); refresh(); refresh2(); } };
   return api;
 }
