@@ -256,7 +256,7 @@ export function createGame(ctx) {
     if (elapsed() > 13 * 60) return toast('Too late – the cloud is too close.', 'Zu spät, die Aschewolke ist zu nah.');
     let best = null, bs = 9; for (let a = 0; a < 6.28; a += .35) for (const r of [34, 44]) { const x = CRASH.x + Math.cos(a) * r, z = CRASH.z + Math.sin(a) * r; if (Math.hypot(x - HUT.x, z - HUT.z) < 30) continue; const sl = slopeAt(x, z) + (inPool(x, z, 12) ? 5 : 0); if (sl < bs) { bs = sl; best = [x, z]; } }
     if (!best) best = [CRASH.x + 38, CRASH.z];
-    send({ a: 'build', x: best[0], z: best[1] }); toast('Plane repaired! Engine check in 20 s.', 'Flugzeug repariert! Motorcheck in 20 s.'); speak('All parts fitted. Engine check. Everybody get ready.');
+    send({ a: 'build', x: best[0], z: best[1] }); toast('Plane repaired! Engine check in 20 s.', 'Flugzeug repariert! Motorcheck in 20 s.');
   };
   addEventListener('keydown', (e) => { if (!S.started || e.repeat) return; if (e.code === 'KeyE') ctxActionA && ctxActionA.f(); else if (e.code === 'KeyR') ctxActionB && ctxActionB.f(); else if (e.code === 'KeyI') invbtn.click(); else if (e.code === 'KeyV' && drone.on) drone.fpv = !drone.fpv; else if (e.code === 'KeyL' && drone.on) drone.land(); else if (e.code === 'KeyF') { const r = GS().carOn && car.toggle(); } });
   viewBtn.onclick = () => { drone.fpv = !drone.fpv; };
@@ -374,7 +374,7 @@ export function createGame(ctx) {
   const SCENES = {
     wake: { dur: 8.5, cam(t) { const P = SCENES.wake.o, e = ease(0, 8.5, t); return { pos: [P.x, gnd(P.x, P.z, .35 + e * 1.3), P.z], look: [mix(P.x, CRASH.x, ease(1, 8, t)), mix(gnd(P.x, P.z, 40), gnd(CRASH.x, CRASH.z, 3), ease(1, 8, t)), mix(P.z, CRASH.z, ease(1, 8, t))] }; }, fadeIn: 2.4, lines: [[.9, 'mount', 'I have slept a thousand winters. You flew over me without asking, and now you lie in my plain.', 'Ich habe tausend Winter geschlafen. Ihr seid ohne zu fragen über mich geflogen, und nun liegt ihr in meiner Ebene.'], [5.4, 'mount', 'Listen, small ones. I will not hide what I am.', 'Hört zu, ihr Kleinen. Ich werde nicht verbergen, was ich bin.']] },
     mountain: { dur: 12, cam(t) { const P = SCENES.mountain.o, e = ease(0, 12, t), ng = info.places.ngauruhoe; return { pos: [P.x - 4 * e, gnd(P.x, P.z, 1.7 + 24 * e), P.z + 6 * e], look: [mix(CRASH.x, ng.x, ease(0, 5, t)), mix(gnd(CRASH.x, CRASH.z, 3), gnd(ng.x, ng.z, 40), ease(0, 5, t)), mix(CRASH.z, ng.z, ease(0, 5, t))] }; }, lines: [[.6, 'mount', 'Ngātoroirangi, the priest, called my fire from far away, so that his people would not freeze.', 'Der Priester Ngātoroirangi rief mein Feuer aus der Ferne, damit sein Volk nicht fror.'], [5.6, 'mount', 'I am that fire. I am also the cold you feel tonight when I breathe out.', 'Ich bin dieses Feuer. Ich bin auch die Kälte, die ihr heute spürt, wenn ich ausatme.'], [9.4, 'mount', 'Go west by the road my watchers built. Then see if you deserve to leave.', 'Geht nach Westen auf der Straße meiner Wächter. Dann seht, ob ihr es verdient, zu gehen.']] },
-    karakia: { dur: 8, cam(t) { const o = SCENES.karakia.o, a = 1.2 + ease(0, 8, t) * 1.5, r = 9 - ease(0, 8, t) * 3; const bl = info.blueLake; return { pos: [o.x + Math.cos(a) * r, gnd(o.x, o.z, 2.2 + ease(0, 8, t) * 3), o.z + Math.sin(a) * r], look: [mix(o.x, bl.x, ease(2, 8, t)), mix(gnd(o.x, o.z, 1), bl.y || 715, ease(2, 8, t)), mix(o.z, bl.z, ease(2, 8, t))] }; }, lines: [[.8, 'mount', 'You asked. That is more than most do. The mirror water remembers kindness.', 'Ihr habt gefragt. Das ist mehr, als die meisten tun. Das Spiegelwasser erinnert sich an Freundlichkeit.'], [4.6, 'tui', 'Oh! Oh! They said please! Take the ear, quickly, take the ear!', 'Oh! Oh! Sie haben gebeten! Nehmt das Ohr, schnell, nehmt das Ohr!']] },
+    karakia: { dur: 8, cam(t) { const o = SCENES.karakia.o, a = 1.2 + ease(0, 8, t) * 1.5, r = 9 - ease(0, 8, t) * 3; const bl = info.blueLake; return { pos: [o.x + Math.cos(a) * r, gnd(o.x, o.z, 2.2 + ease(0, 8, t) * 3), o.z + Math.sin(a) * r], look: [mix(o.x, bl.x, ease(2, 8, t)), mix(gnd(o.x, o.z, 1), bl.y || 715, ease(2, 8, t)), mix(o.z, bl.z, ease(2, 8, t))] }; }, lines: [] },
     emerald: { dur: 8, cam(t) { const o = SCENES.emerald.o, e = ease(0, 8, t); return { pos: [o.x - 26 + e * 14, gnd(o.x, o.z, 14 - e * 8), o.z + 20 - e * 8], look: [o.x, gnd(o.x, o.z, 2), o.z] }; }, lines: [[.7, 'mount', 'The Emerald Lakes. My breath turns the water green, and it will burn you.', 'Die Emerald Lakes. Mein Atem färbt das Wasser grün, und es verbrennt euch.'], [4.6, 'kiwi', 'Kiwi here. Sulphur sleeps low. Walk between the yellow clouds, never through.', 'Hier der Kiwi. Der Schwefel schläft tief. Geht zwischen den gelben Wolken, nie hindurch.']] },
     falls: { dur: 9, cam(t) { const f = info.falls, e = ease(0, 9, t); return { pos: [f.pool.x - 70 + e * 28, gnd(f.pool.x - 60, f.pool.z + 25, 9 - e * 4), f.pool.z + 32 - e * 10], look: [f.x, gnd(f.x, f.z, 8), f.z] }; }, lines: [[.8, 'tui', 'The forest is calm here. The mountain can hardly hear us under these trees.', 'Der Wald ist hier ruhig. Der Berg hört uns unter diesen Bäumen kaum.'], [4.8, 'mount', 'Taranaki fled west from Tongariro, and the water still falls where he passed. Hurry, small ones.', 'Taranaki floh nach Westen vor Tongariro, und das Wasser fällt noch dort, wo er vorbeikam. Beeilt euch, ihr Kleinen.']] },
   };
@@ -457,7 +457,7 @@ export function createGame(ctx) {
     dur: 12,
     cam(t) { const o = SCENES.mast.o, e = ease(0, 6, t), a = -1.2 + ease(0, 12, t) * 2.6, r = 3.2 + e * 3.4, y = 1.4 + e * 8.4, tp = gnd(o.x, o.z, 9.6), ng = info.places.ngauruhoe, k = ease(7, 12, t); return { pos: [o.x + Math.cos(a) * r, gnd(o.x, o.z, y), o.z + Math.sin(a) * r], look: [mix(o.x, ng.x, k), mix(gnd(o.x, o.z, 3 + e * 6.5), gnd(ng.x, ng.z, 60), k), mix(o.z, ng.z, k)] }; },
     end() { if (!has('antenna')) send({ a: 'pick', id: 'antenna' }); if (!has('mask')) { setTimeout(() => { damage(16, 'gas'); toast('You inhaled sulphur at the top. Dust masks are in the hut.', 'Oben Schwefel eingeatmet. Staubmasken liegen in der Hütte.'); }, 300); } },
-    lines: [[.5, 'falcon', 'Kārearea here. I hunt this ridge. Do not look down, climb, climb!', 'Hier Kārearea. Ich jage auf diesem Grat. Schau nicht nach unten, steig, steig!'], [5.2, 'falcon', 'Three lakes. Emerald, Blue, and the cloud that grows between them. Unscrew the dish. Quickly!', 'Drei Seen. Smaragd, Blau und die Wolke, die dazwischen wächst. Schraubt die Schüssel ab. Schnell!'], [9, 'mount', 'My brother Tongariro sleeps over there. Take what you came for, and go.', 'Mein Bruder Tongariro schläft dort drüben. Nehmt, weswegen ihr gekommen seid, und geht.']]
+    lines: [],
   };
   let glowG = null;
   SCENES.glow = {
@@ -465,7 +465,7 @@ export function createGame(ctx) {
     start() { const o = SCENES.glow.o; glowG = new THREE.Group(); const r = rng(5), gm = new THREE.SpriteNodeMaterial({ map: puffTex, color: 0x66d8ff, transparent: true, depthWrite: false, opacity: .9, blending: THREE.AdditiveBlending }); for (let i = 0; i < 90; i++) { const a = r() * 6.28, d = 1 + r() * 7, sp = new THREE.Sprite(gm); sp.position.set(o.x + Math.cos(a) * d, heightAt(o.x, o.z) + 4 + r() * 2.5 + d * .1, o.z + Math.sin(a) * d); sp.scale.setScalar(.12 + r() * .16); glowG.add(sp); } scene.add(glowG); fade.style.transition = 'opacity 1.5s'; fade.style.opacity = .8; },
     end() { if (glowG) { scene.remove(glowG); glowG = null; } fade.style.transition = 'opacity .8s'; fade.style.opacity = 0; if (!has('accu')) send({ a: 'pick', id: 'accu' }); },
     cam(t) { const o = SCENES.glow.o, e = ease(0, 5, t); return { pos: [o.x, gnd(o.x, o.z, 1.6), o.z], look: [o.x + Math.sin(t * .25) * 4, gnd(o.x, o.z, 3.2 + e * 5), o.z + Math.cos(t * .25) * 4] }; },
-    lines: [[.6, 'tui', 'Shhh. Switch off the light. Now look up. The little lamps are shy.', 'Pssst. Macht das Licht aus. Jetzt schaut nach oben. Die kleinen Lampen sind scheu.'], [5, 'mount', 'Even in my dark, small lights keep watch. The fuse box hums behind them. Take it.', 'Selbst in meinem Dunkel halten kleine Lichter Wache. Der Sicherungskasten summt dahinter. Nehmt ihn.']]
+    lines: [],
   };
   const advTick = (dt, t) => {
     faunaTick(t); const walking = player.mode === 'walk' && !S.dead && GS().phase === 'play';
@@ -575,7 +575,8 @@ export function createGame(ctx) {
   // ---------- Kapitelkarten, Namen, weitere Filmszenen ----------
   { const st = document.createElement('style'); st.textContent = '#chap{position:fixed;left:0;right:0;top:26%;z-index:9;text-align:center;color:#fff;pointer-events:none;opacity:0;transition:opacity 1.2s;text-shadow:0 2px 14px #000}#chap small{display:block;letter-spacing:.4em;font-size:13px;color:#f0a860;margin-bottom:8px}#chap b{display:block;font:650 clamp(26px,6vw,46px)/1.1 system-ui;letter-spacing:.04em}#chap span{display:block;margin-top:8px;font-size:15px;opacity:.75}'; document.head.appendChild(st); }
   const chapEl = el('div', 'chap'); let chapT = 0;
-  const chapter = (key, n, title, sub) => { if (S.msgSeen.has('c:' + key)) return; S.msgSeen.add('c:' + key); chapEl.innerHTML = `<small>${n}</small><b>${title}</b><span>${sub}</span>`; chapEl.style.opacity = 1; clearTimeout(chapT); chapT = setTimeout(() => { chapEl.style.opacity = 0; }, 5200); blip(110, 1.6, 'sine', .06); };
+  const chapter = (key, n, title, sub) => { return; };   // Story-Kapitelkarten entfernt
+  const chapterOld = (key, n, title, sub) => { if (S.msgSeen.has('c:' + key)) return; S.msgSeen.add('c:' + key); chapEl.innerHTML = `<small>${n}</small><b>${title}</b><span>${sub}</span>`; chapEl.style.opacity = 1; clearTimeout(chapT); chapT = setTimeout(() => { chapEl.style.opacity = 0; }, 5200); blip(110, 1.6, 'sine', .06); };
   const nameOf = (id) => { const p = (net.roster || []).find(q => q.id === id); return p ? p.name : 'one of you'; };
   const otherName = () => { const o = (net.roster || []).filter(q => q.id !== net.id); return o.length ? o[Math.floor(Date.now() / 20000) % o.length].name : nameOf(net.id); };
   SCENES.radio = {
@@ -704,7 +705,8 @@ export function createGame(ctx) {
   };
   // ---------- Erzählung: Regie über die 15 Minuten ----------
   const Q = []; let qBusy = 0;
-  const enqueue = (key, who, en, de) => { if (S.msgSeen.has('s:' + key)) return; S.msgSeen.add('s:' + key); Q.push({ who, en, de, key, t: performance.now() }); };
+  const enqueue = (key, who, en, de) => { };   // Story-Dialoge entfernt
+  const enqueueOld = (key, who, en, de) => { if (S.msgSeen.has('s:' + key)) return; S.msgSeen.add('s:' + key); Q.push({ who, en, de, key, t: performance.now() }); };
   const crackle = () => { blip(1900, .07, 'square', .04); setTimeout(() => blip(1200, .06, 'square', .03), 90); boom(.12, 3500); };
   const playQ = () => dlgTick();
   const inHut = () => { const dx = player.x - HUT.x, dz = player.z - HUT.z, c = Math.cos(HUT.yaw), s = Math.sin(HUT.yaw), lx = dx * c - dz * s, lz = dx * s + dz * c; return Math.abs(lx) < 4.8 && Math.abs(lz) < 3.8; };
@@ -798,16 +800,11 @@ export function createGame(ctx) {
     const g = GS(), e = elapsed(), walking = player.mode === 'walk';
     if (g.phase !== 'play') { playQ(); return; }
     if (S.dead) { enqueue('died', 'mount', 'One of you has become ash. I am sorry. I am what I am.', 'Einer von euch ist zu Asche geworden. Es tut mir leid. Ich bin, was ich bin.'); playQ(); return; }
-    if (g.heli && g.heli.leave && S.inHeli && !S.msgSeen.has('film:liftoff') && !S.cine) { filmStart('liftoff', {}); return; }
     if (S.cine) return;
     if (S.sign) return;
     if (!S.msgSeen.has('sign')) { S.msgSeen.add('sign'); showSign(); return; }
     const ng = !S.rude;   // Tiere sprechen nur, wenn ihr höflich wart
     // ---- Filmszenen ----
-    if (!S.msgSeen.has('film:wake') && walking && e > .4) { filmStart('wake', { x: player.x, z: player.z }); return; }
-    if (!S.msgSeen.has('film:mountain') && S.msgSeen.has('film:wake') && walking && e > 22 && Math.hypot(player.x - CRASH.x, player.z - CRASH.z) < 120) { filmStart('mountain', { x: player.x, z: player.z }); return; }
-    { const em = stationPos.em(); if (!S.msgSeen.has('film:emerald') && walking && near(em[0], em[1], 60)) { filmStart('emerald', { x: em[0], z: em[1] }); return; } }
-    if (!S.msgSeen.has('film:falls') && walking && near(info.falls.pool.x, info.falls.pool.z, 120)) { filmStart('falls', {}); return; }
     // ---- Kapitel und weitere Filme ----
     if (S.msgSeen.has('film:wake') && e > 12) chapter('1', 'KAPITEL 1', 'Der Berg erwacht', 'Ngāuruhoe spricht zu euch');
     if (g.carOn) chapter('2', 'KAPITEL 2', 'Die Straße der Wächter', 'Drei Stationen hören dem Vulkan zu');
@@ -816,8 +813,6 @@ export function createGame(ctx) {
     if (near(info.falls.pool.x, info.falls.pool.z, 110)) chapter('5', 'KAPITEL 5', 'Das Wasser erinnert', 'Taranaki Falls'); 
     if (g.heli) chapter('6', 'KAPITEL 6', 'Der Start', 'Zwanzig Sekunden bis zum Abflug');
     if (e > 860) chapter('7', 'LETZTES KAPITEL', 'Die Wolke', 'Haltet zusammen');
-    if (g.heli && !S.msgSeen.has('film:radio') && walking && !g.heli.leave) { filmStart('radio', { x: player.x, z: player.z }); return; }
-    if (e > 872 && !g.heli && !S.msgSeen.has('film:ashwave') && walking) { filmStart('ashwave', { x: player.x, z: player.z }); return; }
     // ---- Erdrutsch ----
     if (e > 570 && !slide.done) triggerSlide();
     // ---- Hinweise und Gegenstände ----
