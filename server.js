@@ -78,7 +78,9 @@ const flags = new Set(); let marks = [];
 const SIZE = { key: 1, battery: 1, medkit: 2, backpack: 0, drone: 2, map: 1, radio: 2, fuel: 2, water: 1, mask: 1, antenna: 1, mic: 1, accu: 2, scuba: 2, torch: 1 };
 const GAME_MS = 15 * 60 * 1000, CALL_LAST_MS = 13 * 60 * 1000, HELI_MS = 20 * 1000, WAIT_BOARD_MS = 45 * 1000;
 let G;
-const newGame = () => { G = { phase: 'wait', t0: 0, inv: [], used: [], drops: {}, carOn: false, heli: null, boarded: [], dead: [], endAt: 0, res: null, roles: {} }; };
+const QZ = {}, QST = { bl: [], em: [], wf: [] }; try { for (const q of JSON.parse(fs.readFileSync(path.join(ROOT, 'quiz.json'), 'utf8'))) { QZ[q.id] = q; QST[q.st] && QST[q.st].push(q.id); } } catch (e) { console.log('quiz.json fehlt', e.message); }
+const QUIZ_NEED = 6;
+const newGame = () => { G = { quiz: { ok: 0, asked: 0, done: {} }, q: null, phase: 'wait', t0: 0, inv: [], used: [], drops: {}, carOn: false, heli: null, boarded: [], dead: [], endAt: 0, res: null, roles: {} }; };
 function assignRoles() {   // Wunsch aus der Lobby bleibt, freie Kernrollen werden auf die Anwesenden verteilt, Späher nur gewählt oder als Füller
   const pl = slots.map((q, i) => q ? i : -1).filter(i => i >= 0), r = {};
   for (const i of pl) r[i] = slots[i].role ? [slots[i].role] : [];
@@ -96,6 +98,20 @@ const PART_ROLE = { mic: 'diver', antenna: 'climber', accu: 'tech' };
 newGame();
 const capacity = () => 10 + (G.inv.includes('backpack') ? 4 : 0);
 const usedSlots = () => G.inv.reduce((n, id) => n + (SIZE[id] || 0), 0);
+function quizResolve() {
+  const q = G.q; if (!q || q.phase !== 'ask') return; const cnt = {}; for (const v of Object.values(q.votes)) cnt[v] = (cnt[v] || 0) + 1;
+  const best = Object.entries(cnt).sort((a, b) => b[1] - a[1]), top = best[0], tie = best[1] && best[1][1] === top[1];
+  q.a = QZ[q.ids[q.i]].a; q.ok = !!top && !tie && +top[0] === q.a; G.quiz.asked++; if (q.ok) G.quiz.ok++; q.phase = 'rev'; q.t = Date.now(); gcast();
+}
+function quizTick() {
+  const q = G.q; if (!q) return; const now = Date.now(), voters = q.voters.filter(i => slots[i] && !G.dead.includes(i));
+  if (q.phase === 'ask' && (!voters.length || voters.every(i => i in q.votes) || now - q.t > 30000)) quizResolve();
+  else if (q.phase === 'rev' && now - q.t > 3500) {
+    q.i++; if (q.i >= q.ids.length) { G.quiz.done[q.st] = true; G.q = null; if (['bl', 'em', 'wf'].every(k => G.quiz.done[k]) && G.quiz.ok < QUIZ_NEED) G.quiz.done = {}; }
+    else { q.phase = 'ask'; q.votes = {}; q.t = now; q.ok = null; q.a = null; }
+    gcast();
+  }
+}
 const gmsg = () => ({ t: 'g', now: Date.now(), ...G });
 const gcast = () => { const m = gmsg(); for (const q of slots) if (q) send(q.ws, m); };
 const alive = () => slots.map((q, i) => q && !G.dead.includes(i) ? i : -1).filter(i => i >= 0);
@@ -142,11 +158,17 @@ wss.on('connection', (ws, req) => {
     else if (m.t === 'g') {
       const id = String(m.id || '').slice(0, 14), ok = (c) => c && G.phase === 'play';
       if (m.a === 'start') { if (process.env.GAME_DEV && G.phase === 'wait') { assignRoles(); G.phase = 'play'; G.t0 = Date.now(); gcast(); } }
+      else if (m.a === 'quizstart' && ok(!G.q && QST[m.st] && QST[m.st].length && !G.quiz.done[m.st] && !G.dead.includes(slot))) {
+        const sx = num(m.x), sz = num(m.z), voters = alive().filter(i => slots[i].st && Math.hypot(slots[i].st.x - sx, slots[i].st.z - sz) < 90);
+        if (!voters.includes(slot)) voters.push(slot);
+        G.q = { st: m.st, i: 0, ids: QST[m.st].slice(), phase: 'ask', t: Date.now(), votes: {}, voters, ok: null, a: null }; gcast();
+      }
+      else if (m.a === 'quizvote' && G.q && G.q.phase === 'ask' && G.q.voters.includes(slot) && Number.isInteger(m.c) && m.c >= 0 && m.c < 3 && !(slot in G.q.votes)) { G.q.votes[slot] = m.c; quizTick(); gcast(); }
       else if (m.a === 'launch') { if (G.phase === 'wait' && slots.filter(Boolean).every(q => q.ready)) { assignRoles(); G.phase = 'intro'; G.goAt = Date.now(); gcast(); } }
       else if (m.a === 'pick' && ok(SIZE[id] != null && !G.inv.includes(id) && !G.used.includes(id) && (!PART_ROLE[id] || can(slot, PART_ROLE[id])))) { const room = capacity() + (id === 'backpack' ? 4 : 0) - usedSlots(); if (SIZE[id] <= room) { G.inv.push(id); delete G.drops[id]; gcast(); } else send(ws, { t: 'gfull' }); }
       else if (m.a === 'drop' && ok(G.inv.includes(id))) { G.inv = G.inv.filter(q => q !== id); if (usedSlots() > capacity()) { G.inv.push(id); return send(ws, { t: 'gfull' }); } G.drops[id] = [num(m.x), num(m.z)]; gcast(); }
       else if (m.a === 'startcar' && ok(!G.carOn && G.inv.includes('key') && G.inv.includes('fuel'))) { G.inv = G.inv.filter(q => q !== 'key' && q !== 'fuel'); G.used.push('key', 'fuel'); G.carOn = true; gcast(); }
-      else if (m.a === 'build' && ok(can(slot, 'tech') && !G.heli && Date.now() - G.t0 <= CALL_LAST_MS && ['antenna', 'mic', 'accu'].every(q => G.inv.includes(q)))) { const used = ['antenna', 'mic', 'accu']; G.inv = G.inv.filter(q => !used.includes(q)); G.used.push(...used); G.heli = { x: num(m.x), z: num(m.z), arrive: Date.now() + HELI_MS, leave: 0 }; gcast(); }
+      else if (m.a === 'build' && ok(can(slot, 'tech') && G.quiz.ok >= QUIZ_NEED && !G.heli && Date.now() - G.t0 <= CALL_LAST_MS && ['antenna', 'mic', 'accu'].every(q => G.inv.includes(q)))) { const used = ['antenna', 'mic', 'accu']; G.inv = G.inv.filter(q => !used.includes(q)); G.used.push(...used); G.heli = { x: num(m.x), z: num(m.z), arrive: Date.now() + HELI_MS, leave: 0 }; gcast(); }
       else if (m.a === 'board' && ok(G.heli && Date.now() >= G.heli.arrive && !G.heli.leave && !G.boarded.includes(slot) && !G.dead.includes(slot))) { G.boarded.push(slot); gcast(); }
       else if (m.a === 'dead' && ok(!G.dead.includes(slot) && !G.boarded.includes(slot))) { G.dead.push(slot); gcast(); }
       else if (m.a === 'newround') { if (G.phase === 'win' || G.phase === 'lose') { newGame(); car.x = 1045; car.z = -478; car.yaw = 1.57; car.driver = -1; car.pass = []; car.v = 0; for (const q of slots) if (q) send(q.ws, { t: 'reload' }); } }
@@ -184,6 +206,7 @@ setInterval(() => {
 }, TICK_MS);
 
 setInterval(() => {
+  if (G.phase === 'play') quizTick();
   if (G.phase === 'intro' && Date.now() - G.goAt >= INTRO_MS) { G.phase = 'play'; G.t0 = Date.now(); gcast(); }
   if (G.phase !== 'play') return; const now = Date.now();
   if (G.heli && !G.heli.leave && now >= G.heli.arrive) { const al = alive().filter(i => !G.boarded.includes(i)); if ((al.length === 0 && G.boarded.length) || now >= G.heli.arrive + WAIT_BOARD_MS) { G.heli.leave = now; gcast(); } }

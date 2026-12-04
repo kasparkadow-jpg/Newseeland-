@@ -1,0 +1,209 @@
+[
+ {
+  "id": "bl1",
+  "st": "bl",
+  "fen": "The Blue Lake is tapu. That is a Māori word.",
+  "fde": "Der Blue Lake ist tapu. Das ist ein Māori-Wort.",
+  "en": "What does 'tapu' mean?",
+  "de": "Was bedeutet 'tapu'?",
+  "o": [
+   {
+    "en": "Sacred",
+    "de": "Heilig"
+   },
+   {
+    "en": "Dangerous",
+    "de": "Gefährlich"
+   },
+   {
+    "en": "Cold",
+    "de": "Kalt"
+   }
+  ],
+  "a": 0
+ },
+ {
+  "id": "bl2",
+  "st": "bl",
+  "fen": "Tongariro was the first national park in New Zealand. It was created in 1887.",
+  "fde": "Tongariro war der erste Nationalpark Neuseelands. Er wurde 1887 gegründet.",
+  "en": "When was Tongariro National Park created?",
+  "de": "Wann wurde der Tongariro-Nationalpark gegründet?",
+  "o": [
+   {
+    "en": "1950",
+    "de": "1950"
+   },
+   {
+    "en": "1887",
+    "de": "1887"
+   },
+   {
+    "en": "2005",
+    "de": "2005"
+   }
+  ],
+  "a": 1
+ },
+ {
+  "id": "bl3",
+  "st": "bl",
+  "fen": "Tongariro is a World Heritage Site for its nature and for its Māori culture.",
+  "fde": "Tongariro ist Weltkulturerbe wegen seiner Natur und seiner Māori-Kultur.",
+  "en": "Why is Tongariro a World Heritage Site?",
+  "de": "Warum ist Tongariro Welterbe?",
+  "o": [
+   {
+    "en": "For its beaches",
+    "de": "Für seine Strände"
+   },
+   {
+    "en": "For its skyscrapers",
+    "de": "Für seine Wolkenkratzer"
+   },
+   {
+    "en": "For its nature and Māori culture",
+    "de": "Für Natur und Māori-Kultur"
+   }
+  ],
+  "a": 2
+ },
+ {
+  "id": "em1",
+  "st": "em",
+  "fen": "The Emerald Lakes are bright green because of minerals from the volcanic rock.",
+  "fde": "Die Emerald Lakes sind hellgrün wegen Mineralien aus dem Vulkangestein.",
+  "en": "Why are the Emerald Lakes green?",
+  "de": "Warum sind die Emerald Lakes grün?",
+  "o": [
+   {
+    "en": "Green fish",
+    "de": "Grüne Fische"
+   },
+   {
+    "en": "Minerals from the rock",
+    "de": "Mineralien aus dem Gestein"
+   },
+   {
+    "en": "Green paint",
+    "de": "Grüne Farbe"
+   }
+  ],
+  "a": 1
+ },
+ {
+  "id": "em2",
+  "st": "em",
+  "fen": "Mount Ngāuruhoe is a perfect cone, about 2,291 metres high.",
+  "fde": "Der Ngāuruhoe ist ein perfekter Kegel, etwa 2291 Meter hoch.",
+  "en": "What shape does Ngāuruhoe have?",
+  "de": "Welche Form hat der Ngāuruhoe?",
+  "o": [
+   {
+    "en": "A cone",
+    "de": "Ein Kegel"
+   },
+   {
+    "en": "A box",
+    "de": "Ein Würfel"
+   },
+   {
+    "en": "A flat table",
+    "de": "Ein flacher Tisch"
+   }
+  ],
+  "a": 0
+ },
+ {
+  "id": "em3",
+  "st": "em",
+  "fen": "Near the Emerald Lakes, steam and sulphur gas rise from the ground. The gas can be dangerous.",
+  "fde": "Bei den Emerald Lakes steigen Dampf und Schwefelgas aus dem Boden. Das Gas kann gefährlich sein.",
+  "en": "What should you do when volcanic gas comes?",
+  "de": "Was tut man, wenn Vulkangas kommt?",
+  "o": [
+   {
+    "en": "Take a deep breath",
+    "de": "Tief einatmen"
+   },
+   {
+    "en": "Lie down",
+    "de": "Sich hinlegen"
+   },
+   {
+    "en": "Move away from it",
+    "de": "Sich davon entfernen"
+   }
+  ],
+  "a": 2
+ },
+ {
+  "id": "wf1",
+  "st": "wf",
+  "fen": "Taranaki Falls is a waterfall about 20 metres high.",
+  "fde": "Die Taranaki Falls sind ein Wasserfall von etwa 20 Metern Höhe.",
+  "en": "How high is Taranaki Falls, roughly?",
+  "de": "Wie hoch sind die Taranaki Falls ungefähr?",
+  "o": [
+   {
+    "en": "2 metres",
+    "de": "2 Meter"
+   },
+   {
+    "en": "200 metres",
+    "de": "200 Meter"
+   },
+   {
+    "en": "20 metres",
+    "de": "20 Meter"
+   }
+  ],
+  "a": 2
+ },
+ {
+  "id": "wf2",
+  "st": "wf",
+  "fen": "The kiwi is a flightless bird. It is active at night and a symbol of New Zealand.",
+  "fde": "Der Kiwi ist ein flugunfähiger Vogel. Er ist nachts aktiv und ein Symbol Neuseelands.",
+  "en": "What can a kiwi NOT do?",
+  "de": "Was kann ein Kiwi NICHT?",
+  "o": [
+   {
+    "en": "Fly",
+    "de": "Fliegen"
+   },
+   {
+    "en": "Walk",
+    "de": "Laufen"
+   },
+   {
+    "en": "Eat",
+    "de": "Fressen"
+   }
+  ],
+  "a": 0
+ },
+ {
+  "id": "wf3",
+  "st": "wf",
+  "fen": "The tūī is a native bird. It can copy sounds and even human words.",
+  "fde": "Der Tūī ist ein einheimischer Vogel. Er kann Geräusche und sogar Wörter nachahmen.",
+  "en": "Which bird can copy human words?",
+  "de": "Welcher Vogel kann Wörter nachahmen?",
+  "o": [
+   {
+    "en": "Kiwi",
+    "de": "Kiwi"
+   },
+   {
+    "en": "Tūī",
+    "de": "Tūī"
+   },
+   {
+    "en": "Penguin",
+    "de": "Pinguin"
+   }
+  ],
+  "a": 1
+ }
+]

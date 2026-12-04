@@ -246,7 +246,7 @@ export function createGame(ctx) {
     else if (walking && hs && hs.landed && near(hs.x, hs.z, 12)) ctxActionA = { t: 'Board the helicopter', f: () => { send({ a: 'board' }); } };
     else if (!g.carOn && walking && car.near(player.x, player.z, 6.5)) ctxActionA = g.inv.includes('key') && g.inv.includes('fuel') ? { t: 'Fill up and start the car', f: () => send({ a: 'startcar' }) } : { t: 'Car: needs key + fuel', f: () => toast('The car needs the key (wreck) and fuel (hut).', 'Das Auto braucht den Schlüssel (Wrack) und Benzin (Hütte).') };
     else if (g.carOn && (car.meSeat >= 0 || (walking && car.near(player.x, player.z, 6.5)))) ctxActionA = { t: car.meSeat >= 0 ? 'Get out' : 'Get in', f: () => { const r = car.toggle(); if (r === 'far') toast('Too far from the car.', 'Zu weit vom Auto.'); } };
-    if (!g.heli && walking && near(CRASH.x, CRASH.z, 16) && RADIO_PARTS.every(id => g.inv.includes(id))) { const far = coop() ? peers().filter(o => Math.hypot(o.x - CRASH.x, o.z - CRASH.z) > 18).length : 0; ctxActionB = !canDo('tech') ? gateAct('tech') : far ? { t: `Everyone must be at the plane (${far} still missing)`, f: () => toast('The whole team has to stand at the plane to repair it.', 'Das ganze Team muss am Flugzeug stehen, um es zu reparieren.') } : { t: 'Repair the plane', f: () => buildRadio() }; }
+    if (!g.heli && walking && near(CRASH.x, CRASH.z, 16) && RADIO_PARTS.every(id => g.inv.includes(id))) { const far = coop() ? peers().filter(o => Math.hypot(o.x - CRASH.x, o.z - CRASH.z) > 18).length : 0; ctxActionB = !canDo('tech') ? gateAct('tech') : online() && g.quiz && g.quiz.ok < 6 ? { t: `Quiz first: ${g.quiz.ok} of 6 correct`, f: () => toast('The kiwi needs 6 correct answers from the team. Visit the stations again.', 'Der Kiwi braucht 6 richtige Antworten vom Team. Besucht die Stationen nochmal.') } : far ? { t: `Everyone must be at the plane (${far} still missing)`, f: () => toast('The whole team has to stand at the plane to repair it.', 'Das ganze Team muss am Flugzeug stehen, um es zu reparieren.') } : { t: 'Repair the plane', f: () => buildRadio() }; }
     ctxA.style.display = ctxActionA ? 'block' : 'none'; if (ctxActionA) ctxA.textContent = ctxActionA.t; ctxB.style.display = ctxActionB ? 'block' : 'none'; if (ctxActionB) ctxB.textContent = ctxActionB.t;
   };
   ctxA.onclick = () => ctxActionA && ctxActionA.f(); ctxB.onclick = () => ctxActionB && ctxActionB.f();
@@ -719,6 +719,22 @@ export function createGame(ctx) {
     if (!RADIO_PARTS.every(id => has(id))) return ['Bring all parts to the wrecked plane', 'Alle Teile zum Flugzeugwrack bringen'];
     return ['Repair the plane at the wreck', 'Flugzeug am Wrack reparieren'];
   };
+  // ---------- Kiwi-Quiz an den Stationen: das Team stimmt gemeinsam ab, 6 richtige Antworten brauchen alle zum Entkommen ----------
+  const QB = {}; try { fetch('/quiz.json').then(r => r.json()).then(l => { for (const q of l) QB[q.id] = q; }).catch(() => { }); } catch (_) { }
+  { const st = document.createElement('style'); st.textContent = '#quizv{position:fixed;left:50%;transform:translateX(-50%);bottom:max(14px,env(safe-area-inset-bottom));z-index:9;width:min(94vw,620px);display:none;padding:12px 16px 12px;border-radius:16px;background:#0a0d14ee;border:1px solid #7ad87a88;color:#fff;font-family:system-ui;box-shadow:0 8px 30px #000a}#quizv .fa{font-size:13px;opacity:.8;margin-bottom:4px}#quizv .qq{font-size:clamp(16px,3.2vw,21px);font-weight:650;margin-bottom:2px}#quizv .qd{font-size:12px;opacity:.65;margin-bottom:8px}#quizv .ob{display:block;width:100%;text-align:left;margin:5px 0 0;padding:10px 12px;border-radius:10px;background:#1c2330;border:1px solid #ffffff33;color:#fff;font-size:15px;cursor:pointer}#quizv .ob small{opacity:.6;margin-left:6px}#quizv .ob.me{border-color:#f0a860;background:#3a2412}#quizv .ob.good{border-color:#4ade80;background:#14391f}#quizv .ob.bad{border-color:#ff6a50;background:#3a1612}#quizv .st{font-size:12px;opacity:.7;margin-top:8px;display:flex;justify-content:space-between}'; document.head.appendChild(st); }
+  const quizV = el('div', 'quizv'); let quizKey = '';
+  const quizTickUI = () => {
+    const g = GS(), q = g.q, me = net.id;
+    if (!q || !S.started || S.cine || S.sign || S.dead || !(q.voters || []).includes(me) || !QB[q.ids[q.i]]) { quizV.style.display = 'none'; quizKey = ''; return; }
+    const Q = QB[q.ids[q.i]], my = q.votes ? q.votes[me] : undefined, nv = Object.keys(q.votes || {}).length, key = [q.st, q.i, q.phase, my, nv].join('|');
+    if (key === quizKey) { const tl = quizV.querySelector('.tl'); if (tl && q.phase === 'ask') tl.textContent = Math.max(0, 30 - Math.floor((gnow() - q.t) / 1000)) + ' s'; return; }
+    if (!quizKey.startsWith([q.st, q.i].join('|') + '|')) { try { speakAs('kiwi', Q.fen + ' ' + Q.en, null, 'qz' + Q.id); } catch (_) { } }
+    quizKey = key; quizV.style.display = 'block';
+    const opts = Q.o.map((o, i) => `<button class="ob${q.phase === 'rev' ? (i === q.a ? ' good' : my === i ? ' bad' : '') : my === i ? ' me' : ''}" data-c="${i}">${o.en}<small>${o.de}</small></button>`).join('');
+    const stat = q.phase === 'rev' ? `<b style="color:${q.ok ? '#7ff0a8' : '#ff8a70'}">${q.ok ? 'Correct! · Richtig!' : 'Not correct · Leider falsch'}</b>` : (my == null ? 'Tap your answer · Antwort antippen' : 'Waiting for the team … · Warte auf das Team …');
+    quizV.innerHTML = `<div class="fa">🥝 Kiwi · ${Q.fen}</div><div class="qq">${Q.en}</div><div class="qd">${Q.de}</div>${opts}<div class="st"><span>${stat}</span><span>${nv}/${(q.voters || []).length} voted · Quiz ${g.quiz ? g.quiz.ok : 0}/6 correct · <span class="tl"></span></span></div>`;
+  };
+  quizV.addEventListener('click', (e) => { const b = e.target.closest('.ob'); const q = GS().q; if (!b || !q || q.phase !== 'ask' || (q.votes || {})[net.id] != null) return; send({ a: 'quizvote', c: +b.dataset.c }); });
   // ---------- Grosses Regelschild nach dem Absturz (nach 40 s ueberspringbar) ----------
   const SIGN = [
     ['Oh no! Your airplane has crashed, because of a volcanic eruption.', 'Oh nein! Euer Flugzeug ist wegen eines Vulkanausbruchs abgestürzt.'],
@@ -764,6 +780,7 @@ export function createGame(ctx) {
     if (S.cine) return;
     if (S.sign) return;
     if (!S.msgSeen.has('sign')) { S.msgSeen.add('sign'); showSign(); return; }
+    if (online() && walking && !g.q && performance.now() - (S.qT || 0) > 4000) for (const k of ['bl', 'em', 'wf']) { const sp = stationPos[k](); if (near(sp[0], sp[1], 35) && !(g.quiz && g.quiz.done && g.quiz.done[k])) { S.qT = performance.now(); send({ a: 'quizstart', st: k, x: player.x, z: player.z }); break; } }
     const ng = !S.rude;   // Tiere sprechen nur, wenn ihr höflich wart
     // ---- Filmszenen ----
     if (!S.msgSeen.has('film:wake') && walking && e > .4) { filmStart('wake', { x: player.x, z: player.z }); return; }
@@ -862,8 +879,9 @@ export function createGame(ctx) {
   const safe = (name, f) => { try { f(); } catch (e) { S.errs = S.errs || {}; if (!S.errs[name]) { S.errs[name] = 1; try { window.__say && window.__say('Fehler in ' + name + ': ' + (e && (e.stack || e.message) || e)); } catch (_) { } } } };
   const hud = (dt) => {
     if (!S.started) return;
+    quizTickUI();
     if (GS().phase === 'play' && !S.sign && !S.msgSeen.has('sign') && !S.dead) { S.msgSeen.add('sign'); showSign(); }
-    hudT -= dt; if (hudT <= 0) { hudT = .2; const l = Math.ceil(left()), m = Math.floor(l / 60), s = String(l % 60).padStart(2, '0'); clock.innerHTML = `${m}:${s}<small>${GS().heli ? (heliState() && heliState().landed ? 'HELICOPTER HERE' : 'HELI ARRIVES ' + Math.max(0, Math.ceil((GS().heli.arrive - gnow()) / 1000)) + ' s') : 'TIME LEFT'}</small>`; const ob = objective(); clock.innerHTML += `<div style="font:600 13px system-ui;margin-top:3px;text-shadow:0 2px 6px #000;white-space:nowrap">${ob[0]}<small style="opacity:.65">${ob[1]}</small></div>`; { const g = GS(), tm = ['mic', 'antenna', 'accu'].map(id => (has(id) || g.used.includes(id) ? '✔ ' : '· ') + PART_NAME[id][1]).join('   '); if (online() && rolesOf(net.id).length) clock.innerHTML += `<div style="font:600 12px system-ui;margin-top:3px;opacity:.85;text-shadow:0 2px 6px #000;white-space:nowrap">${roleStr(rolesOf(net.id))}</div><div style="font:12px system-ui;opacity:.75;text-shadow:0 2px 6px #000;white-space:nowrap">Team: ${tm}</div>`; } clock.style.color = l < 120 ? '#ff6a50' : '#fff'; hpbar.firstChild.style.width = Math.max(0, S.hp) + '%'; invbtn.textContent = `Inventory ${sizeUsed()}/${cap()}`; drawMini(); updateCtx(); refresh2(); }
+    hudT -= dt; if (hudT <= 0) { hudT = .2; const l = Math.ceil(left()), m = Math.floor(l / 60), s = String(l % 60).padStart(2, '0'); clock.innerHTML = `${m}:${s}<small>${GS().heli ? (heliState() && heliState().landed ? 'HELICOPTER HERE' : 'HELI ARRIVES ' + Math.max(0, Math.ceil((GS().heli.arrive - gnow()) / 1000)) + ' s') : 'TIME LEFT'}</small>`; const ob = objective(); clock.innerHTML += `<div style="font:600 13px system-ui;margin-top:3px;text-shadow:0 2px 6px #000;white-space:nowrap">${ob[0]}<small style="opacity:.65">${ob[1]}</small></div>`; { const g = GS(), tm = ['mic', 'antenna', 'accu'].map(id => (has(id) || g.used.includes(id) ? '✔ ' : '· ') + PART_NAME[id][1]).join('   '); if (online() && rolesOf(net.id).length) clock.innerHTML += `<div style="font:600 12px system-ui;margin-top:3px;opacity:.85;text-shadow:0 2px 6px #000;white-space:nowrap">${roleStr(rolesOf(net.id))}</div><div style="font:12px system-ui;opacity:.75;text-shadow:0 2px 6px #000;white-space:nowrap">Team: ${tm}</div><div style="font:12px system-ui;opacity:.75;text-shadow:0 2px 6px #000;white-space:nowrap">🥝 Quiz ${g.quiz ? g.quiz.ok : 0}/6</div>`; } clock.style.color = l < 120 ? '#ff6a50' : '#fff'; hpbar.firstChild.style.width = Math.max(0, S.hp) + '%'; invbtn.textContent = `Inventory ${sizeUsed()}/${cap()}`; drawMini(); updateCtx(); refresh2(); }
   };
   const upd = (dt, now) => { safe('upd', () => upd0(dt, now)); safe('hud', () => hud(dt)); };
   const refresh2 = () => { const sh = S.started ? '' : 'none'; clock.style.display = hpbar.style.display = invbtn.style.display = mini.style.display = sh; };
