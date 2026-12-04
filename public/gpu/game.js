@@ -239,6 +239,7 @@ export function createGame(ctx) {
     const hs = heliState();
     if (drone.on) ctxActionA = { t: drone.landing ? 'Landing ...' : 'Land the drone', f: () => drone.land() };
     else if (TM.on) ctxActionA = { t: 'PULL!', f: tmgHit };
+    else if (best && PART_ROLE[best] && !canDo(PART_ROLE[best])) ctxActionA = gateAct(PART_ROLE[best]);
     else if (best === 'mic') ctxActionA = player.underwater ? { t: 'Free the hydrophone cable', f: tmgStart } : { t: 'The hydrophone lies below. Dive!', f: () => toast('Swim out, look down and dive. Breathe at the surface.', 'Schwimm hinaus, schau nach unten und tauche. Atme an der Oberfläche.') };
     else if (best === 'antenna') ctxActionA = coop() && !spotterOver() ? { t: 'Need a spotter: a teammate flies the drone over the mast', f: () => toast('One of you climbs, the other flies the drone over the mast and calls the gas.', 'Einer klettert, der andere fliegt die Drohne über den Mast und sagt das Gas an.') } : coop() && mastGasOn() ? { t: 'Gas! Wait for the cloud to thin', f: () => toast('Wait until your spotter says the mast is clear.', 'Warte, bis dein Beobachter sagt, dass der Mast frei ist.') } : { t: 'Climb the mast', f: () => { const m = mastPos(); filmStart('mast', { x: m[0], z: m[1] }); } };
     else if (best === 'accu' && coop()) ctxActionA = has('torch') ? { t: 'Two people must hold the two switches together', f: () => toast('Each of you holds one switch post at the same time (red and green).', 'Jeder hält gleichzeitig einen Schalterpfosten (rot und grün).') } : { t: 'Too dark to find the fuse box', f: () => toast('Find a torch near the hut first.', 'Finde zuerst eine Taschenlampe in der Nähe der Hütte.') };
@@ -249,7 +250,7 @@ export function createGame(ctx) {
     else if (walking && hs && hs.landed && near(hs.x, hs.z, 12)) ctxActionA = { t: 'Board the helicopter', f: () => { send({ a: 'board' }); } };
     else if (!g.carOn && walking && car.near(player.x, player.z, 6.5)) ctxActionA = g.inv.includes('key') && g.inv.includes('fuel') ? { t: 'Fill up and start the car', f: () => send({ a: 'startcar' }) } : { t: 'Car: needs key + fuel', f: () => toast('The car needs the key (wreck) and fuel (hut).', 'Das Auto braucht den Schlüssel (Wrack) und Benzin (Hütte).') };
     else if (g.carOn && (car.meSeat >= 0 || (walking && car.near(player.x, player.z, 6.5)))) ctxActionA = { t: car.meSeat >= 0 ? 'Get out' : 'Get in', f: () => { const r = car.toggle(); if (r === 'far') toast('Too far from the car.', 'Zu weit vom Auto.'); } };
-    if (!g.heli && g.carOn && car.near(player.x, player.z, 12) && RADIO_PARTS.every(id => g.inv.includes(id)) && walking) { const far = coop() ? peers().filter(o => Math.hypot(o.x - car.st.x, o.z - car.st.z) > 14).length : 0; ctxActionB = far ? { t: `Everyone must be at the car (${far} still missing)`, f: () => toast('The whole team has to stand at the car to build the radio.', 'Das ganze Team muss am Auto stehen, um das Funkgerät zu bauen.') } : { t: 'Build radio and call for help', f: () => buildRadio() }; }
+    if (!g.heli && g.carOn && car.near(player.x, player.z, 12) && RADIO_PARTS.every(id => g.inv.includes(id)) && walking) { const far = coop() ? peers().filter(o => Math.hypot(o.x - car.st.x, o.z - car.st.z) > 14).length : 0; ctxActionB = !canDo('tech') ? gateAct('tech') : far ? { t: `Everyone must be at the car (${far} still missing)`, f: () => toast('The whole team has to stand at the car to build the radio.', 'Das ganze Team muss am Auto stehen, um das Funkgerät zu bauen.') } : { t: 'Build radio and call for help', f: () => buildRadio() }; }
     ctxA.style.display = ctxActionA ? 'block' : 'none'; if (ctxActionA) ctxA.textContent = ctxActionA.t; ctxB.style.display = ctxActionB ? 'block' : 'none'; if (ctxActionB) ctxB.textContent = ctxActionB.t;
   };
   ctxA.onclick = () => ctxActionA && ctxActionA.f(); ctxB.onclick = () => ctxActionB && ctxActionB.f();
@@ -279,7 +280,7 @@ export function createGame(ctx) {
     redv.style.opacity = Math.min(1, Math.max(0, (e - 120) / 700) * .65 + (e > 840 ? .35 * Math.min(1, (e - 840) / 30) : 0));
     const outside = !S.inHeli && player.mode !== 'ghost' && car.meSeat < 0 && !(Math.abs(player.x - HUT.x) < 3 && Math.abs(player.z - HUT.z) < 2.5);
     // Asche
-    if (e > 540) player.speedMul = .85; else player.speedMul = 1;
+    player.speedMul = (e > 540 ? .85 : 1) * (online() && myRoles().includes('scout') ? 1.18 : 1);
     if (e > 720 && !S.dead && outside) damage(dt * (g.inv.includes('mask') ? .45 : 1.6), 'ash');
     if (e > 870 && !S.dead && !S.inHeli) damage(dt * 28, 'wave');
     if (e > 870 && !S.msgSeen.has('wave')) { S.msgSeen.add('wave'); toast('THE ASH CLOUD IS HERE!', 'Die Aschewolke ist da! Nur der Hubschrauber rettet noch.', 8000); speak('The ash cloud is here!'); boom(1, 150); }
@@ -505,10 +506,10 @@ export function createGame(ctx) {
     const miss = (id) => !has(id) && !g.used.includes(id);
     const carG = { x: car.st.x, z: car.st.z, label: 'The car', de: 'Das Auto' };
     if (!g.carOn) { for (const id of ['key', 'fuel']) if (miss(id)) return it(id); return carG; }
-    const cands = [];
-    if (miss('antenna')) cands.push(it('antenna'));
-    if (miss('accu')) cands.push(miss('torch') && !has('torch') ? it('torch') : it('accu'));
-    if (miss('mic')) cands.push(miss('scuba') && !has('scuba') ? it('scuba') : !S.respect ? { x: lakeGeo.stone[0], z: lakeGeo.stone[1], id: 'scuba', label: 'Tapu stone: ask first', de: 'Tapu-Stein: erst fragen' } : it('mic'));
+    const cands = [], mr = myRoles(), all = mr.includes('scout') && mr.length === 1, okp = (id) => all || canDo(PART_ROLE[id]);
+    if (miss('antenna') && okp('antenna')) cands.push(it('antenna'));
+    if (miss('accu') && okp('accu')) cands.push(miss('torch') && !has('torch') ? it('torch') : it('accu'));
+    if (miss('mic') && okp('mic')) cands.push(miss('scuba') && !has('scuba') ? it('scuba') : !S.respect ? { x: lakeGeo.stone[0], z: lakeGeo.stone[1], id: 'scuba', label: 'Tapu stone: ask first', de: 'Tapu-Stein: erst fragen' } : it('mic'));
     if (cands.length) { cands.sort((a, b) => Math.hypot(a.x - player.x, a.z - player.z) - Math.hypot(b.x - player.x, b.z - player.z)); return cands[0]; }
     for (const id of ['radio', 'battery']) if (miss(id)) return it(id);
     return carG;
@@ -521,6 +522,16 @@ export function createGame(ctx) {
   const _nv = new THREE.Vector3();
   // ---------- Teamwork: ab zwei Spielern braucht man sich gegenseitig, allein geht alles solo ----------
   const coop = () => online() && (net.roster || []).length >= 2;
+  // ---------- Rollen: Fahrer, Taucher, Kletterer, Techniker (+ optional Späher) ----------
+  const RINFO = { driver: { de: 'Fahrer', ic: '🚗' }, diver: { de: 'Taucher', ic: '🤿' }, climber: { de: 'Kletterer', ic: '🧗' }, tech: { de: 'Techniker', ic: '🔧' }, scout: { de: 'Späher', ic: '🧭' } };
+  const PART_ROLE = { mic: 'diver', antenna: 'climber', accu: 'tech' }, PART_NAME = { mic: ['microphone', 'Mikrofon'], antenna: ['antenna', 'Antenne'], accu: ['battery bank', 'Batterie'] };
+  const rolesOf = (id) => ((GS().roles || {})[id]) || [];
+  const myRoles = () => online() && rolesOf(net.id).length ? rolesOf(net.id) : ['driver', 'diver', 'climber', 'tech'];
+  const holders = (r) => { const g = GS(); return (net.roster || []).map(p => p.id).filter(i => !(g.dead || []).includes(i) && rolesOf(i).includes(r)); };
+  const canDo = (r) => !online() || !rolesOf(net.id).length || !holders(r).length || holders(r).includes(net.id);
+  const holderName = (r) => { const h = holders(r)[0]; return h == null ? 'a teammate' : nameOf(h); };
+  const roleStr = (rs) => rs.map(r => RINFO[r].ic + ' ' + RINFO[r].de).join(' + ');
+  const gateAct = (r) => ({ t: `Only ${holderName(r)} (${RINFO[r].de}) can do this`, f: () => toast(`This is ${holderName(r)}'s job (${RINFO[r].de}). Help with ping and cover.`, `Das ist die Aufgabe von ${holderName(r)} (${RINFO[r].de}). Unterstütze mit Ping und Deckung.`) });
   const peers = () => [...net.others.values()].filter(o => o.seen);
   const peerNear = (x, z, r) => peers().some(o => Math.hypot(o.x - x, o.z - z) < r);
   const gasOn = (i, ms) => Math.sin(ms / 1000 * .5 + i * 1.9) > -.15;
@@ -541,7 +552,7 @@ export function createGame(ctx) {
   const addPing = (x, z, name, color) => {
     const sp = new THREE.Sprite(new THREE.SpriteNodeMaterial({ map: haloTex, color: new THREE.Color(color || '#4ad8ff'), transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, opacity: .9, fog: false })); sp.renderOrder = 18; sp.scale.setScalar(7); const l = lbl(name + ': here!'); l.position.y = 2.2; sp.add(l); l.scale.set(.4, .1, 1); l.position.set(0, .35, 0); scene.add(sp); pings.push({ sp, x, z, t: 12 }); blip(880, .25, 'sine', .07); toast(`${name} pings a place.`, `${name} markiert einen Ort.`, 2500);
   };
-  const doPing = () => { if (!S.started || S.dead) return; const f = camera.getWorldDirection(new THREE.Vector3()), fl = Math.hypot(f.x, f.z) || 1, x = player.x + f.x / fl * 18, z = player.z + f.z / fl * 18; addPing(x, z, nameOf(net.id), (net.roster.find(p => p.id === net.id) || {}).color); net.send({ t: 'ev', k: 'ping', d: { x: Math.round(x), z: Math.round(z) } }); };
+  const doPing = () => { if (!S.started || S.dead) return; const f = camera.getWorldDirection(new THREE.Vector3()), fl = Math.hypot(f.x, f.z) || 1; let x = player.x + f.x / fl * 18, z = player.z + f.z / fl * 18; if (online() && myRoles().includes('scout')) { const gl = goal(); if (gl) { x = gl.x; z = gl.z; toast('Scout call: ' + gl.label, 'Späher-Ruf: ' + gl.de, 2500); } } addPing(x, z, nameOf(net.id), (net.roster.find(p => p.id === net.id) || {}).color); net.send({ t: 'ev', k: 'ping', d: { x: Math.round(x), z: Math.round(z) } }); };
   pingBtn.onclick = doPing; addEventListener('keydown', (e) => { if (e.code === 'KeyQ' && !e.repeat) doPing(); });
   net.onEv = (m) => {
     const who = nameOf(m.from), col = (net.roster.find(p => p.id === m.from) || {}).color;
@@ -555,8 +566,8 @@ export function createGame(ctx) {
     for (let i = pings.length - 1; i >= 0; i--) { const p = pings[i]; p.t -= dt; p.sp.position.set(p.x, heightAt(p.x, p.z) + 3 + Math.sin(t * 3) * .4, p.z); p.sp.material.opacity = Math.min(.9, p.t / 2); if (p.t <= 0) { scene.remove(p.sp); pings.splice(i, 1); } }
     // Auto: ohne Beifahrer nur 70 % Tempo
     if (c && walking && elapsed() > 25) enqueue('coopintro', 'base', 'Several of you? Good. Every station needs two pairs of hands: a diver and an air-line holder, a climber and a drone spotter, two switches at the falls. Ping a place with Q.', 'Ihr seid mehrere? Gut. Jede Station braucht zwei Paar Hände: Taucher und Luftleinen-Halter, Kletterer und Drohnen-Beobachter, zwei Schalter am Wasserfall. Mit Q markiert ihr einen Ort.');
-    car.cap = c && car.occupied() < 2 ? .7 : 1;
-    if (c && car.meSeat === 0 && car.occupied() < 2) enqueue('navhint', 'base', 'Driver: take a passenger. With a navigator calling the road you can drive at full speed.', 'Fahrer: nimm einen Beifahrer mit. Mit einem Navigator, der die Straße ansagt, fährst du volle Geschwindigkeit.');
+    car.cap = c && !net.car.go ? 0 : 1;
+    if (c && car.meSeat === 0 && !net.car.go && (player.keys.KeyW || player.keys.ArrowUp || player.joy.dy < -.25) && performance.now() - (S.carMsgT || 0) > 4000) { S.carMsgT = performance.now(); const mi = net.car.miss | 0; toast(`The car only starts when everyone sits in it (${mi} missing).`, `Das Auto fährt erst, wenn alle drinsitzen (${mi} fehlen noch).`, 3500); }
     // Drohnenpilot bekommt die Gaswelle am Mast angezeigt
     const m = mastPos(); let sp = '';
     if (c && drone.on && Math.hypot(drone.x - m[0], drone.z - m[1]) < 90) { const gc = gasCountdown(); sp = gc.on ? `GAS at the mast, ${gc.s} s left` : `Mast clear, gas returns in ${gc.s} s`; }
@@ -709,6 +720,7 @@ export function createGame(ctx) {
     if (g.heli) return hs && hs.landed ? ['Board the helicopter now', 'Jetzt in den Hubschrauber steigen'] : ['Go to the green landing zone', 'Zur grünen Landezone gehen'];
     if (!g.carOn) { const need = []; if (!has('key')) need.push('car key'); if (!has('fuel')) need.push('fuel'); if (!has('map')) need.push('map'); return need.length ? ['Search the hut: ' + need.join(', '), 'Hütte durchsuchen: Schlüssel, Benzin, Karte'] : ['Start the car', 'Das Auto starten']; }
     const parts = ['antenna', 'mic', 'accu'].filter(id => !has(id) && !g.used.includes(id));
+    if (parts.length) { const mine = parts.filter(id => canDo(PART_ROLE[id])), mr = myRoles(); if (online() && rolesOf(net.id).length && !mr.includes('scout') || mine.length < parts.length && mine.length) { if (mine.length) return [`${roleStr(mr)}: ${mine.map(p => PART_NAME[p][0]).join(', ')}`, `Deine Aufgabe: ${mine.map(p => PART_NAME[p][1]).join(', ')}`]; return [`${roleStr(mr)}: your part is done, help the others`, 'Dein Teil ist erledigt: hilf den anderen oder warte am Auto']; } if (mr.length === 1 && mr[0] === 'scout') return ['🧭 Scout: lead the way, ping the next goal (Q)', 'Späher: weise den Weg, markiere das nächste Ziel mit Q']; }
     if (parts.length) return ['Find radio parts: ' + parts.map(p => ({ antenna: 'antenna (Emerald Lakes)', mic: 'microphone (Blue Lake)', accu: 'battery pack (Taranaki Falls)' }[p])).join(', '), 'Funkteile suchen an den drei Orten'];
     if (!RADIO_PARTS.every(id => has(id))) return ['Bring the radio and its battery to the car', 'Funkgerät und Batterie zum Auto bringen'];
     return ['Build the radio next to the car', 'Funk am Auto zusammenbauen'];
@@ -817,7 +829,7 @@ export function createGame(ctx) {
   const safe = (name, f) => { try { f(); } catch (e) { S.errs = S.errs || {}; if (!S.errs[name]) { S.errs[name] = 1; try { window.__say && window.__say('Fehler in ' + name + ': ' + (e && (e.stack || e.message) || e)); } catch (_) { } } } };
   const hud = (dt) => {
     if (!S.started) return;
-    hudT -= dt; if (hudT <= 0) { hudT = .2; const l = Math.ceil(left()), m = Math.floor(l / 60), s = String(l % 60).padStart(2, '0'); clock.innerHTML = `${m}:${s}<small>${GS().heli ? (heliState() && heliState().landed ? 'HELICOPTER HERE' : 'HELI ARRIVES ' + Math.max(0, Math.ceil((GS().heli.arrive - gnow()) / 1000)) + ' s') : 'TIME LEFT'}</small>`; const ob = objective(); clock.innerHTML += `<div style="font:600 13px system-ui;margin-top:3px;text-shadow:0 2px 6px #000;white-space:nowrap">${ob[0]}<small style="opacity:.65">${ob[1]}</small></div>`; clock.style.color = l < 120 ? '#ff6a50' : '#fff'; hpbar.firstChild.style.width = Math.max(0, S.hp) + '%'; invbtn.textContent = `Inventory ${sizeUsed()}/${cap()}`; drawMini(); updateCtx(); refresh2(); }
+    hudT -= dt; if (hudT <= 0) { hudT = .2; const l = Math.ceil(left()), m = Math.floor(l / 60), s = String(l % 60).padStart(2, '0'); clock.innerHTML = `${m}:${s}<small>${GS().heli ? (heliState() && heliState().landed ? 'HELICOPTER HERE' : 'HELI ARRIVES ' + Math.max(0, Math.ceil((GS().heli.arrive - gnow()) / 1000)) + ' s') : 'TIME LEFT'}</small>`; const ob = objective(); clock.innerHTML += `<div style="font:600 13px system-ui;margin-top:3px;text-shadow:0 2px 6px #000;white-space:nowrap">${ob[0]}<small style="opacity:.65">${ob[1]}</small></div>`; { const g = GS(), tm = ['mic', 'antenna', 'accu'].map(id => (has(id) || g.used.includes(id) ? '✔ ' : '· ') + PART_NAME[id][1]).join('   '); if (online() && rolesOf(net.id).length) clock.innerHTML += `<div style="font:600 12px system-ui;margin-top:3px;opacity:.85;text-shadow:0 2px 6px #000;white-space:nowrap">${roleStr(rolesOf(net.id))}</div><div style="font:12px system-ui;opacity:.75;text-shadow:0 2px 6px #000;white-space:nowrap">Team: ${tm}</div>`; } clock.style.color = l < 120 ? '#ff6a50' : '#fff'; hpbar.firstChild.style.width = Math.max(0, S.hp) + '%'; invbtn.textContent = `Inventory ${sizeUsed()}/${cap()}`; drawMini(); updateCtx(); refresh2(); }
   };
   const upd = (dt, now) => { safe('upd', () => upd0(dt, now)); safe('hud', () => hud(dt)); };
   const refresh2 = () => { const sh = S.started ? '' : 'none'; clock.style.display = hpbar.style.display = invbtn.style.display = mini.style.display = sh; };

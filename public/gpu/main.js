@@ -117,7 +117,7 @@ async function boot() {
   let renderLobby = () => { }, loaded = false;
   net.onRoster = () => {
     renderLobby();
-    if (net.full) $('roster').textContent = 'Server voll (4/4) – Einzelspieler';
+    if (net.full) $('roster').textContent = 'Server voll (5/5) – Einzelspieler';
     else if (!net.ws || net.ws.readyState !== 1) $('roster').textContent = location.protocol === 'file:' ? '' : 'Verbinde …';
     else $('roster').innerHTML = net.roster.map(p => `<span style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:${p.color}"></span> ${p.name.replace(/[<>&]/g, '')}${p.id === net.id ? ' (du)' : ''}`).join('<br>');
     if (net.id >= 0 && !spawnDone && !params.has('at')) { spawnDone = true; player.x += Math.cos(SPAWN.yaw) * net.id * 2.2; player.z += -Math.sin(SPAWN.yaw) * net.id * 2.2; }
@@ -257,15 +257,18 @@ async function boot() {
     try { if (!touch) renderer.domElement.requestPointerLock(); } catch (_) { }
     last = performance.now(); ft = last; fc = 0;
   };
+  const ROLE_UI = [{ id: 'driver', ic: '🚗', de: 'Fahrer', desc: 'Fährt das Auto. Weiß, wo Schlüssel und Benzin liegen.' }, { id: 'diver', ic: '🤿', de: 'Taucher', desc: 'Taucht im Blue Lake nach dem Mikrofon.' }, { id: 'climber', ic: '🧗', de: 'Kletterer', desc: 'Steigt am Emerald Lake auf den Mast zur Antenne.' }, { id: 'tech', ic: '🔧', de: 'Techniker', desc: 'Holt die Batterie an den Wasserfällen und baut das Funkgerät.' }, { id: 'scout', ic: '🧭', de: 'Späher', desc: 'Läuft schneller, zeigt dem Team das nächste Ziel. Ab 5 Spielern.', opt: 1 }];
   renderLobby = () => {
     const box = $('lobby'); if (!box || started || !loaded) return; box.style.display = 'block';
     const ros = net.roster || [], gp = net.G && net.G.phase, running = gp && gp !== 'wait', on = online();
-    $('slots').innerHTML = [0, 1, 2, 3].map(i => { const p = ros.find(q => q.id === i); return p ? `<div class="card${p.ready ? ' on' : ''}"><i style="background:${p.color}"></i><b>${esc(p.name)}${p.id === net.id ? ' (du)' : ''}</b><span>${p.ready ? 'bereit' : 'macht sich fertig'}</span></div>` : '<div class="card empty"><i style="background:#555"></i><b>frei</b><span>wartet auf Spieler</span></div>'; }).join('');
+    $('slots').innerHTML = [0, 1, 2, 3, 4].filter(i => i < 4 || ros.some(q => q.id === 4)).map(i => { const p = ros.find(q => q.id === i); return p ? `<div class="card${p.ready ? ' on' : ''}"><i style="background:${p.color}"></i><b>${esc(p.name)}${p.id === net.id ? ' (du)' : ''}</b><span>${p.ready ? 'bereit' : 'macht sich fertig'}</span></div>` : '<div class="card empty"><i style="background:#555"></i><b>frei</b><span>wartet auf Spieler</span></div>'; }).join('');
+    { const me = ros.find(q => q.id === net.id); $('roles').style.display = on && !running ? 'grid' : 'none'; $('roles').innerHTML = '<h4>Wähle deine Rolle (oder lass sie dir zuteilen). Nur du kannst deine Spezialaufgabe erledigen.</h4>' + ROLE_UI.map(r => { const t = ros.find(q => q.role === r.id), mine = t && t.id === net.id; return `<div class="rl${mine ? ' me' : ''}${t && !mine ? ' taken' : ''}${r.opt ? ' opt' : ''}" data-r="${r.id}"><b>${r.ic} ${r.de}${r.opt ? ' (optional)' : ''}</b><span>${r.desc}</span>${t ? `<em>${mine ? 'du' : esc(t.name)}</em>` : ''}</div>`; }).join(''); }
     const nReady = ros.filter(p => p.ready).length, all = ros.length > 0 && nReady === ros.length;
     $('go').textContent = !on ? 'Allein spielen' : running ? 'Mitspielen' : lob.ready ? 'Doch noch nicht' : 'Bereit'; $('go').classList.toggle('rdy', lob.ready && !running);
     $('launch').style.display = on && !running && all && lob.ready ? 'inline-block' : 'none';
     $('lobbyhint').textContent = !on ? (net.full ? 'Der Server ist voll, du spielst allein.' : 'Keine Verbindung zum Server.') : running ? 'Die Runde läuft schon, du steigst direkt ein.' : all ? 'Alle sind bereit. Jeder von euch kann die Runde starten, dann geht es bei allen gleichzeitig los.' : `${nReady} von ${ros.length} bereit. Wartet, bis alle drin sind.`;
   };
+  $('roles').addEventListener('click', (e) => { const d = e.target.closest('.rl'); if (!d || !online()) return; const id = d.dataset.r, t = (net.roster || []).find(q => q.role === id); if (t && t.id !== net.id) return; net.send({ t: 'role', r: t ? null : id }); });
   $('go').addEventListener('click', () => {
     unlockSpeech();
     if (!online()) { if (net.full || net.retry > 2 || location.protocol === 'file:') return begin(); $('lobbyhint').textContent = 'Verbinde mit dem Server … gleich nochmal tippen.'; return; }

@@ -16,14 +16,14 @@ const cookies = h => Object.fromEntries((h || '').split(';').map(c => c.trim()).
 const authed = req => !PASSWORD || cookies(req.headers.cookie).rt === TOKEN;
 const PUBLIC = new Set(['/', '/index.html', '/health', '/favicon.ico', '/auth', '/auth/check']);
 const tries = new Map();   // IP -> {n, t}  (einfache Bremse gegen Raten)
-const MAX = 4;
+const MAX = 5;
 const INTRO_MS = 26000;   // Flugzeug-Film, danach beginnt die Uhr für alle gleichzeitig
 const TICK_MS = 50;             // 20 Snapshots pro Sekunde
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.mp3': 'audio/mpeg', '.bin': 'application/octet-stream', '.ico': 'image/x-icon', '.svg': 'image/svg+xml', '.wasm': 'application/wasm' };
 const GZ = new Set(['.html', '.js', '.json', '.bin', '.svg']);
 const gzCache = new Map();   // Pfad -> {mtime, buf}
-const COLORS = ['#e4572e', '#2e86e4', '#f2c230', '#b04fd1'];
+const COLORS = ['#e4572e', '#2e86e4', '#f2c230', '#b04fd1', '#3fbf7f'];
 
 let VERSION = '?'; try { VERSION = (await import('node:child_process')).execSync('git rev-parse --short HEAD', { cwd: path.dirname(fileURLToPath(import.meta.url)) }).toString().trim(); } catch (_) { }
 const STARTED = new Date().toISOString().slice(11, 16) + ' UTC';
@@ -71,14 +71,28 @@ const server = http.createServer((req, res) => {
 
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4096 });
 const slots = new Array(MAX).fill(null);   // slot -> {ws, name, st, role}
-const ROLES = ['car', 'drone', 'bio', 'guide'];
+const ROLES = ['driver', 'diver', 'climber', 'tech', 'scout'], CORE = ['driver', 'diver', 'climber', 'tech'];   // scout = optionale 5. Rolle
 const car = { x: 1045, z: -478, yaw: 1.57, driver: -1, pass: [], v: 0 };   // Teamfahrzeug (ein Auto für alle)
 const flags = new Set(); let marks = [];
 // ---- Spielstand (gemeinsames Inventar, Uhr, Funk, Hubschrauber) ----
 const SIZE = { key: 1, battery: 1, medkit: 2, backpack: 0, drone: 2, map: 1, radio: 2, fuel: 2, water: 1, mask: 1, antenna: 1, mic: 1, accu: 2, scuba: 2, torch: 1 };
 const GAME_MS = 15 * 60 * 1000, CALL_LAST_MS = 13 * 60 * 1000, HELI_MS = 20 * 1000, WAIT_BOARD_MS = 45 * 1000;
 let G;
-const newGame = () => { G = { phase: 'wait', t0: 0, inv: [], used: [], drops: {}, carOn: false, heli: null, boarded: [], dead: [], endAt: 0, res: null }; };
+const newGame = () => { G = { phase: 'wait', t0: 0, inv: [], used: [], drops: {}, carOn: false, heli: null, boarded: [], dead: [], endAt: 0, res: null, roles: {} }; };
+function assignRoles() {   // Wunsch aus der Lobby bleibt, freie Kernrollen werden auf die Anwesenden verteilt, Späher nur gewählt oder als Füller
+  const pl = slots.map((q, i) => q ? i : -1).filter(i => i >= 0), r = {};
+  for (const i of pl) r[i] = slots[i].role ? [slots[i].role] : [];
+  const taken = new Set(pl.map(i => slots[i].role).filter(Boolean));
+  for (const role of CORE.filter(c => !taken.has(c))) {
+    const cand = pl.slice().sort((a, b) => r[a].length - r[b].length || (r[a][0] === 'scout') - (r[b][0] === 'scout'));
+    if (cand.length) r[cand[0]].push(role);
+  }
+  for (const i of pl) if (!r[i].length) r[i].push('scout');
+  G.roles = r;
+}
+// darf dieser Spieler die Aufgabe der Rolle erledigen? (fällt der Rolleninhaber aus, darf jeder)
+const can = (slot, role) => { const r = G.roles || {}; const holders = Object.keys(r).map(Number).filter(i => slots[i] && !G.dead.includes(i) && r[i].includes(role)); return !holders.length || holders.includes(slot); };
+const PART_ROLE = { mic: 'diver', antenna: 'climber', accu: 'tech' };
 newGame();
 const capacity = () => 10 + (G.inv.includes('backpack') ? 4 : 0);
 const usedSlots = () => G.inv.reduce((n, id) => n + (SIZE[id] || 0), 0);
@@ -119,21 +133,20 @@ wss.on('connection', (ws, req) => {
     else if (m.t === 'car') {
       if (m.a === 'enter') {
         if (!G.carOn) return;
-        const holder = slots.some(q => q && q.role === 'car');
-        if (car.driver < 0 && (me.role === 'car' || !holder) && !car.pass.includes(slot)) car.driver = slot;
-        else if (car.driver >= 0 && car.driver !== slot && !car.pass.includes(slot) && car.pass.length < 3) car.pass.push(slot);
+        if (car.driver < 0 && can(slot, 'driver') && !car.pass.includes(slot)) car.driver = slot;
+        else if (car.driver !== slot && !car.pass.includes(slot) && car.pass.length < 4) car.pass.push(slot);
       } else if (m.a === 'leave') {
         if (car.driver === slot) { car.driver = -1; car.pass = []; car.v = 0; } else car.pass = car.pass.filter(i => i !== slot);
       } else if (m.a === 'state' && car.driver === slot) { car.x = num(m.x); car.z = num(m.z); car.yaw = num(m.yaw, 10); car.v = num(m.v, 40); }
     }
     else if (m.t === 'g') {
       const id = String(m.id || '').slice(0, 14), ok = (c) => c && G.phase === 'play';
-      if (m.a === 'start') { if (process.env.GAME_DEV && G.phase === 'wait') { G.phase = 'play'; G.t0 = Date.now(); gcast(); } }
-      else if (m.a === 'launch') { if (G.phase === 'wait' && slots.filter(Boolean).every(q => q.ready)) { G.phase = 'intro'; G.goAt = Date.now(); gcast(); } }
-      else if (m.a === 'pick' && ok(SIZE[id] != null && !G.inv.includes(id) && !G.used.includes(id))) { const room = capacity() + (id === 'backpack' ? 4 : 0) - usedSlots(); if (SIZE[id] <= room) { G.inv.push(id); delete G.drops[id]; gcast(); } else send(ws, { t: 'gfull' }); }
+      if (m.a === 'start') { if (process.env.GAME_DEV && G.phase === 'wait') { assignRoles(); G.phase = 'play'; G.t0 = Date.now(); gcast(); } }
+      else if (m.a === 'launch') { if (G.phase === 'wait' && slots.filter(Boolean).every(q => q.ready)) { assignRoles(); G.phase = 'intro'; G.goAt = Date.now(); gcast(); } }
+      else if (m.a === 'pick' && ok(SIZE[id] != null && !G.inv.includes(id) && !G.used.includes(id) && (!PART_ROLE[id] || can(slot, PART_ROLE[id])))) { const room = capacity() + (id === 'backpack' ? 4 : 0) - usedSlots(); if (SIZE[id] <= room) { G.inv.push(id); delete G.drops[id]; gcast(); } else send(ws, { t: 'gfull' }); }
       else if (m.a === 'drop' && ok(G.inv.includes(id))) { G.inv = G.inv.filter(q => q !== id); if (usedSlots() > capacity()) { G.inv.push(id); return send(ws, { t: 'gfull' }); } G.drops[id] = [num(m.x), num(m.z)]; gcast(); }
       else if (m.a === 'startcar' && ok(!G.carOn && G.inv.includes('key') && G.inv.includes('fuel'))) { G.inv = G.inv.filter(q => q !== 'key' && q !== 'fuel'); G.used.push('key', 'fuel'); G.carOn = true; gcast(); }
-      else if (m.a === 'build' && ok(!G.heli && Date.now() - G.t0 <= CALL_LAST_MS && ['radio', 'battery', 'antenna', 'mic', 'accu'].every(q => G.inv.includes(q)))) { const used = ['radio', 'battery', 'antenna', 'mic', 'accu']; G.inv = G.inv.filter(q => !used.includes(q)); G.used.push(...used); G.heli = { x: num(m.x), z: num(m.z), arrive: Date.now() + HELI_MS, leave: 0 }; gcast(); }
+      else if (m.a === 'build' && ok(can(slot, 'tech') && !G.heli && Date.now() - G.t0 <= CALL_LAST_MS && ['radio', 'battery', 'antenna', 'mic', 'accu'].every(q => G.inv.includes(q)))) { const used = ['radio', 'battery', 'antenna', 'mic', 'accu']; G.inv = G.inv.filter(q => !used.includes(q)); G.used.push(...used); G.heli = { x: num(m.x), z: num(m.z), arrive: Date.now() + HELI_MS, leave: 0 }; gcast(); }
       else if (m.a === 'board' && ok(G.heli && Date.now() >= G.heli.arrive && !G.heli.leave && !G.boarded.includes(slot) && !G.dead.includes(slot))) { G.boarded.push(slot); gcast(); }
       else if (m.a === 'dead' && ok(!G.dead.includes(slot) && !G.boarded.includes(slot))) { G.dead.push(slot); gcast(); }
       else if (m.a === 'newround') { if (G.phase === 'win' || G.phase === 'lose') { newGame(); car.x = 1045; car.z = -478; car.yaw = 1.57; car.driver = -1; car.pass = []; car.v = 0; for (const q of slots) if (q) send(q.ws, { t: 'reload' }); } }
@@ -165,6 +178,8 @@ function sendSharedAll() { const m = sharedMsg(); for (const s of slots) if (s) 
 setInterval(() => {
   const states = slots.map((s, i) => s && s.st && { id: i, ...s.st }).filter(Boolean);
   if (!slots.some(Boolean)) return;
+  const al = alive(), miss = car.driver < 0 ? al.length : al.filter(i => i !== car.driver && !car.pass.includes(i)).length;
+  car.go = car.driver >= 0 && miss === 0 ? 1 : 0; car.miss = miss;
   for (const s of slots) if (s) send(s.ws, { t: 'snap', p: states, c: car });
 }, TICK_MS);
 

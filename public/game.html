@@ -26,6 +26,7 @@ canvas{display:block;width:100vw;height:100vh;touch-action:none}
 .card b{font-weight:650;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .card span{font-size:12px;opacity:.7}
 .card.on{border-color:#4ade80aa;background:#0f2a1a99}.card.on span{color:#7ff0a8;opacity:1}
+#roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:12px auto 0;max-width:720px}.rl{border:1px solid #ffffff33;border-radius:12px;padding:8px 10px;background:#0006;font-size:13px;text-align:left;cursor:pointer}.rl b{display:block;font-size:14px}.rl span{opacity:.7;font-size:12px;line-height:1.3;display:block}.rl em{font-style:normal;font-size:12px;color:#ffd27a}.rl.me{border-color:#f0a860;background:#3a2412aa}.rl.taken{opacity:.45;cursor:default}.rl.opt{border-style:dashed}#roles h4{grid-column:1/-1;margin:0;font-weight:600;font-size:13px;opacity:.7}
 .card.empty{opacity:.35;border-style:dashed}
 .btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}
 #go,#launch{margin-top:0!important;visibility:visible!important;display:inline-block;padding:13px 26px;border-radius:999px;font-weight:650;cursor:pointer}
@@ -64,6 +65,7 @@ if(!navigator.gpu&&!/[?&]gpu=1/.test(location.search)&&!/[?&]test=1/.test(locati
 <div id="lobby">
 <input id="name" placeholder="Dein Name" maxlength="16" autocomplete="off">
 <div id="slots"></div>
+<div id="roles"></div>
 <div class="btns"><b id="go">Bereit</b><b id="launch">Alle gemeinsam starten</b></div>
 <p id="lobbyhint"></p>
 <p class="foot" style="margin-top:6px"><a href="#" id="vtest">Stimmen testen</a></p><p id="vinfo" class="foot" style="margin-top:2px;font-size:11px"></p>
