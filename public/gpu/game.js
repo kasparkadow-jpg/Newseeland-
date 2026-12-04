@@ -769,6 +769,7 @@ export function createGame(ctx) {
     if (g.heli && g.heli.leave && S.inHeli && !S.msgSeen.has('film:liftoff') && !S.cine) { filmStart('liftoff', {}); return; }
     if (S.cine) return;
     if (S.sign) return;
+    if (!S.msgSeen.has('sign')) { S.msgSeen.add('sign'); showSign(); return; }
     const ng = !S.rude;   // Tiere sprechen nur, wenn ihr höflich wart
     // ---- Filmszenen ----
     if (!S.msgSeen.has('film:wake') && walking && e > .4) { filmStart('wake', { x: player.x, z: player.z }); return; }
@@ -867,7 +868,7 @@ export function createGame(ctx) {
   const safe = (name, f) => { try { f(); } catch (e) { S.errs = S.errs || {}; if (!S.errs[name]) { S.errs[name] = 1; try { window.__say && window.__say('Fehler in ' + name + ': ' + (e && (e.stack || e.message) || e)); } catch (_) { } } } };
   const hud = (dt) => {
     if (!S.started) return;
-    if (GS().phase === 'play' && !S.cine && !S.sign && !S.msgSeen.has('sign') && !S.dead) { S.msgSeen.add('sign'); showSign(); }
+    if (GS().phase === 'play' && !S.sign && !S.msgSeen.has('sign') && !S.dead) { S.msgSeen.add('sign'); showSign(); }
     hudT -= dt; if (hudT <= 0) { hudT = .2; const l = Math.ceil(left()), m = Math.floor(l / 60), s = String(l % 60).padStart(2, '0'); clock.innerHTML = `${m}:${s}<small>${GS().heli ? (heliState() && heliState().landed ? 'HELICOPTER HERE' : 'HELI ARRIVES ' + Math.max(0, Math.ceil((GS().heli.arrive - gnow()) / 1000)) + ' s') : 'TIME LEFT'}</small>`; const ob = objective(); clock.innerHTML += `<div style="font:600 13px system-ui;margin-top:3px;text-shadow:0 2px 6px #000;white-space:nowrap">${ob[0]}<small style="opacity:.65">${ob[1]}</small></div>`; { const g = GS(), tm = ['mic', 'antenna', 'accu'].map(id => (has(id) || g.used.includes(id) ? '✔ ' : '· ') + PART_NAME[id][1]).join('   '); if (online() && rolesOf(net.id).length) clock.innerHTML += `<div style="font:600 12px system-ui;margin-top:3px;opacity:.85;text-shadow:0 2px 6px #000;white-space:nowrap">${roleStr(rolesOf(net.id))}</div><div style="font:12px system-ui;opacity:.75;text-shadow:0 2px 6px #000;white-space:nowrap">Team: ${tm}</div>`; } clock.style.color = l < 120 ? '#ff6a50' : '#fff'; hpbar.firstChild.style.width = Math.max(0, S.hp) + '%'; invbtn.textContent = `Inventory ${sizeUsed()}/${cap()}`; drawMini(); updateCtx(); refresh2(); }
   };
   const upd = (dt, now) => { safe('upd', () => upd0(dt, now)); safe('hud', () => hud(dt)); };
