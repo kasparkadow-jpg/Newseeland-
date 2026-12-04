@@ -43,12 +43,12 @@ export class Player {
     const mx = cy * ix + sy * iz, mz = -sy * ix + cy * iz;     // Welt-Richtung
     const here = slopeAt(this.x, this.z);
     const wl = waterAt(this.x, this.z), gnd0 = heightAt(this.x, this.z), depth = wl != null ? wl - gnd0 : 0, swim = depth > 1.3;
-    let sp = (run ? 9.0 : 4.0) * this.speedMul * (this.ropeBoost ? 1.2 : 1) * (1 - Math.min(.55, here * (this.ropeBoost ? 0 : .55))) * (swim ? .5 : depth > .25 ? .75 : 1);
+    let sp = (run ? 9.0 : 4.0) * this.speedMul * (this.ropeBoost ? 1.2 : 1) * 1 * (swim ? .5 : depth > .25 ? .75 : 1);
     this.moving = l > .05;
     if (this.moving) {
       const step = sp * dt;
       const tx = this.x + mx * step, tz = this.z + mz * step;
-      const ok = (x, z) => inWorld(x, z, 40) && inPlay(x, z) && !inPool(x, z, 1.2) && !inSolid(x, z) && slopeAt(x, z) < 1.55;
+      const ok = (x, z) => inWorld(x, z, 40) && inPlay(x, z) && !inPool(x, z, 1.2) && !inSolid(x, z);   // keine Steigungsgrenze: man kommt jeden Hang hoch
       if (ok(tx, tz)) { this.x = tx; this.z = tz; }
       else if (ok(tx, this.z)) this.x = tx; else if (ok(this.x, tz)) this.z = tz;
       this.bob += step * (run ? 2.3 : 2.0); this.stepAcc += step;
