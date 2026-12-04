@@ -1,209 +1,210 @@
-[
- {
-  "id": "bl1",
-  "st": "bl",
-  "fen": "The Blue Lake is tapu. That is a Māori word.",
-  "fde": "Der Blue Lake ist tapu. Das ist ein Māori-Wort.",
-  "en": "What does 'tapu' mean?",
-  "de": "Was bedeutet 'tapu'?",
-  "o": [
-   {
-    "en": "Sacred",
-    "de": "Heilig"
-   },
-   {
-    "en": "Dangerous",
-    "de": "Gefährlich"
-   },
-   {
-    "en": "Cold",
-    "de": "Kalt"
-   }
-  ],
-  "a": 0
+{
+ "stations": {
+  "bl": {
+   "title": "Blue Lake · Te Wai-whakaata",
+   "en": "Now you arrived at the Blue Lake. The lake lies in a volcanic crater and its water is very still and clear. For the Māori people the lake is tapu, which means sacred, so nobody swims or fishes there. The lake is part of the Tongariro Alpine Crossing, a famous walk that is 19.4 km long.",
+   "de": "Jetzt seid ihr am Blue Lake angekommen. Der See liegt in einem Vulkankrater, und sein Wasser ist sehr ruhig und klar. Für die Māori ist der See tapu, das heißt heilig, deshalb schwimmt und fischt dort niemand. Der See liegt am Tongariro Alpine Crossing, einer berühmten Wanderung, die 19,4 km lang ist."
+  },
+  "em": {
+   "title": "Emerald Lakes",
+   "en": "Now you arrived at the Emerald Lakes. The lakes are bright green because minerals from the volcanic rock dissolve in the water. They lie in old explosion craters on the slope of Mount Tongariro. Steam and sulphur gas rise from the ground, so the area can be dangerous. Nearby stands Mount Ngāuruhoe, a volcano with the shape of a cone.",
+   "de": "Jetzt seid ihr bei den Emerald Lakes angekommen. Die Seen sind hellgrün, weil sich Mineralien aus dem Vulkangestein im Wasser lösen. Sie liegen in alten Explosionskratern am Hang des Mount Tongariro. Aus dem Boden steigen Dampf und Schwefelgas auf, deshalb kann das Gebiet gefährlich sein. In der Nähe steht der Mount Ngāuruhoe, ein Vulkan in Form eines Kegels."
+  },
+  "wf": {
+   "title": "Taranaki Falls",
+   "en": "Now you arrived at the Taranaki Falls. The waterfall is on the Wairere Stream, which starts on Mount Ruapehu. The loop walk to the falls is 6 km long and you can walk it in two directions, the lower track and the upper track. Near the falls there is a big lava flow, which was formed by a volcanic eruption about 15,000 years ago.",
+   "de": "Jetzt seid ihr bei den Taranaki Falls angekommen. Der Wasserfall liegt am Wairere Stream, der am Mount Ruapehu entspringt. Der Rundweg zu den Fällen ist 6 km lang, und man kann ihn in zwei Richtungen gehen, auf dem unteren und auf dem oberen Weg. In der Nähe der Fälle gibt es einen großen Lavastrom, der vor etwa 15.000 Jahren bei einem Vulkanausbruch entstand."
+  }
  },
- {
-  "id": "bl2",
-  "st": "bl",
-  "fen": "Tongariro was the first national park in New Zealand. It was created in 1887.",
-  "fde": "Tongariro war der erste Nationalpark Neuseelands. Er wurde 1887 gegründet.",
-  "en": "When was Tongariro National Park created?",
-  "de": "Wann wurde der Tongariro-Nationalpark gegründet?",
-  "o": [
-   {
-    "en": "1950",
-    "de": "1950"
-   },
-   {
-    "en": "1887",
-    "de": "1887"
-   },
-   {
-    "en": "2005",
-    "de": "2005"
-   }
-  ],
-  "a": 1
- },
- {
-  "id": "bl3",
-  "st": "bl",
-  "fen": "Tongariro is a World Heritage Site for its nature and for its Māori culture.",
-  "fde": "Tongariro ist Weltkulturerbe wegen seiner Natur und seiner Māori-Kultur.",
-  "en": "Why is Tongariro a World Heritage Site?",
-  "de": "Warum ist Tongariro Welterbe?",
-  "o": [
-   {
-    "en": "For its beaches",
-    "de": "Für seine Strände"
-   },
-   {
-    "en": "For its skyscrapers",
-    "de": "Für seine Wolkenkratzer"
-   },
-   {
-    "en": "For its nature and Māori culture",
-    "de": "Für Natur und Māori-Kultur"
-   }
-  ],
-  "a": 2
- },
- {
-  "id": "em1",
-  "st": "em",
-  "fen": "The Emerald Lakes are bright green because of minerals from the volcanic rock.",
-  "fde": "Die Emerald Lakes sind hellgrün wegen Mineralien aus dem Vulkangestein.",
-  "en": "Why are the Emerald Lakes green?",
-  "de": "Warum sind die Emerald Lakes grün?",
-  "o": [
-   {
-    "en": "Green fish",
-    "de": "Grüne Fische"
-   },
-   {
-    "en": "Minerals from the rock",
-    "de": "Mineralien aus dem Gestein"
-   },
-   {
-    "en": "Green paint",
-    "de": "Grüne Farbe"
-   }
-  ],
-  "a": 1
- },
- {
-  "id": "em2",
-  "st": "em",
-  "fen": "Mount Ngāuruhoe is a perfect cone, about 2,291 metres high.",
-  "fde": "Der Ngāuruhoe ist ein perfekter Kegel, etwa 2291 Meter hoch.",
-  "en": "What shape does Ngāuruhoe have?",
-  "de": "Welche Form hat der Ngāuruhoe?",
-  "o": [
-   {
-    "en": "A cone",
-    "de": "Ein Kegel"
-   },
-   {
-    "en": "A box",
-    "de": "Ein Würfel"
-   },
-   {
-    "en": "A flat table",
-    "de": "Ein flacher Tisch"
-   }
-  ],
-  "a": 0
- },
- {
-  "id": "em3",
-  "st": "em",
-  "fen": "Near the Emerald Lakes, steam and sulphur gas rise from the ground. The gas can be dangerous.",
-  "fde": "Bei den Emerald Lakes steigen Dampf und Schwefelgas aus dem Boden. Das Gas kann gefährlich sein.",
-  "en": "What should you do when volcanic gas comes?",
-  "de": "Was tut man, wenn Vulkangas kommt?",
-  "o": [
-   {
-    "en": "Take a deep breath",
-    "de": "Tief einatmen"
-   },
-   {
-    "en": "Lie down",
-    "de": "Sich hinlegen"
-   },
-   {
-    "en": "Move away from it",
-    "de": "Sich davon entfernen"
-   }
-  ],
-  "a": 2
- },
- {
-  "id": "wf1",
-  "st": "wf",
-  "fen": "Taranaki Falls is a waterfall about 20 metres high.",
-  "fde": "Die Taranaki Falls sind ein Wasserfall von etwa 20 Metern Höhe.",
-  "en": "How high is Taranaki Falls, roughly?",
-  "de": "Wie hoch sind die Taranaki Falls ungefähr?",
-  "o": [
-   {
-    "en": "2 metres",
-    "de": "2 Meter"
-   },
-   {
-    "en": "200 metres",
-    "de": "200 Meter"
-   },
-   {
-    "en": "20 metres",
-    "de": "20 Meter"
-   }
-  ],
-  "a": 2
- },
- {
-  "id": "wf2",
-  "st": "wf",
-  "fen": "The kiwi is a flightless bird. It is active at night and a symbol of New Zealand.",
-  "fde": "Der Kiwi ist ein flugunfähiger Vogel. Er ist nachts aktiv und ein Symbol Neuseelands.",
-  "en": "What can a kiwi NOT do?",
-  "de": "Was kann ein Kiwi NICHT?",
-  "o": [
-   {
-    "en": "Fly",
-    "de": "Fliegen"
-   },
-   {
-    "en": "Walk",
-    "de": "Laufen"
-   },
-   {
-    "en": "Eat",
-    "de": "Fressen"
-   }
-  ],
-  "a": 0
- },
- {
-  "id": "wf3",
-  "st": "wf",
-  "fen": "The tūī is a native bird. It can copy sounds and even human words.",
-  "fde": "Der Tūī ist ein einheimischer Vogel. Er kann Geräusche und sogar Wörter nachahmen.",
-  "en": "Which bird can copy human words?",
-  "de": "Welcher Vogel kann Wörter nachahmen?",
-  "o": [
-   {
-    "en": "Kiwi",
-    "de": "Kiwi"
-   },
-   {
-    "en": "Tūī",
-    "de": "Tūī"
-   },
-   {
-    "en": "Penguin",
-    "de": "Pinguin"
-   }
-  ],
-  "a": 1
- }
-]
+ "questions": [
+  {
+   "id": "bl1",
+   "st": "bl",
+   "en": "What does 'tapu' mean?",
+   "de": "Was bedeutet 'tapu'?",
+   "o": [
+    {
+     "en": "Sacred",
+     "de": "Heilig"
+    },
+    {
+     "en": "Dangerous",
+     "de": "Gefährlich"
+    },
+    {
+     "en": "Cold",
+     "de": "Kalt"
+    }
+   ],
+   "a": 0
+  },
+  {
+   "id": "bl2",
+   "st": "bl",
+   "en": "Where does the Blue Lake lie?",
+   "de": "Wo liegt der Blue Lake?",
+   "o": [
+    {
+     "en": "In a desert",
+     "de": "In einer Wüste"
+    },
+    {
+     "en": "In a volcanic crater",
+     "de": "In einem Vulkankrater"
+    },
+    {
+     "en": "In a cave",
+     "de": "In einer Höhle"
+    }
+   ],
+   "a": 1
+  },
+  {
+   "id": "bl3",
+   "st": "bl",
+   "en": "How long is the Tongariro Alpine Crossing?",
+   "de": "Wie lang ist das Tongariro Alpine Crossing?",
+   "o": [
+    {
+     "en": "2 km",
+     "de": "2 km"
+    },
+    {
+     "en": "19.4 km",
+     "de": "19,4 km"
+    },
+    {
+     "en": "94 km",
+     "de": "94 km"
+    }
+   ],
+   "a": 1
+  },
+  {
+   "id": "em1",
+   "st": "em",
+   "en": "Why are the Emerald Lakes green?",
+   "de": "Warum sind die Emerald Lakes grün?",
+   "o": [
+    {
+     "en": "Green fish",
+     "de": "Grüne Fische"
+    },
+    {
+     "en": "Minerals from the rock",
+     "de": "Mineralien aus dem Gestein"
+    },
+    {
+     "en": "Green paint",
+     "de": "Grüne Farbe"
+    }
+   ],
+   "a": 1
+  },
+  {
+   "id": "em2",
+   "st": "em",
+   "en": "What rises from the ground near the lakes?",
+   "de": "Was steigt bei den Seen aus dem Boden auf?",
+   "o": [
+    {
+     "en": "Steam and sulphur gas",
+     "de": "Dampf und Schwefelgas"
+    },
+    {
+     "en": "Snow",
+     "de": "Schnee"
+    },
+    {
+     "en": "Water from a fountain",
+     "de": "Wasser aus einem Brunnen"
+    }
+   ],
+   "a": 0
+  },
+  {
+   "id": "em3",
+   "st": "em",
+   "en": "What shape does Mount Ngāuruhoe have?",
+   "de": "Welche Form hat der Mount Ngāuruhoe?",
+   "o": [
+    {
+     "en": "A box",
+     "de": "Ein Würfel"
+    },
+    {
+     "en": "A flat table",
+     "de": "Ein flacher Tisch"
+    },
+    {
+     "en": "A cone",
+     "de": "Ein Kegel"
+    }
+   ],
+   "a": 2
+  },
+  {
+   "id": "wf1",
+   "st": "wf",
+   "en": "Where does the water of Taranaki Falls come from?",
+   "de": "Woher kommt das Wasser der Taranaki Falls?",
+   "o": [
+    {
+     "en": "From Lake Taupō",
+     "de": "Vom Lake Taupō"
+    },
+    {
+     "en": "From the Wairere Stream on Mount Ruapehu",
+     "de": "Vom Wairere Stream am Mount Ruapehu"
+    },
+    {
+     "en": "From the Emerald Lakes",
+     "de": "Von den Emerald Lakes"
+    }
+   ],
+   "a": 1
+  },
+  {
+   "id": "wf2",
+   "st": "wf",
+   "en": "How long is the loop walk to Taranaki Falls?",
+   "de": "Wie lang ist der Rundweg zu den Taranaki Falls?",
+   "o": [
+    {
+     "en": "2 km",
+     "de": "2 km"
+    },
+    {
+     "en": "6 km",
+     "de": "6 km"
+    },
+    {
+     "en": "19 km",
+     "de": "19 km"
+    }
+   ],
+   "a": 1
+  },
+  {
+   "id": "wf3",
+   "st": "wf",
+   "en": "How old is the lava flow at Taranaki Falls?",
+   "de": "Wie alt ist der Lavastrom an den Taranaki Falls?",
+   "o": [
+    {
+     "en": "About 100 years old",
+     "de": "Etwa 100 Jahre alt"
+    },
+    {
+     "en": "About 1,000 years old",
+     "de": "Etwa 1.000 Jahre alt"
+    },
+    {
+     "en": "About 15,000 years old",
+     "de": "Etwa 15.000 Jahre alt"
+    }
+   ],
+   "a": 2
+  }
+ ]
+}
