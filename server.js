@@ -211,7 +211,7 @@ setInterval(() => {
   if (G.phase !== 'play') return; const now = Date.now();
   if (G.heli && !G.heli.leave && now >= G.heli.arrive) { const al = alive().filter(i => !G.boarded.includes(i)); if ((al.length === 0 && G.boarded.length) || now >= G.heli.arrive + WAIT_BOARD_MS) { G.heli.leave = now; gcast(); } }
   if (G.heli && G.heli.leave && now >= G.heli.leave + 12000) return finish(G.boarded.length ? 'win' : 'lose');
-  if (!G.heli || !G.heli.leave) { if (now - G.t0 >= GAME_MS) return finish('lose'); if (slots.some(Boolean) && alive().length === 0 && G.boarded.length === 0) return finish('lose'); }
+  if (!G.heli || !G.heli.leave) { if (now - G.t0 >= GAME_MS) return finish('lose'); }
   if (Math.floor(now / 1000) % 5 === 0) gcast();
 }, 1000);
 

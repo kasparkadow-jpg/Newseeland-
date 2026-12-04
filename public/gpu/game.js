@@ -265,10 +265,14 @@ export function createGame(ctx) {
   const bombGeo = new THREE.RingGeometry(0, 5, 28), bombMat = new THREE.MeshBasicNodeMaterial({ color: 0xff4020, transparent: true, opacity: .55, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
   const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(1.6, 1), new THREE.MeshBasicNodeMaterial({ color: 0xff6a20, fog: false })); rock.visible = false; scene.add(rock);
   const flash = new THREE.Sprite(new THREE.SpriteNodeMaterial({ color: 0xffa040, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); flash.scale.set(30, 30, 1); flash.visible = false; scene.add(flash);
-  const damage = (n, why) => { if (S.dead || S.inHeli || S.cine) return; S.hp -= n; hit.style.transition = 'none'; hit.style.opacity = Math.min(.6, n / 80); requestAnimationFrame(() => { hit.style.transition = 'opacity .5s'; hit.style.opacity = 0; }); if (S.hp <= 0) die(why); };
-  const die = (why) => {
-    S.dead = true; S.hp = 0; send({ a: 'dead' }); if (drone.on) drone.stop(); if (car.meSeat >= 0) car.request('leave'); player.mode = 'ghost'; player.ic = 1; S.gx = player.x; S.gy = (player.camY || player.y) + 6; S.gz = player.z; blip(120, .8, 'sawtooth', .15, 40);
-    toast('You died. You are now a ghost.', 'Du bist gestorben und schwebst jetzt als Geist. Hilf dem Team beim Suchen.', 9000);
+  const damage = (n, why) => { if (S.dead || S.inHeli || S.cine || S.respT > 0) return; S.hp -= n; hit.style.transition = 'none'; hit.style.opacity = Math.min(.6, n / 80); requestAnimationFrame(() => { hit.style.transition = 'opacity .5s'; hit.style.opacity = 0; }); if (S.hp <= 0) die(why); };
+  const die = (why) => {   // kein Ausscheiden: kurz benommen, dann geht es an der Huette weiter
+    S.hp = 0; S.respT = 4; if (drone.on) drone.stop(); if (car.meSeat >= 0) car.request('leave'); player.freeze = true; blip(120, .8, 'sawtooth', .15, 40);
+    toast('You collapsed. Back on your feet in a moment!', 'Du bist zusammengebrochen. Gleich geht es weiter!', 4000);
+  };
+  const respawnTick = (dt) => {
+    if (!(S.respT > 0)) return; S.respT -= dt; if (S.respT > 0) return; S.respT = 0;
+    S.hp = 100; player.x = HUT.x + 7; player.z = HUT.z + 2; player.mode = 'walk'; player.ic = 0; if (!S.cine && !S.sign && !S.info) player.freeze = false; toast('Keep going!', 'Weiter geht es!', 2500);
   };
   const phase = (dt) => {
     const e = elapsed(), g = GS(); if (g.phase !== 'play') return;
@@ -895,6 +899,7 @@ export function createGame(ctx) {
   const safe = (name, f) => { try { f(); } catch (e) { S.errs = S.errs || {}; if (!S.errs[name]) { S.errs[name] = 1; try { window.__say && window.__say('Fehler in ' + name + ': ' + (e && (e.stack || e.message) || e)); } catch (_) { } } } };
   const hud = (dt) => {
     if (!S.started) return;
+    respawnTick(dt);
     quizTickUI();
     if (GS().phase === 'play' && !S.sign && !S.msgSeen.has('sign') && !S.dead) { S.msgSeen.add('sign'); showSign(); }
     hudT -= dt; if (hudT <= 0) { hudT = .2; const l = Math.ceil(left()), m = Math.floor(l / 60), s = String(l % 60).padStart(2, '0'); clock.innerHTML = `${m}:${s}<small>${GS().heli ? (heliState() && heliState().landed ? 'HELICOPTER HERE' : 'HELI ARRIVES ' + Math.max(0, Math.ceil((GS().heli.arrive - gnow()) / 1000)) + ' s') : 'TIME LEFT'}</small>`; const ob = objective(); clock.innerHTML += `<div style="font:600 13px system-ui;margin-top:3px;text-shadow:0 2px 6px #000;white-space:nowrap">${ob[0]}<small style="opacity:.65">${ob[1]}</small></div>`; { const g = GS(), tm = ['mic', 'antenna', 'accu'].map(id => (has(id) || g.used.includes(id) ? '✔ ' : '· ') + PART_NAME[id][1]).join('   '); if (online() && rolesOf(net.id).length) clock.innerHTML += `<div style="font:600 12px system-ui;margin-top:3px;opacity:.85;text-shadow:0 2px 6px #000;white-space:nowrap">${roleStr(rolesOf(net.id))}</div><div style="font:12px system-ui;opacity:.75;text-shadow:0 2px 6px #000;white-space:nowrap">Team: ${tm}</div><div style="font:12px system-ui;opacity:.75;text-shadow:0 2px 6px #000;white-space:nowrap">🥝 Quiz ${g.quiz && g.quiz.pass ? Object.keys(g.quiz.pass).length : 0}/3 stations</div>`; } clock.style.color = l < 120 ? '#ff6a50' : '#fff'; hpbar.firstChild.style.width = Math.max(0, S.hp) + '%'; invbtn.textContent = `Inventory ${sizeUsed()}/${cap()}`; drawMini(); updateCtx(); refresh2(); }
