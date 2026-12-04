@@ -18,7 +18,7 @@ const PUBLIC = new Set(['/', '/index.html', '/health', '/favicon.ico', '/auth', 
 const tries = new Map();   // IP -> {n, t}  (einfache Bremse gegen Raten)
 const MAX = 4;
 const INTRO_MS = 26000;   // Flugzeug-Film, danach beginnt die Uhr für alle gleichzeitig
-const TICK_MS = 100;            // 10 Snapshots pro Sekunde
+const TICK_MS = 50;             // 20 Snapshots pro Sekunde
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.mp3': 'audio/mpeg', '.bin': 'application/octet-stream', '.ico': 'image/x-icon', '.svg': 'image/svg+xml', '.wasm': 'application/wasm' };
 const GZ = new Set(['.html', '.js', '.json', '.bin', '.svg']);

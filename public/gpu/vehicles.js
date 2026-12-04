@@ -73,10 +73,10 @@ export function createCar(ctx) {
       const nx = st.x - Math.sin(st.yaw) * st.v * dt, nz = st.z - Math.cos(st.yaw) * st.v * dt, w = waterAt(nx, nz);
       if (slopeAt(nx, nz) > .75 || inPool(nx, nz, 3) || inSolid(nx, nz, 1.2) || !inPlay(nx, nz, 10) || (w != null && w - heightAt(nx, nz) > .45)) { st.v = -st.v * .3; ctx.bump && Math.abs(st.v) > 3 && ctx.bump(); }
       else { st.x = nx; st.z = nz; }
-      sendT += dt; if (sendT > .1 && online()) { sendT = 0; net.send({ t: 'car', a: 'state', x: Math.round(st.x * 100) / 100, z: Math.round(st.z * 100) / 100, yaw: Math.round(st.yaw * 1000) / 1000, v: Math.round(st.v * 10) / 10 }); }
+      sendT += dt; if (sendT > .05 && online()) { sendT = 0; net.send({ t: 'car', a: 'state', x: Math.round(st.x * 100) / 100, z: Math.round(st.z * 100) / 100, yaw: Math.round(st.yaw * 1000) / 1000, v: Math.round(st.v * 10) / 10 }); }
       player.yawOff *= Math.max(0, 1 - dt * .7); player.yaw = st.yaw + player.yawOff;
     } else if (online() || true) {
-      const k = 1 - Math.exp(-dt * 8); st.x += (nc.x - st.x) * k; st.z += (nc.z - st.z) * k; st.yaw = lerpAng(st.yaw, nc.yaw, k); st.v = nc.v || 0;
+      const k = 1 - Math.exp(-dt * 14), age = Math.min(.12, (performance.now() - (net.carT || performance.now())) / 1000), tx = nc.x - Math.sin(nc.yaw) * (nc.v || 0) * age, tz = nc.z - Math.cos(nc.yaw) * (nc.v || 0) * age; st.x += (tx - st.x) * k; st.z += (tz - st.z) * k; st.yaw = lerpAng(st.yaw, nc.yaw, k); st.v = nc.v || 0;
       if (nc.driver < 0 && !online()) st.v = 0;
     }
     // Gelände folgen

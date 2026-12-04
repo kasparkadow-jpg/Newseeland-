@@ -352,7 +352,7 @@ export function createGame(ctx) {
   const inZone = (x, z) => zones.find(q => q.on !== false && Math.hypot(x - q.x, z - q.z) < q.r);
   const zoneTick = (dt, t) => {
     zones.forEach((q, i) => { if (q.kind === 'gas') q.on = Math.sin(gnow() / 1000 * .5 + i * 1.9) > -.15; });
-    for (const s of puffs) { const u = s.userData, a = t * .3 + u.ph; s.position.set(u.z0.x + Math.cos(a) * u.rr, heightAt(u.z0.x, u.z0.z) + 1.2 + (Math.sin(t + u.ph) * .5 + .5) * 2.6, u.z0.z + Math.sin(a * 1.3) * u.rr); s.scale.setScalar(4.2 + Math.sin(t * .8 + u.ph) * 1.2); s.material.opacity = u.z0.on === false ? .05 : .38; }
+    for (const s of puffs) { const u = s.userData; s.visible = Math.hypot(player.x - u.z0.x, player.z - u.z0.z) < 170; if (!s.visible) continue; const a = t * .3 + u.ph; s.position.set(u.z0.x + Math.cos(a) * u.rr, heightAt(u.z0.x, u.z0.z) + 1.2 + (Math.sin(t + u.ph) * .5 + .5) * 2.6, u.z0.z + Math.sin(a * 1.3) * u.rr); s.scale.setScalar(4.2 + Math.sin(t * .8 + u.ph) * 1.2); s.material.opacity = u.z0.on === false ? .05 : .38; }
     if (S.dead || S.inHeli || S.cine) return;
     const px = player.mode === 'walk' ? player.x : car.st.x, pz = player.mode === 'walk' ? player.z : car.st.z, zn = inZone(px, pz);
     if (zn) { const prot = car.meSeat >= 0 ? .25 : 1, mk = has('mask') ? .45 : 1; damage(dt * zn.dps * prot * mk, zn.kind); if (zn.slow && car.meSeat === 0 && car.st.v > 6) car.st.v = 6; if (!S.msgSeen.has('zonewarn' + zn.kind)) { S.msgSeen.add('zonewarn' + zn.kind); toast(zn.kind === 'gas' ? 'Sulphur gas! Get out of the yellow cloud.' : 'Ash field! Go through quickly or go around.', zn.kind === 'gas' ? 'Schwefelgas! Raus aus der gelben Wolke.' : 'Ascheschleier! Schnell durch oder außen herum.', 4000); } }
@@ -434,8 +434,9 @@ export function createGame(ctx) {
     mk(16, .17, 0x4a5236, 7, 0, .22); mk(14, .14, 0x585e40, 10, 2.1, -.17); mk(22, .26, 0x3a4028, 5, 4.2, .12);
     for (let i = 0; i < 7; i++) { const g = new THREE.Group(), body = M(0xc0602a, { emissive: 0x2a1006 }); g.add(mesh(new THREE.SphereGeometry(.09, 8, 6), body, 0, 0, 0)); g.children[0].scale.set(1, .6, 1.8); for (const sx of [-1, 1]) { const c = mesh(new THREE.SphereGeometry(.05, 6, 5), body, sx * .1, 0, .2); c.scale.z = 1.8; g.add(c); } fa.add(g); koura.push({ g, a: rr() * 6.28, r: 1.5 + rr() * 6, w: (rr() - .5) * .25, ph: rr() * 6 }); }
   }
+  const faunaG = eels[0] && eels[0].segs[0].parent;
   const faunaTick = (t) => {
-    const mc = lakeGeo.mic, lk = info.blueLake;
+    const mc = lakeGeo.mic, lk = info.blueLake; const nearF = Math.hypot(player.x - mc[0], player.z - mc[1]) < 110; if (faunaG) faunaG.visible = nearF; if (!nearF) return;
     for (const e of eels) { const a = t * e.w + e.ph; for (let i = 0; i < e.n; i++) { const aa = a - i * .05 * Math.sign(e.w || 1), r = e.R + Math.sin(t * 2.2 - i * .5) * .3, x = mc[0] + Math.cos(aa) * r, z = mc[1] + Math.sin(aa) * r, y = Math.max(heightAt(x, z) + .35, Math.min(lk.y - .6, heightAt(x, z) + .8 + Math.sin(t * 1.3 + e.ph) * .25)); const m = e.segs[i]; m.position.set(x, y, z); m.rotation.y = -aa + (e.w > 0 ? 0 : Math.PI) + Math.PI / 2; } e.hx = mc[0] + Math.cos(a) * e.R; e.hz = mc[1] + Math.sin(a) * e.R; }
     for (const k of koura) { const a = k.a + t * k.w, x = mc[0] + Math.cos(a) * k.r, z = mc[1] + Math.sin(a) * k.r; k.g.position.set(x, heightAt(x, z) + .08, z); k.g.rotation.y = -a + Math.sin(t * 2 + k.ph) * .5; }
   };

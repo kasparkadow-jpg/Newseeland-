@@ -23,7 +23,7 @@ export class Net {
       else if (m.t === 'gfull') this.onFull && this.onFull();
       else if (m.t === 'reload') location.reload();
       else if (m.t === 'shared') this.onShared(m);
-      else if (m.t === 'snap') { if (m.c) { this.car = m.c; this.carGot = true; } for (const s of m.p) { const o = this.others.get(s.id); if (!o) continue; o.tx = s.x; o.ty = s.y; o.tz = s.z; o.tyaw = s.yaw; o.ic = s.ic; o.dr = s.dr; o.th = s.th; if (!o.seen) { o.seen = true; o.x = s.x; o.y = s.y; o.z = s.z; o.yaw = s.yaw; o.g.visible = true; } } }
+      else if (m.t === 'snap') { const nowT = performance.now(); if (m.c) { this.car = m.c; this.carGot = true; this.carT = nowT; } for (const s of m.p) { const o = this.others.get(s.id); if (!o) continue; if (o.seen && o.tt) { const age = Math.max(.02, (nowT - o.tt) / 1000), dx = s.x - o.tx, dy = s.y - o.ty, dz = s.z - o.tz; if (Math.hypot(dx, dz) > 25) { o.x = s.x; o.y = s.y; o.z = s.z; o.vx = o.vy = o.vz = 0; } else { const cl = (v) => Math.max(-16, Math.min(16, v)); o.vx = cl(dx / age); o.vy = cl(dy / age); o.vz = cl(dz / age); } } o.tt = nowT; o.tx = s.x; o.ty = s.y; o.tz = s.z; o.tyaw = s.yaw; o.ic = s.ic; o.dr = s.dr; o.th = s.th; if (!o.seen) { o.seen = true; o.x = s.x; o.y = s.y; o.z = s.z; o.yaw = s.yaw; o.g.visible = true; } } }
     };
     ws.onclose = () => { for (const o of this.others.values()) this.scene.remove(o.g); this.others.clear(); this.roster = []; this.id = -1; this.onRoster(); if (!this.full) setTimeout(() => this.connect(), Math.min(10000, 1500 * (++this.retry))); };
     ws.onerror = () => { try { ws.close(); } catch (_) { } };
@@ -53,10 +53,10 @@ export class Net {
     return { g, legs, arms, name: p.name, x: 0, y: 0, z: 0, yaw: 0, tx: 0, ty: 0, tz: 0, tyaw: 0, ph: 0, spd: 0, seen: false };
   }
   update(dt, me) {
-    const k = 1 - Math.exp(-dt * 10);
+    const k = 1 - Math.exp(-dt * 16), nowT = performance.now();
     for (const o of this.others.values()) {
-      if (!o.seen) continue; const px = o.x, pz = o.z;
-      o.x += (o.tx - o.x) * k; o.y += (o.ty - o.y) * k; o.z += (o.tz - o.z) * k;
+      if (!o.seen) continue; const px = o.x, pz = o.z, ex = Math.min(.12, (nowT - (o.tt || nowT)) / 1000);
+      o.x += (o.tx + (o.vx || 0) * ex - o.x) * k; o.y += (o.ty + (o.vy || 0) * ex - o.y) * k; o.z += (o.tz + (o.vz || 0) * ex - o.z) * k;
       let d = o.tyaw - o.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); o.yaw += d * k;
       o.spd += ((Math.hypot(o.x - px, o.z - pz) / Math.max(dt, 1e-3)) - o.spd) * Math.min(1, dt * 8);
       o.ph += dt * Math.min(9, o.spd * 3.0); const sw = Math.sin(o.ph) * Math.min(.9, o.spd * .3);
@@ -64,6 +64,6 @@ export class Net {
       o.legs[0].rotation.x = sw; o.legs[1].rotation.x = -sw; o.arms[0].rotation.x = -sw * .8; o.arms[1].rotation.x = sw * .8;
     }
     this.acc += dt;
-    if (this.acc >= .1 && this.ws && this.ws.readyState === 1 && this.id >= 0) { this.acc = 0; const r = v => Math.round(v * 100) / 100; this.ws.send(JSON.stringify({ t: 's', x: r(me.x), y: r(me.y), z: r(me.z), yaw: r(me.yaw), pitch: r(me.pitch), sw: 0, ic: me.ic ? 1 : 0, dr: me.dr || null, th: me.th ? 1 : 0 })); }
+    if (this.acc >= .05 && this.ws && this.ws.readyState === 1 && this.id >= 0) { this.acc = 0; const r = v => Math.round(v * 100) / 100; this.ws.send(JSON.stringify({ t: 's', x: r(me.x), y: r(me.y), z: r(me.z), yaw: r(me.yaw), pitch: r(me.pitch), sw: 0, ic: me.ic ? 1 : 0, dr: me.dr || null, th: me.th ? 1 : 0 })); }
   }
 }
