@@ -742,8 +742,9 @@ export function createGame(ctx) {
     S.sign = { t0: performance.now() }; player.freeze = true; signV.style.display = 'flex'; signV.querySelector('#signrole').textContent = online() && rolesOf(net.id).length ? 'Your role: ' + roleStr(rolesOf(net.id)) : '';
     const iv = setInterval(() => { const r = 40 - (performance.now() - S.sign.t0) / 1000; if (r > 0) { signGo.textContent = `Read first … ${Math.ceil(r)} s`; signGo.classList.remove('on'); } else { signGo.textContent = 'Start! · Los geht’s'; signGo.classList.add('on'); } }, 200);
     S.sign.iv = iv;
+    try { const au = new Audio('/audio/vo/rules.mp3'); au.volume = 1; S.sign.au = au; const pr = au.play(); pr && pr.catch && pr.catch(() => { }); } catch (_) { }
   };
-  signGo.onclick = () => { if (!S.sign || performance.now() - S.sign.t0 < 40000) return; clearInterval(S.sign.iv); S.sign = null; signV.style.display = 'none'; player.freeze = false; };
+  signGo.onclick = () => { if (!S.sign || performance.now() - S.sign.t0 < 40000) return; clearInterval(S.sign.iv); try { S.sign.au && S.sign.au.pause(); } catch (_) { } S.sign = null; signV.style.display = 'none'; player.freeze = false; };
   const director = (dt) => {
     const g = GS(), e = elapsed(), walking = player.mode === 'walk';
     if (g.phase !== 'play') { playQ(); return; }
