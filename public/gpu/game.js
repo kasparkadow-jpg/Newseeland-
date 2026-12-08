@@ -791,11 +791,12 @@ export function createGame(ctx) {
   const kiwiTick = (dt) => {
     if (S.cine && S.cine.name === 'repair') return;
     const k = GS().phase === 'play' && !GS().heli ? nextStation() : null;
-    if (!k || S.sign) { kiwiG.visible = false; return; }
+    if (!k) { kiwiG.visible = false; return; }
     hopCheck(k);
     const p = signPos(k); let tx = p[0] - 2.6, tz = p[1] + 1.4;
     const pd = Math.hypot(tx - player.x, tz - player.z);
-    if (pd > 14) { tx = player.x + (tx - player.x) / pd * 9; tz = player.z + (tz - player.z) / pd * 9; }   // der Kiwi laeuft immer ein Stueck vor dem Spieler her
+    if (!S.msgSeen.has('kiwiintro')) { tx = player.x + 5; tz = player.z + 4; kiwiS.init = kiwiS.init || false; }   // am Anfang wartet der Kiwi schon beim Aussteigen
+    else if (pd > 14) { tx = player.x + (tx - player.x) / pd * 9; tz = player.z + (tz - player.z) / pd * 9; }   // der Kiwi laeuft immer ein Stueck vor dem Spieler her
     if (!kiwiS.init) { kiwiS.x = player.x + 3; kiwiS.z = player.z + 3; kiwiS.init = true; }
     const dx = tx - kiwiS.x, dz = tz - kiwiS.z, d = Math.hypot(dx, dz), st = Math.min(d, (d > 40 ? 40 : 16) * dt);
     if (d > .3) { kiwiS.x += dx / d * st; kiwiS.z += dz / d * st; kiwiG.rotation.y = Math.atan2(-dx, -dz); }
