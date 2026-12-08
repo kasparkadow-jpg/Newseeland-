@@ -276,8 +276,9 @@ async function boot() {
     lob.ready = !lob.ready; if (lob.ready) { net.setName(nameIn.value.trim().slice(0, 16)); if (!lob.snd) { lob.snd = true; sound.start(); } } net.send({ t: 'ready', v: lob.ready }); renderLobby();
   });
   $('launch').addEventListener('click', () => { unlockSpeech(); net.send({ t: 'g', a: 'launch' }); });
-  { const og = net.onGame; net.onGame = () => { og && og(); if (!started && lob.ready && net.G && net.G.phase === 'intro') begin(); else renderLobby(); }; }
+  { const og = net.onGame; net.onGame = () => { og && og(); if (!started && lob.ready && net.G && (net.G.phase === 'intro' || (net.G.phase === 'play' && lob.ready))) begin(); else renderLobby(); }; }
   $('vtest').addEventListener('click', (e) => { e.preventDefault(); unlockSpeech(); try { $('vinfo').textContent = team.voiceTest(); } catch (_) { $('vinfo').textContent = 'Stimmen nicht verfügbar'; } });
+  nameIn.addEventListener('input', () => { if (/^\/develop$/i.test(nameIn.value.trim())) { nameIn.value = ''; try { team.devActivate(); } catch (_) { } } });
   nameIn.addEventListener('change', () => { net.setName(nameIn.value.trim().slice(0, 16)); });
   renderLobby();
   // (keine Schnellreise: das Rennen soll zu Fuß und mit dem Auto gewonnen werden)

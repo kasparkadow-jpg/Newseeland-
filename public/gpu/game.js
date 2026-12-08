@@ -921,7 +921,32 @@ export function createGame(ctx) {
   };
   const upd = (dt, now) => { safe('upd', () => upd0(dt, now)); safe('hud', () => hud(dt)); };
   const refresh2 = () => { const sh = S.started ? '' : 'none'; clock.style.display = mini.style.display = sh; hpbar.style.display = invbtn.style.display = 'none'; };
-  const api = { S, upd, loadRules, voiceTest, enqueue, Q, dlgTick, lakeGeo, tmgStart, tmgHit, TM, filmStart, filmEnd, triggerSlide, KAR, zones, car, drone, life, toast, A: { drone: () => useItem('drone'), carToggle: () => car.toggle() }, G: GS, setStarted(v) {
+  // ---------- Entwicklermodus: /develop eingeben (Namensfeld oder Tastatur) oder Adresse /develop ----------
+  const devOn = () => { try { return localStorage.getItem('dev') === '1' || /[?&]dev=1/.test(location.search); } catch (_) { return /[?&]dev=1/.test(location.search); } };
+  { const st = document.createElement('style'); st.textContent = '#devb{position:fixed;left:8px;top:120px;z-index:16;padding:6px 10px;border-radius:8px;background:#b0201cdd;color:#fff;font:700 12px system-ui;display:none;cursor:pointer}#devp{position:fixed;left:8px;top:150px;z-index:16;width:190px;padding:8px;border-radius:10px;background:#1a0a0af0;border:1px solid #ff6a50;display:none;flex-direction:column;gap:5px;max-height:70vh;overflow:auto}#devp b{padding:7px 8px;border-radius:7px;background:#3a1612;color:#ffd9d0;font:600 12px system-ui;cursor:pointer;text-align:left}#devp b:active{background:#7a2a20}#devp small{color:#ff9a88;font:11px system-ui}'; document.head.appendChild(st); }
+  const devB = el('div', 'devb'), devP = el('div', 'devp'); devB.textContent = 'DEV';
+  const devSend = (cmd) => { try { net.send({ t: 'dev', cmd: 'on' }); if (cmd !== 'on') net.send({ t: 'dev', cmd }); } catch (_) { } };
+  const tp = (x, z) => { player.x = x; player.z = z; if (player.mode !== 'walk') player.mode = 'walk'; };
+  const DEVBTN = [
+    ['Start round now', () => devSend('launch')],
+    ['Skip rules sheet', () => { if (S.sign) { S.sign.ok = true; signGo.onclick(); } }],
+    ['Skip kiwi intro', () => { const b = kiwiV.querySelector('#kiwigo'); if (b && kiwiV.style.display !== 'none') b.onclick(); }],
+    ['Go to next sign', () => { const k = nextStation(); if (k) { const p = signPos(k); tp(p[0] - 2, p[1] - 2); } }],
+    ['Skip this station (3 correct)', () => devSend('skipstation')],
+    ['Skip all quizzes → plane', () => devSend('skipall')],
+    ['Go to the plane', () => { const g = GS(); if (g.heli) tp(g.heli.x + 6, g.heli.z); else tp(974 + 6, -502); }],
+    ['Go to the car', () => tp(car.st.x + 4, car.st.z)],
+    ['Board the plane', () => devSend('board')],
+    ['Win now', () => devSend('win')],
+    ['Lose now', () => devSend('lose')],
+    ['New round (reload all)', () => devSend('newround')],
+    ['Hide DEV panel', () => { devP.style.display = 'none'; }]];
+  devP.innerHTML = '<small>Developer mode · Entwicklermodus</small>'; DEVBTN.forEach(([t, f]) => { const b = document.createElement('b'); b.textContent = t; b.onclick = () => { try { f(); } catch (_) { } }; devP.appendChild(b); });
+  devB.onclick = () => { devP.style.display = devP.style.display === 'flex' ? 'none' : 'flex'; };
+  const devActivate = () => { try { localStorage.setItem('dev', '1'); } catch (_) { } devB.style.display = 'block'; devP.style.display = 'flex'; devSend('on'); toast('Developer mode on', 'Entwicklermodus an', 2500); };
+  if (devOn()) { devB.style.display = 'block'; setTimeout(() => devSend('on'), 1500); }
+  { let buf = ''; addEventListener('keydown', (e) => { if (e.key && e.key.length === 1) { buf = (buf + e.key.toLowerCase()).slice(-8); if (buf === '/develop') { buf = ''; devActivate(); } } }); }
+  const api = { S, upd, devActivate, loadRules, voiceTest, enqueue, Q, dlgTick, lakeGeo, tmgStart, tmgHit, TM, filmStart, filmEnd, triggerSlide, KAR, zones, car, drone, life, toast, A: { drone: () => useItem('drone'), carToggle: () => car.toggle() }, G: GS, setStarted(v) {
     S.started = v; if (!v) return; loadRules(); refresh(); refresh2(); } };
   return api;
 }

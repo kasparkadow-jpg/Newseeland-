@@ -48,6 +48,7 @@ const server = http.createServer((req, res) => {
     if ((req.headers.accept || '').includes('text/html')) { res.writeHead(302, { Location: '/' }); return res.end(); }
     res.writeHead(401); return res.end('Passwort erforderlich');
   }
+  if (url === '/develop') { res.writeHead(302, { Location: '/game.html?dev=1' }); return res.end(); }
   const rel = path.normalize(url === '/' ? '/index.html' : url).replace(/^(\.\.[/\\])+/, '');
   const file = path.join(ROOT, rel);
   if (!file.startsWith(ROOT)) { res.writeHead(403); return res.end(); }
@@ -103,11 +104,12 @@ function quizResolve() {
   const best = Object.entries(cnt).sort((a, b) => b[1] - a[1]), top = best[0], tie = best[1] && best[1][1] === top[1];
   q.a = QZ[q.ids[q.i]].a; q.ok = !!top && !tie && +top[0] === q.a; G.quiz.asked++; if (q.ok) { G.quiz.ok++; q.okc = (q.okc || 0) + 1; } q.phase = 'rev'; q.t = Date.now(); gcast();
 }
+function quizCheckEnd() { if (G.phase === 'play' && !G.heli && QORDER.every(k => G.quiz.done[k])) { if (G.quiz.ok >= QUIZ_NEED) G.heli = { x: PAD.x, z: PAD.z, arrive: Date.now() + 8000, leave: 0 }; else finish('lose', { quizFail: true, ok: G.quiz.ok }); } }
 function quizTick() {
   const q = G.q; if (!q) return; const now = Date.now(), voters = q.voters.filter(i => slots[i] && !G.dead.includes(i));
   if (q.phase === 'ask' && (!voters.length || voters.every(i => i in q.votes) || now - q.t > 30000)) quizResolve();
   else if (q.phase === 'rev' && now - q.t > 3500) {
-    q.i++; if (q.i >= q.ids.length) { G.quiz.done[q.st] = true; G.lastQuiz = { st: q.st, okc: q.okc || 0, at: Date.now() }; G.q = null; if (QORDER.every(k => G.quiz.done[k])) { if (G.quiz.ok >= QUIZ_NEED) G.heli = { x: PAD.x, z: PAD.z, arrive: Date.now() + 8000, leave: 0 }; else finish('lose', { quizFail: true, ok: G.quiz.ok }); } }
+    q.i++; if (q.i >= q.ids.length) { G.quiz.done[q.st] = true; G.lastQuiz = { st: q.st, okc: q.okc || 0, at: Date.now() }; G.q = null; quizCheckEnd(); }
     else { q.phase = 'ask'; q.votes = {}; q.t = now; q.ok = null; q.a = null; }
     gcast();
   }
@@ -135,6 +137,19 @@ wss.on('connection', (ws, req) => {
     let m; try { m = JSON.parse(raw); } catch { return; }
     if (m.t === 'hello') { const n = cleanName(m.name); if (n) me.name = n; broadcastRoster(); }
     else if (m.t === 's') me.st = { x: num(m.x), y: num(m.y), z: num(m.z), yaw: num(m.yaw, 10), pitch: num(m.pitch, 3), sw: m.sw ? 1 : 0, mv: num(m.mv, 10), ic: m.ic ? 1 : 0, dr: Array.isArray(m.dr) ? m.dr.slice(0, 3).map(v => num(v)) : null, th: m.th ? 1 : 0 };
+    else if (m.t === 'dev') {   // Entwicklermodus (/develop): alles ueberspringen
+      if (m.cmd === 'on') { me.dev = true; return; } if (!me.dev) return; const now = Date.now();
+      if (m.cmd === 'launch') { if (G.phase === 'wait' || G.phase === 'intro') { assignRoles(); G.phase = 'play'; G.t0 = now; gcast(); } }
+      else if (G.phase === 'play' && (m.cmd === 'skipstation' || m.cmd === 'skipall')) {
+        const todo = m.cmd === 'skipall' ? QORDER.filter(k => !G.quiz.done[k]) : QORDER.filter(k => !G.quiz.done[k]).slice(0, 1);
+        G.q = null; for (const k of todo) { G.quiz.done[k] = true; G.quiz.ok += 3; G.quiz.asked += 3; G.lastQuiz = { st: k, okc: 3, at: now }; }
+        quizCheckEnd(); gcast();
+      }
+      else if (m.cmd === 'board' && G.phase === 'play' && G.heli) { if (!G.boarded.includes(slot)) G.boarded.push(slot); G.heli.arrive = Math.min(G.heli.arrive, now); gcast(); }
+      else if (m.cmd === 'win' && G.phase === 'play') { if (!G.boarded.includes(slot)) G.boarded.push(slot); finish('win'); }
+      else if (m.cmd === 'lose' && G.phase === 'play') finish('lose', { quizFail: true, ok: G.quiz.ok });
+      else if (m.cmd === 'newround') { newGame(); car.x = 1045; car.z = -478; car.yaw = 1.57; car.driver = -1; car.pass = []; car.v = 0; for (const q of slots) if (q) send(q.ws, { t: 'reload' }); }
+    }
     else if (m.t === 'ready') { me.ready = !!m.v; broadcastRoster(); }
     else if (m.t === 'role') {   // Rolle wählen (jede nur einmal)
       const r = m.r === null ? null : String(m.r);
