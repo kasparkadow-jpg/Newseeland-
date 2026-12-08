@@ -30,7 +30,7 @@ function fuselageTexture() {
 export function createWreck(scene) {
   const R = rng(31), tex = fuselageTexture(), root = new THREE.Group();
   const cx = CRASH.x, cz = CRASH.z, gy = heightAt(cx, cz);
-  root.position.set(cx, gy, cz); root.rotation.y = CRASH.H;
+  root.position.set(cx, gy, cz); root.rotation.y = CRASH.H; root.name = 'wreck';
   const body = M(0xffffff, { map: tex, roughness: .5, metalness: .35, side: THREE.DoubleSide, emissive: 0x15171a });
   const burnt = M(0x1c1a19, { roughness: .95, emissive: 0x0a0908, side: THREE.DoubleSide }), metal = M(0x9aa0a4, { roughness: .4, metalness: .6, emissive: 0x1a1c1e, side: THREE.DoubleSide });
   // Rumpf, halb im Boden, Nase nach unten

@@ -108,7 +108,7 @@ function quizResolve() {
   const best = Object.entries(cnt).sort((a, b) => b[1] - a[1]), top = best[0], tie = best[1] && best[1][1] === top[1];
   q.a = QZ[q.ids[q.i]].a; q.ok = !!top && !tie && +top[0] === q.a; G.quiz.asked++; if (q.ok) { G.quiz.ok++; q.okc = (q.okc || 0) + 1; } q.phase = 'rev'; q.t = Date.now(); gcast();
 }
-function quizCheckEnd() { if (G.phase === 'play' && !G.heli && QORDER.every(k => G.quiz.done[k])) { if (G.quiz.ok >= QUIZ_NEED) G.heli = { x: PAD.x, z: PAD.z, arrive: Date.now() + 8000, leave: 0 }; else finish('lose', { quizFail: true, ok: G.quiz.ok }); } }
+function quizCheckEnd() { if (G.phase === 'play' && !G.heli && !G.ending && QORDER.every(k => G.quiz.done[k])) { if (G.quiz.ok >= QUIZ_NEED) G.ending = { at: Date.now() }; else finish('lose', { quizFail: true, ok: G.quiz.ok }); } }
 function quizTick() {
   const q = G.q; if (!q) return; const now = Date.now(), voters = q.voters.filter(i => slots[i] && !G.dead.includes(i));
   if (q.phase === 'ask' && (!voters.length || voters.every(i => i in q.votes) || now - q.t > 30000)) quizResolve();
@@ -228,6 +228,7 @@ setInterval(() => {
   if (G.phase === 'play') quizTick();
   if (G.phase === 'intro' && Date.now() - G.goAt >= INTRO_MS) { G.phase = 'play'; G.t0 = Date.now(); gcast(); }
   if (G.phase !== 'play') return; const now = Date.now();
+  if (G.ending && now >= G.ending.at + 31000) { G.boarded = alive(); return finish('win'); }
   if (G.heli && !G.heli.leave && now >= G.heli.arrive) { const al = alive().filter(i => !G.boarded.includes(i)); if ((al.length === 0 && G.boarded.length) || now >= G.heli.arrive + WAIT_BOARD_MS) { G.heli.leave = now; gcast(); } }
   if (G.heli && G.heli.leave && now >= G.heli.leave + 12000) return finish(G.boarded.length ? 'win' : 'lose');
 

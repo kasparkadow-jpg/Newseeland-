@@ -7,6 +7,7 @@ import { CRASH } from './wreck.js';
 import { timeU } from './sky.js';
 import { createCar, createDrone, createLife } from './vehicles.js';
 import { build3d, icon } from './items3d.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const M = (c, o = {}) => new THREE.MeshStandardNodeMaterial({ color: c, roughness: .7, ...o });
 const mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); return o; };
@@ -87,7 +88,7 @@ export function createGame(ctx) {
   for (const e of [clock, hpbar, invbtn, mini]) e.style.display = 'none';
   for (const e of [ctxA, ctxB, panel, endv]) e.addEventListener('pointerdown', ev => ev.stopPropagation());
   invbtn.addEventListener('pointerdown', ev => ev.stopPropagation()); viewBtn.addEventListener('pointerdown', ev => ev.stopPropagation());
-  const toast = (en, de = '', ms = 4500) => { const m = document.createElement('div'); m.className = 'tmsg'; m.innerHTML = en + (de ? `<small>${de}</small>` : ''); gtoast.appendChild(m); while (gtoast.children.length > 3) gtoast.firstChild.remove(); setTimeout(() => m.remove(), ms); };
+  const toast = (en, de = '', ms = 4500) => { const m = document.createElement('div'); m.className = 'tmsg'; m.innerHTML = en; gtoast.appendChild(m); while (gtoast.children.length > 3) gtoast.firstChild.remove(); setTimeout(() => m.remove(), ms); };
   const speak = (txt, pitch = 1, rate = .95) => { try { const u = new SpeechSynthesisUtterance(txt); u.lang = 'en-GB'; u.rate = rate; u.pitch = pitch; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (_) { } };
   const blip = (f = 600, d = .12, type = 'sine', g = .1, f2 = 0) => { try { const ac = sound.ac; if (!ac) return; const o = ac.createOscillator(), gn = ac.createGain(); o.type = type; o.frequency.value = f; if (f2) o.frequency.linearRampToValueAtTime(f2, ac.currentTime + d); gn.gain.value = g; gn.gain.exponentialRampToValueAtTime(.001, ac.currentTime + d); o.connect(gn); gn.connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch (_) { } };
   const boom = (gain = .8, f = 300) => { try { const ac = sound.ac; if (!ac || !sound.noiseBuf) return; const s = ac.createBufferSource(); s.buffer = sound.noiseBuf; const fl = ac.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = f; const g = ac.createGain(); g.gain.value = gain; g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + 1.6); s.connect(fl); fl.connect(g); g.connect(ac.destination); s.start(0, Math.random()); s.stop(ac.currentTime + 1.7); } catch (_) { } };
@@ -300,7 +301,7 @@ export function createGame(ctx) {
   // ---------- Minikarte ----------
   const mctx = mini.getContext('2d');
   const drawMini = () => {
-    const c = mctx, N = 280, hasMap = has('map'), R = hasMap ? (drone.anyFlying() ? 520 : 240) : 1;
+    const c = mctx, N = 280, hasMap = true, R = drone.anyFlying() ? 560 : 340;
     c.clearRect(0, 0, N, N); if (!hasMap) { c.fillStyle = '#fff9'; c.font = '16px system-ui'; c.textAlign = 'center'; c.fillText('Find the map', N / 2, N / 2 - 6); c.font = '13px system-ui'; c.fillText('Karte suchen (Hütte)', N / 2, N / 2 + 14); return; }
     const sc = N / 2 / R; c.save(); c.translate(N / 2, N / 2); c.beginPath(); c.arc(0, 0, N / 2 - 2, 0, 7); c.clip(); c.rotate(player.yaw);
     const P = (x, z) => [(x - player.x) * sc, (z - player.z) * sc];
@@ -314,7 +315,7 @@ export function createGame(ctx) {
       else { c.arc(0, 0, 6, 0, 7); }
       c.fill(); c.stroke(); if (kind === 'q') { c.fillStyle = '#222'; c.font = 'bold 10px sans-serif'; c.textAlign = 'center'; c.fillText('?', 0, 4); } c.restore(); };
     mk(CRASH.x, CRASH.z, '#a05030', 'plane'); mk(HUT.x, HUT.z, '#3f8a58', 'hut');
-    for (const st of ['em', 'bl', 'wf']) { const id = st === 'em' ? 'antenna' : st === 'bl' ? 'mic' : 'accu'; const [x, z] = itemPos(id); if (!has(id) && !GS().used.includes(id)) mk(x, z, '#e8c13a', 'q'); }
+    { const nk = nextStation(); if (nk) { const sp = signPos(nk); mk(sp[0], sp[1], '#ffd070', 'q'); } }
     const hs = heliState(); if (hs) mk(hs.x, hs.z, '#4ade80', 'heli');
     { const [x, y] = P(car.st.x, car.st.z); c.save(); c.translate(x, y); c.rotate(-car.st.yaw); c.fillStyle = '#e8742a'; c.fillRect(-4, -7, 8, 14); c.restore(); }
     for (const [id, o] of net.others) if (o.seen) { const [x, y] = P(o.x, o.z), r = net.roster.find(q => q.id === id); c.fillStyle = r ? r.color : '#fff'; c.beginPath(); c.arc(x, y, 5, 0, 7); c.fill(); }
@@ -325,7 +326,7 @@ export function createGame(ctx) {
   const showEnd = (g) => {
     if (S.shownEnd) return; S.shownEnd = true; const r = g.res || {}, win = g.phase === 'win', m = Math.floor((r.secs || 0) / 60), s = String((r.secs || 0) % 60).padStart(2, '0');
     endv.style.display = 'flex'; endv.style.background = win ? 'radial-gradient(circle,#ffb060cc,#301020f2)' : 'radial-gradient(circle,#802000dd,#100000f8)';
-    endv.innerHTML = win ? `<h1>Wheels up!</h1><p>${r.boarded} of ${r.total} rangers flew away from Tongariro, toward the South Island.</p><p style="font-size:16px;opacity:.85">Below you, Ngāuruhoe sends a column of ash into the evening sky. I do not hate you. I am a mountain: I wake. Go, and remember who spoke to you tonight: the lake, the kiwi, the tūī, the falcon, and me.</p><p><small>${r.boarded} von ${r.total} sind zur Südinsel geflogen. Zeit: ${m}:${s}</small></p><b id="again">New round · Neue Runde</b>` : `<h1>No escape</h1><p>You had only ${r.ok != null ? r.ok : 0} correct answers. The kiwi needs at least 6 to fix your plane, so you can't fly to the South Island.</p><p><small>Nur ${r.ok != null ? r.ok : 0} richtige Antworten. Der Kiwi braucht mindestens 6, um das Flugzeug zu reparieren. Ihr kommt nicht zur Südinsel.</small></p><b id="again">New round · Neue Runde</b>`;
+    endv.innerHTML = win ? `<h1>You won!</h1><p>The kiwi repaired your plane with kiwi magic, and ${r.total} of you flew away from Tongariro, toward the South Island.</p><p style="font-size:16px;opacity:.85">Below you, Ngāuruhoe sends a column of ash into the evening sky. I do not hate you. I am a mountain: I wake. Go, and remember who spoke to you tonight: the lake, the kiwi, the tūī, the falcon, and me.</p><p><small>Time: ${m}:${s}</small></p><b id="again">New round</b>` : `<h1>No escape</h1><p>You had only ${r.ok != null ? r.ok : 0} correct answers. The kiwi needs at least 6 to fix your plane, so you can't fly to the South Island.</p><b id="again">New round</b>`;
     endv.querySelector('#again').onclick = () => { if (online()) net.send({ t: 'g', a: 'newround' }); else location.reload(); };
     speak(win ? 'We made it. Thank you, rangers.' : 'The ash cloud is here.'); if (!win) boom(1, 120);
   };
@@ -507,7 +508,7 @@ export function createGame(ctx) {
   const navTick = () => {
     const gl = S.cine || player.mode === 'ghost' ? null : goal(); S.goalId = gl && gl.id; if (!gl) { navEl.style.display = 'none'; return; }
     camera.getWorldDirection(_nv); const dx = gl.x - camera.position.x, dz = gl.z - camera.position.z, fl = Math.hypot(_nv.x, _nv.z) || 1, fx = _nv.x / fl, fz = _nv.z / fl;
-    navSvg.style.transform = `rotate(${Math.atan2(dx * -fz + dz * fx, dx * fx + dz * fz)}rad)`; navEl.style.display = 'flex'; navB.textContent = gl.label; navS.textContent = `${gl.de} · ${Math.round(Math.hypot(dx, dz))} m`;
+    navSvg.style.transform = `rotate(${Math.atan2(dx * -fz + dz * fx, dx * fx + dz * fz)}rad)`; navEl.style.display = 'flex'; navB.textContent = gl.label; navS.textContent = `${Math.round(Math.hypot(dx, dz))} m`;
   };
   const _nv = new THREE.Vector3();
   // ---------- Teamwork: ab zwei Spielern braucht man sich gegenseitig, allein geht alles solo ----------
@@ -583,6 +584,33 @@ export function createGame(ctx) {
     start() { S.cloud0 = cloud.value; },
     cam(t) { const o = SCENES.ashwave.o, ng = info.places.ngauruhoe, e = ease(0, 12, t); cloud.value = Math.min(.95, (S.cloud0 || .3) + e * .5); return { pos: [o.x - e * 3, gnd(o.x, o.z, 2.6 + e * 1.5), o.z], look: [ng.x, gnd(ng.x, ng.z, 150 + e * 80), ng.z] }; },
     lines: [[.6, 'falcon', 'Look! Look at the sky! It is standing up like a wall!', 'Schaut! Schaut zum Himmel! Er steht auf wie eine Wand!'], [4.2, 'kiwi', 'It is very quiet. When the birds stop, the mountain is about to speak.', 'Es ist sehr still. Wenn die Vögel schweigen, will der Berg gleich sprechen.'], [8, 'mount', 'This is what I am. I did not choose it. Now you see me with your whole face.', 'Das bin ich. Ich habe es nicht gewählt. Jetzt seht ihr mich mit dem ganzen Gesicht.']]
+  };
+
+  // ---------- Ende: der Kiwi zaubert das Flugzeug heil, es startet ----------
+  const sparkG = new THREE.Group(); sparkG.visible = false; scene.add(sparkG); const sparks = [];
+  for (let i = 0; i < 70; i++) { const sp = new THREE.Sprite(new THREE.SpriteNodeMaterial({ map: haloTex, color: 0xffe080, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .9, fog: false })); sp.scale.setScalar(1.3); sparkG.add(sp); sparks.push({ sp, a: Math.random() * 6.28, r: 2 + Math.random() * 11, h: Math.random() * 7, v: .5 + Math.random() }); }
+  const flashV = el('div', 'flashv'); flashV.style.cssText = 'position:fixed;inset:0;z-index:15;background:#fff;opacity:0;pointer-events:none;transition:opacity 1.2s';
+  const RY = 2.2, RDX = -Math.sin(RY), RDZ = -Math.cos(RY);
+  const planeAt = (t) => { const gy = heightAt(CRASH.x, CRASH.z) + .05; if (t < 18) return { x: CRASH.x, y: gy, z: CRASH.z, pitch: 0 }; const u = Math.min(1, (t - 18) / 12), d = Math.pow(u, 2) * 520, c = Math.pow(Math.max(0, u - .25) / .75, 1.6) * 150; return { x: CRASH.x + RDX * d, y: heightAt(CRASH.x + RDX * d, CRASH.z + RDZ * d) + .05 + c, z: CRASH.z + RDZ * d, pitch: -Math.min(.35, c / 90) }; };
+  SCENES.repair = {
+    dur: 30, fadeIn: 0,
+    start() { S.wreckO = scene.getObjectByName('wreck'); sparkG.visible = true; S.repFlash = false; if (S.wreckO) S.wreckO.visible = true; heli.visible = false; },
+    cam(t) {
+      const gy = heightAt(CRASH.x, CRASH.z);
+      if (t < 18) { const a = .6 + t * .09, r = 34 - t * .6; return { pos: [CRASH.x + Math.cos(a) * r, gy + 7 + t * .25, CRASH.z + Math.sin(a) * r], look: [CRASH.x, gy + 3, CRASH.z] }; }
+      const h = planeAt(t), a = .6 + 18 * .09 + (t - 18) * .02, r = 30; return { pos: [CRASH.x + Math.cos(a) * r, gy + 9, CRASH.z + Math.sin(a) * r], look: [h.x, h.y + 2, h.z] };
+    },
+    tick(t, dt) {
+      const gy = heightAt(CRASH.x, CRASH.z), w = S.wreckO, k = Math.min(1, t / 9);
+      if (t >= 10 && !S.repFlash) { S.repFlash = true; flashV.style.transition = 'none'; flashV.style.opacity = 1; requestAnimationFrame(() => requestAnimationFrame(() => { flashV.style.transition = 'opacity 1.4s'; flashV.style.opacity = 0; })); if (w) w.visible = false; heli.visible = true; }
+      if (t < 10 && w) w.position.y = gy + Math.sin(t * 40) * .06 * k;
+      const h = planeAt(t); if (heli.visible) { heli.position.set(h.x, h.y, h.z); heli.rotation.set(h.pitch, RY, 0, 'YXZ'); rotors[0].rotation.z = t > 13 ? t * 70 : 0; }
+      for (const o of sparks) { o.a += dt * (1 + o.v) * (t < 10 ? 1.5 : 3); o.h += dt * o.v * 2; if (o.h > 9) o.h = 0; const on = t < 16; o.sp.visible = on; o.sp.position.set(CRASH.x + Math.cos(o.a) * o.r, gy + 1 + o.h, CRASH.z + Math.sin(o.a) * o.r); o.sp.scale.setScalar(.8 + o.v * .9 + k); }
+      const kx = CRASH.x + 11, kz = CRASH.z + 6; kiwiS.x = kx; kiwiS.z = kz; kiwiS.init = true; kiwiG.rotation.y = Math.atan2(-(CRASH.x - kx), -(CRASH.z - kz));
+      kiwiG.position.set(kx, heightAt(kx, kz) + Math.abs(Math.sin(t * (t > 17 ? 9 : 5))) * (t < 10 ? .5 : .3), kz); kiwiG.visible = true;
+    },
+    end() { sparkG.visible = false; kiwiG.visible = false; },
+    lines: [[.8, 'kiwi', 'Stand back, my friends! Kiwi magic!', '', 'rep0'], [7.5, 'kiwi', 'Wreck, wreck, be a plane again!', '', 'rep1'], [18, 'kiwi', 'Your plane is fixed. Fly safe, and kia ora!', '', 'rep2']]
   };
   SCENES.liftoff = {
     dur: 11,
@@ -708,6 +736,7 @@ export function createGame(ctx) {
   const objective = () => {
     const g = GS(), hs = heliState();
     if (g.phase !== 'play') return ['', ''];
+    if (g.ending) return ['The kiwi is repairing your plane …', ''];
     if (g.heli) return hs && hs.landed ? ['The plane is fixed! Board now', 'Das Flugzeug ist repariert! Jetzt einsteigen'] : ['The kiwi is fixing your plane …', 'Der Kiwi repariert euer Flugzeug …'];
     const k = nextStation(); if (k) { const sp = signPos(k), dm = Math.round(Math.hypot(player.x - sp[0], player.z - sp[1]) / 10) * 10; return [`Follow the kiwi to the ${(QST[k] || {}).title || 'next sight'} · ${dm} m`, `Folgt dem Kiwi · ${dm} m`]; }
     return ['The kiwi is checking your answers …', 'Der Kiwi prüft eure Antworten …'];
@@ -717,7 +746,8 @@ export function createGame(ctx) {
   const passed = (k) => !!(((GS().quiz || {}).done || {})[k]);
   const emSign = () => { const P = (info.pools || [])[0], r = info.roads[1], e = r[r.length - 3]; if (!P) return [e[0], e[1]]; let dx = e[0] - P.x, dz = e[1] - P.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; const c = Math.cos(P.rot), sn = Math.sin(P.rot);
     for (let t = l; t > 4; t -= 1) { const x = P.x + dx * t, z = P.z + dz * t, u = ((x - P.x) * c + (z - P.z) * sn) / P.a, v = (-(x - P.x) * sn + (z - P.z) * c) / P.b; if (Math.hypot(u, v) <= 1.3) return [x, z]; } return [e[0], e[1]]; };
-  const signPos = (k) => { if (k === 'em') return emSign(); const p = stationPos[k](); return [p[0] + 4, p[1] + 3]; };
+  const shoreSign = (cx, cz, r, ex, ez, gap) => { let dx = ex - cx, dz = ez - cz; const l = Math.hypot(dx, dz) || 1; return [cx + dx / l * (r + gap), cz + dz / l * (r + gap)]; };
+  const signPos = (k) => { if (k === 'em') return emSign(); if (k === 'bl') { const lk = info.blueLake, r = info.roads[0], e = r[r.length - 1]; return shoreSign(lk.x, lk.z, lk.r, e[0], e[1], 7); } const f = info.falls.pool, rr = info.roads[2], e = rr[rr.length - 1]; return shoreSign(f.x, f.z, 0, e[0], e[1], 15); };
   const hopPoint = (k) => { const r = info.roads[{ bl: 0, em: 1, wf: 2 }[k]]; let L = 0; for (let i = r.length - 1; i > 0; i--) { L += Math.hypot(r[i][0] - r[i - 1][0], r[i][1] - r[i - 1][1]); if (L >= 230) return [r[i - 1][0], r[i - 1][1]]; } return [r[0][0], r[0][1]]; };
   const infoPosts = {};
   for (const k of ['bl', 'em', 'wf']) { try { const [x, z] = signPos(k), gy = heightAt(x, z), g = new THREE.Group(); const wd = M(0x7a5a38, { emissive: 0x1a1208 }), bd = M(0xd8b878, { emissive: 0x4a3a1a });
@@ -729,7 +759,7 @@ export function createGame(ctx) {
   const closeInfo = () => { if (!S.info) return; S.info = null; infoV.style.display = 'none'; if (!S.cine && !S.sign) player.freeze = false; };
   const openInfo = (k) => {
     const T = QST[k]; if (!T || S.info || S.sign) return; S.info = k; player.freeze = true; const g = GS(), busy = !!g.q, ok = passed(k) || nextStation() !== k;
-    infoV.innerHTML = `<div id="infob"><h1>${T.title}</h1><p class="en">${T.en}</p><p class="de">${T.de}</p><div class="row">${ok ? (passed(k) ? '<div class="bt off">✔ Questions answered · Fragen beantwortet</div>' : '<div class="bt off">Follow the kiwi first · Folgt erst dem Kiwi</div>') : `<div class="bt${busy ? ' off' : ''}" id="infoq">${busy ? 'A quiz is running … · Ein Quiz läuft …' : 'Continue: the kiwi asks 3 questions · Weiter: der Kiwi stellt 3 Fragen'}</div>`}<div class="bt g" id="infox">Close · Schließen</div></div></div>`;
+    infoV.innerHTML = `<div id="infob"><h1>${T.title}</h1><p class="en">${T.en}</p><div class="row">${ok ? (passed(k) ? '<div class="bt off">✔ Questions answered</div>' : '<div class="bt off">Follow the kiwi first</div>') : `<div class="bt${busy ? ' off' : ''}" id="infoq">${busy ? 'A quiz is running …' : 'Continue: the kiwi asks 3 questions'}</div>`}<div class="bt g" id="infox">Close</div></div></div>`;
     infoV.style.display = 'flex';
     infoV.querySelector('#infox').onclick = closeInfo;
     const qb = infoV.querySelector('#infoq'); if (qb) qb.onclick = () => { if (GS().q) return; send({ a: 'quizstart', st: k, x: player.x, z: player.z }); closeInfo(); };
@@ -742,7 +772,8 @@ export function createGame(ctx) {
     const head = mesh(new THREE.SphereGeometry(.2, 12, 8), br, 0, .85, -.58); kiwiG.add(head);
     const beak = mesh(new THREE.ConeGeometry(.05, .75, 8), bk, 0, .78, -1.05); beak.rotation.x = -Math.PI / 2 - .25; kiwiG.add(beak);
     for (const x of [-.15, .15]) kiwiG.add(mesh(new THREE.CylinderGeometry(.04, .04, .35, 6), lg, x, .18, .05));
-    kiwiG.scale.setScalar(1.9); kiwiG.visible = false; scene.add(kiwiG); }
+    const old = [...kiwiG.children]; kiwiG.scale.setScalar(2.2); kiwiG.visible = false; scene.add(kiwiG);
+    try { new GLTFLoader().load('/models/kiwi.glb', (gl) => { const m = gl.scene; m.traverse(o => { if (o.isMesh) { o.material = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: .9, metalness: 0 }); o.frustumCulled = false; } }); m.position.y = .34; for (const o of old) kiwiG.remove(o); kiwiG.add(m); }, undefined, () => { }); } catch (_) { } }
   const kiwiS = { x: 0, z: 0, init: false };
   const hopV = el('div', 'hopv'); hopV.style.cssText = 'position:fixed;inset:0;z-index:17;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;font:700 20px system-ui;text-align:center;padding:20px;opacity:0;pointer-events:none;transition:opacity .6s';
   const hopState = { for: null, t: 0 };
@@ -758,6 +789,7 @@ export function createGame(ctx) {
     setTimeout(() => { hopV.style.opacity = 0; if (!S.cine && !S.sign && !S.info && !S.kiwiIntro) player.freeze = false; }, 1700);
   };
   const kiwiTick = (dt) => {
+    if (S.cine && S.cine.name === 'repair') return;
     const k = GS().phase === 'play' && !GS().heli ? nextStation() : null;
     if (!k || S.sign) { kiwiG.visible = false; return; }
     hopCheck(k);
@@ -775,7 +807,7 @@ export function createGame(ctx) {
   const kiwiV = el('div', 'kiwiv'); const KIWI_EN = "Kia ora! I am the kiwi, a flightless bird from here in New Zealand. Follow me! I will lead you to three famous places. Read the signs and answer my questions, and I will fix your plane.", KIWI_DE = "Kia ora! Ich bin der Kiwi, ein flugunfähiger Vogel von hier aus Neuseeland. Folgt mir! Ich führe euch zu drei berühmten Orten. Lest die Schilder und beantwortet meine Fragen, dann repariere ich euer Flugzeug.";
   const showKiwiIntro = () => {
     if (S.msgSeen.has('kiwiintro')) return; S.msgSeen.add('kiwiintro'); S.kiwiIntro = true; player.freeze = true;
-    kiwiV.innerHTML = `<div id="kiwib"><div class="em">🥝</div><p>${KIWI_EN}<small>${KIWI_DE}</small></p><div class="bt" id="kiwigo">Follow the kiwi! · Folgt dem Kiwi!</div></div>`; kiwiV.style.display = 'flex';
+    kiwiV.innerHTML = `<div id="kiwib"><div class="em">🥝</div><p>${KIWI_EN}</p><div class="bt" id="kiwigo">Follow the kiwi!</div></div>`; kiwiV.style.display = 'flex';
     try { speakAs('kiwi', KIWI_EN, null, 'kiwiintro'); } catch (_) { }
     kiwiV.querySelector('#kiwigo').onclick = () => { kiwiV.style.display = 'none'; S.kiwiIntro = false; if (!S.cine && !S.sign && !S.info) player.freeze = false; toast('A car is parked at the hut. Walk up to it and tap Get in. The car only drives when everybody sits inside.', 'Am Haus steht ein Auto. Geh hin und tippe auf Einsteigen. Es fährt nur, wenn alle drinsitzen.', 9000); };
   };
@@ -791,9 +823,9 @@ export function createGame(ctx) {
     if (key === quizKey) { const tl = quizV.querySelector('.tl'); if (tl && q.phase === 'ask') tl.textContent = Math.max(0, 30 - Math.floor((gnow() - q.t) / 1000)) + ' s'; return; }
     if (!quizKey.startsWith([q.st, q.i].join('|') + '|')) { try { speakAs('kiwi', Q.en, null, 'qz' + Q.id); } catch (_) { } }
     quizKey = key; quizV.style.display = 'block';
-    const opts = Q.o.map((o, i) => `<button class="ob${q.phase === 'rev' ? (i === q.a ? ' good' : my === i ? ' bad' : '') : my === i ? ' me' : ''}" data-c="${i}">${o.en}<small>${o.de}</small></button>`).join('');
+    const opts = Q.o.map((o, i) => `<button class="ob${q.phase === 'rev' ? (i === q.a ? ' good' : my === i ? ' bad' : '') : my === i ? ' me' : ''}" data-c="${i}">${o.en}</button>`).join('');
     const stat = q.phase === 'rev' ? `<b style="color:${q.ok ? '#7ff0a8' : '#ff8a70'}">${q.ok ? 'Correct! · Richtig!' : 'Not correct · Leider falsch'}</b>` : (my == null ? 'Tap your answer · Antwort antippen' : 'Waiting for the team … · Warte auf das Team …');
-    quizV.innerHTML = `<div class="fa">🥝 ${(QST[q.st] || {}).title || ''} · Question ${q.i + 1} of ${q.ids.length}</div><div class="qq">${Q.en}</div><div class="qd">${Q.de}</div>${opts}<div class="st"><span>${stat}</span><span>${nv}/${(q.voters || []).length} voted · total ${g.quiz ? g.quiz.ok : 0}/6 needed · <span class="tl"></span></span></div>`;
+    quizV.innerHTML = `<div class="fa">🥝 ${(QST[q.st] || {}).title || ''} · Question ${q.i + 1} of ${q.ids.length}</div><div class="qq">${Q.en}</div>${opts}<div class="st"><span>${stat}</span><span>${nv}/${(q.voters || []).length} voted · total ${g.quiz ? g.quiz.ok : 0}/6 needed · <span class="tl"></span></span></div>`;
   };
   quizV.addEventListener('click', (e) => { const b = e.target.closest('.ob'); const q = GS().q; if (!b || !q || q.phase !== 'ask' || (q.votes || {})[net.id] != null) return; send({ a: 'quizvote', c: +b.dataset.c }); });
   // ---------- Grosses Regelschild nach dem Absturz (nach 40 s ueberspringbar) ----------
@@ -805,8 +837,8 @@ export function createGame(ctx) {
     ['During a turn you need to find information about different natural landmarks and answer some questions after.', 'Während einer Runde müsst ihr Informationen über verschiedene Naturorte finden und danach einige Fragen beantworten.'],
     ["If the answer is correct, you'll get the missing parts of the plane, but if it's incorrect, you won't get anything.", 'Ist die Antwort richtig, bekommt ihr die fehlenden Flugzeugteile, ist sie falsch, bekommt ihr nichts.'],
     ['You need minimum 6 correct answers to escape!', 'Ihr braucht mindestens 6 richtige Antworten, um zu entkommen!']];
-  { const st = document.createElement('style'); st.textContent = '#signv{position:fixed;inset:0;z-index:14;display:none;align-items:center;justify-content:center;background:#000a;padding:12px}#signb{width:min(94vw,760px);max-height:92vh;overflow:auto;border-radius:18px;padding:18px 22px 16px;background:linear-gradient(#8a5a32,#6d4524);border:6px solid #3d2410;box-shadow:0 10px 40px #000c,inset 0 0 40px #3d241088;color:#fff4e0;font-family:system-ui}#signb h1{margin:0 0 2px;text-align:center;font-size:clamp(22px,5vw,34px);letter-spacing:.08em;color:#ffe2a8;text-shadow:0 2px 0 #3d2410}#signb h2{margin:0 0 10px;text-align:center;font-weight:500;font-size:14px;opacity:.8}#signb ol{margin:0;padding-left:26px}#signb li{margin:0 0 8px;font-size:clamp(14px,2.6vw,18px);line-height:1.3;font-weight:600}#signb li small{display:block;font-weight:400;opacity:.72;font-size:.78em}#signrole{text-align:center;margin:8px 0 0;font-weight:700;color:#ffd27a}#signgo{display:block;margin:12px auto 0;padding:12px 30px;border-radius:999px;background:#3d2410;color:#fff4e0;font-size:17px;font-weight:650;border:2px solid #ffe2a866;cursor:pointer;opacity:.55}#signb p.en{margin:0 0 12px;font-size:clamp(15px,2.8vw,20px);line-height:1.5;font-weight:600;text-align:left}#signb p.de{margin:0;font-size:clamp(12px,2.1vw,15px);line-height:1.45;opacity:.72;text-align:left}.sp{transition:opacity .4s}.sp.fut{opacity:.3}.sp.act{color:#fff;text-shadow:0 0 10px #ffd27a}#signgo.on{background:#f0a860;color:#2a1408;opacity:1}'; document.head.appendChild(st); }
-  const signV = el('div', 'signv'); signV.innerHTML = '<div id="signb"><h1>GAME INSTRUCTIONS</h1><h2>Spielanleitung</h2><p class="en">' + SIGN.map(r => `<span class="sp">${r[0]}</span>`).join(' ') + '</p><p class="de">' + SIGN.map(r => r[1]).join(' ') + '</p><div id="signrole"></div><div id="signhint" style="text-align:center;font-size:12px;opacity:.7;margin-top:6px">Kein Ton? Tippe auf das Schild.</div><b id="signgo"></b></div>';
+  { const st = document.createElement('style'); st.textContent = '#signrole{display:none!important}#signv{position:fixed;inset:0;z-index:14;display:none;align-items:center;justify-content:center;background:#000a;padding:12px}#signb{width:min(94vw,760px);max-height:92vh;overflow:auto;border-radius:18px;padding:18px 22px 16px;background:linear-gradient(#8a5a32,#6d4524);border:6px solid #3d2410;box-shadow:0 10px 40px #000c,inset 0 0 40px #3d241088;color:#fff4e0;font-family:system-ui}#signb h1{margin:0 0 2px;text-align:center;font-size:clamp(22px,5vw,34px);letter-spacing:.08em;color:#ffe2a8;text-shadow:0 2px 0 #3d2410}#signb h2{margin:0 0 10px;text-align:center;font-weight:500;font-size:14px;opacity:.8}#signb ol{margin:0;padding-left:26px}#signb li{margin:0 0 8px;font-size:clamp(14px,2.6vw,18px);line-height:1.3;font-weight:600}#signb li small{display:block;font-weight:400;opacity:.72;font-size:.78em}#signrole{text-align:center;margin:8px 0 0;font-weight:700;color:#ffd27a}#signgo{display:block;margin:12px auto 0;padding:12px 30px;border-radius:999px;background:#3d2410;color:#fff4e0;font-size:17px;font-weight:650;border:2px solid #ffe2a866;cursor:pointer;opacity:.55}#signb p.en{margin:0 0 12px;font-size:clamp(15px,2.8vw,20px);line-height:1.5;font-weight:600;text-align:left}#signb p.de{margin:0;font-size:clamp(12px,2.1vw,15px);line-height:1.45;opacity:.72;text-align:left}.sp{transition:opacity .4s}.sp.fut{opacity:.3}.sp.act{color:#fff;text-shadow:0 0 10px #ffd27a}#signgo.on{background:#f0a860;color:#2a1408;opacity:1}'; document.head.appendChild(st); }
+  const signV = el('div', 'signv'); signV.innerHTML = '<div id="signb"><h1>GAME INSTRUCTIONS</h1><p class="en">' + SIGN.map(r => `<span class="sp">${r[0]}</span>`).join(' ') + '</p><div id="signrole"></div><div id="signhint" style="text-align:center;font-size:12px;opacity:.7;margin-top:6px">No sound? Tap the sign.</div><b id="signgo"></b></div>';
   const signGo = signV.querySelector('#signgo');
   const SIGN_LEN = SIGN.map(r => r[0].length), SIGN_SUM = SIGN_LEN.reduce((a, b) => a + b, 0);
   let rulesBuf = null, rulesLoading = false;
@@ -923,7 +955,8 @@ export function createGame(ctx) {
       if (heli.visible) { heli.position.set(hx, hy, hz); heli.rotation.set(leave ? -Math.min(.35, climb / 260) : 0, ry, 0, 'YXZ'); rotors[0].rotation.z = t * (spin ? 70 : 0); heliSound(spin || leave ? Math.hypot(hx - camera.position.x, hy - camera.position.y, hz - camera.position.z) : 9999, !!(spin || leave)); } else heliSound(9999, false);
       if (g.boarded.includes(me) && !S.inHeli) { S.inHeli = true; if (drone.on) drone.stop(); player.mode = 'heli'; player.ic = 1; toast('You are on board!', 'Du bist an Bord.'); }
       if (S.inHeli && heli.visible) { player.view = { x: hx + Math.sin(heli.rotation.y) * 11, y: hy + 5, z: hz + Math.cos(heli.rotation.y) * 11 }; player.x = hx; player.z = hz; }
-    } else { lzRing.visible = lzBeam.visible = false; heli.visible = false; }
+    } else { lzRing.visible = lzBeam.visible = false; if (!S.cine || S.cine.name !== 'repair') heli.visible = false; }
+    if (g.ending && g.phase === 'play' && !S.msgSeen.has('film:repair') && !S.cine) { player.x = CRASH.x + 20; player.z = CRASH.z + 20; filmStart('repair', { x: CRASH.x, z: CRASH.z }); }
     if (g.phase === 'win' || g.phase === 'lose') showEnd(g);
     safe('film', () => filmTick(dt)); safe('karakia', karakiaTick); safe('zone', () => zoneTick(dt, t)); safe('adv', () => advTick(dt, t)); safe('coop', () => coopTick(dt, t)); safe('nav', navTick); safe('phase', () => phase(dt)); safe('director', () => director(dt));
     if (S.shake > 0) { S.shake = Math.max(0, S.shake - dt); if (player.mode === 'walk') player.camY = (player.camY || player.y) + (Math.random() - .5) * Math.min(.18, S.shake * .1); }
@@ -936,7 +969,7 @@ export function createGame(ctx) {
     quizTickUI();
     if (GS().phase === 'play' && !S.sign && !S.msgSeen.has('sign') && !S.dead) { S.msgSeen.add('sign'); showSign(); }
     kiwiTick(dt);
-    hudT -= dt; if (hudT <= 0) { hudT = .2; const g = GS(), ob = objective(), qz = g.quiz || {}, hs = heliState(); clock.innerHTML = `<span style="font-size:22px">🥝 ${qz.ok || 0} / 6</span><small>${g.heli ? (hs && hs.landed ? 'PLANE READY' : 'FIXING THE PLANE …') : 'CORRECT ANSWERS · 6 OF 9 NEEDED'}</small><div style="font:600 13px system-ui;margin-top:3px;text-shadow:0 2px 6px #000;white-space:nowrap">${ob[0]}<small style="opacity:.65">${ob[1]}</small></div>`; clock.style.color = '#fff'; drawMini(); updateCtx(); refresh2(); }
+    hudT -= dt; if (hudT <= 0) { hudT = .2; const g = GS(), ob = objective(), qz = g.quiz || {}, hs = heliState(); clock.innerHTML = `<span style="font-size:22px">🥝 ${qz.ok || 0} / 6</span><small>${g.ending ? 'THE KIWI REPAIRS THE PLANE …' : g.heli ? (hs && hs.landed ? 'PLANE READY' : 'FIXING THE PLANE …') : 'CORRECT ANSWERS · 6 OF 9 NEEDED'}</small><div style="font:600 13px system-ui;margin-top:3px;text-shadow:0 2px 6px #000;white-space:nowrap">${ob[0]}</div>`; clock.style.color = '#fff'; drawMini(); updateCtx(); refresh2(); }
   };
   const upd = (dt, now) => { safe('upd', () => upd0(dt, now)); safe('hud', () => hud(dt)); };
   const refresh2 = () => { const sh = S.started ? '' : 'none'; clock.style.display = mini.style.display = sh; hpbar.style.display = invbtn.style.display = 'none'; };
@@ -950,17 +983,25 @@ export function createGame(ctx) {
     ['Start round now', () => devSend('launch')],
     ['Skip rules sheet', () => { if (S.sign) { S.sign.ok = true; signGo.onclick(); } }],
     ['Skip kiwi intro', () => { const b = kiwiV.querySelector('#kiwigo'); if (b && kiwiV.style.display !== 'none') b.onclick(); }],
+    ['TP: crash site', () => tp(CRASH.x + 14, CRASH.z + 8)],
+    ['TP: Emerald Lakes', () => { const p = signPos('em'); tp(p[0] - 3, p[1] - 3); }],
+    ['TP: Blue Lake', () => { const p = signPos('bl'); tp(p[0] - 3, p[1] - 3); }],
+    ['TP: Taranaki Falls', () => { const p = signPos('wf'); tp(p[0] - 3, p[1] - 3); }],
+    ['TP: hut', () => tp(HUT.x + 7, HUT.z + 2)],
+    ['TP: Ngāuruhoe', () => { const n = info.places.ngauruhoe; tp(n.x + 120, n.z + 120); }],
+    ['TP: Red Crater', () => { const n = info.places.redCrater; tp(n.x, n.z); }],
+    ['TP: coordinates …', () => { const v = (prompt('x,z') || '').split(/[ ,]+/).map(Number); if (v.length >= 2 && v.every(Number.isFinite)) tp(v[0], v[1]); }],
     ['Go to next sign', () => { const k = nextStation(); if (k) { const p = signPos(k); tp(p[0] - 2, p[1] - 2); } }],
     ['Skip this station (3 correct)', () => devSend('skipstation')],
     ['Skip all quizzes → plane', () => devSend('skipall')],
-    ['Go to the plane', () => { const g = GS(); if (g.heli) tp(g.heli.x + 6, g.heli.z); else tp(-1812 + 6, 560); }],
+    ['Go to the plane', () => { const g = GS(); if (g.heli) tp(g.heli.x + 6, g.heli.z); else tp(CRASH.x + 14, CRASH.z + 8); }],
     ['Go to the car', () => tp(car.st.x + 4, car.st.z)],
     ['Board the plane', () => devSend('board')],
     ['Win now', () => devSend('win')],
     ['Lose now', () => devSend('lose')],
     ['New round (reload all)', () => devSend('newround')],
     ['Hide DEV panel', () => { devP.style.display = 'none'; }]];
-  devP.innerHTML = '<small>Developer mode · Entwicklermodus</small>'; DEVBTN.forEach(([t, f]) => { const b = document.createElement('b'); b.textContent = t; b.onclick = () => { try { f(); } catch (_) { } }; devP.appendChild(b); });
+  devP.innerHTML = '<small>Developer mode</small>'; DEVBTN.forEach(([t, f]) => { const b = document.createElement('b'); b.textContent = t; b.onclick = () => { try { f(); } catch (_) { } }; devP.appendChild(b); });
   devB.onclick = () => { devP.style.display = devP.style.display === 'flex' ? 'none' : 'flex'; };
   const devActivate = () => { try { localStorage.setItem('dev', '1'); } catch (_) { } devB.style.display = 'block'; devP.style.display = 'flex'; devSend('on'); toast('Developer mode on', 'Entwicklermodus an', 2500); };
   if (devOn()) { devB.style.display = 'block'; setTimeout(() => devSend('on'), 1500); }
