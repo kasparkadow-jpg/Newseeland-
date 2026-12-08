@@ -848,7 +848,7 @@ export function createGame(ctx) {
     const sg = S.sign; if (!sg || sg.at != null) return;
     try {
       const ac = sound.ac; if (ac && ac.state === 'suspended') ac.resume();
-      if (ac && rulesBuf) { const src = ac.createBufferSource(); src.buffer = rulesBuf; const g = ac.createGain(); g.gain.value = 1; src.connect(g); g.connect(ac.destination); src.start(); sg.src = src; sg.at = ac.currentTime; sg.dur = rulesBuf.duration; return; }
+      if (ac && rulesBuf) { const src = ac.createBufferSource(); src.buffer = rulesBuf; const g = ac.createGain(); g.gain.value = 1; src.connect(g); g.connect(ac.destination); src.start(); sg.src = src; sg.at = ac.currentTime; sg.dur = rulesBuf.duration; if (ac.state === 'running') sg.t0 = performance.now(); return; }
       if (ac && !rulesBuf) { loadRules(); return; }
       const au = new Audio('/audio/vo/rules.mp3'); sg.au = au; const pr = au.play(); pr && pr.catch && pr.catch(() => { }); sg.at = -1;
     } catch (_) { }
@@ -858,7 +858,7 @@ export function createGame(ctx) {
     const lis = [...signV.querySelectorAll('.sp')];
     startRulesAudio();
     S.sign.iv = setInterval(() => {
-      const sg = S.sign; if (!sg) return; const ac = sound.ac, ct = sg.at != null && sg.at >= 0 && ac ? ac.currentTime - sg.at : sg.au && !sg.au.paused && sg.au.currentTime > 0 ? sg.au.currentTime : (performance.now() - sg.t0) / 1000, r = Math.min(30, sg.dur) - ct;
+      const sg = S.sign; if (!sg) return; const ct = (performance.now() - sg.t0) / 1000, r = Math.min(30, sg.dur) - ct;   // immer Wanduhr: haengt nie an einer angehaltenen Audio-Uhr
       let acc = 0, cur = 0; for (let k = 0; k < lis.length; k++) { acc += SIGN_LEN[k] / SIGN_SUM * sg.dur; if (ct < acc) { cur = k; break; } cur = k; }
       lis.forEach((li, k) => { const done = ct >= sg.dur; li.classList.toggle('fut', !done && k > cur); li.classList.toggle('act', !done && k === cur); });
       if (r > .3) { signGo.textContent = `Listen … ${Math.ceil(r)} s`; signGo.classList.remove('on'); sg.ok = false; } else { signGo.textContent = 'Start! · Los geht’s'; signGo.classList.add('on'); sg.ok = true; }
