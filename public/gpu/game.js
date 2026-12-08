@@ -800,8 +800,8 @@ export function createGame(ctx) {
     const dx = tx - kiwiS.x, dz = tz - kiwiS.z, d = Math.hypot(dx, dz), st = Math.min(d, (d > 40 ? 40 : 16) * dt);
     if (d > .3) { kiwiS.x += dx / d * st; kiwiS.z += dz / d * st; kiwiG.rotation.y = Math.atan2(-dx, -dz); }
     else kiwiG.rotation.y = Math.atan2(-(player.x - kiwiS.x), -(player.z - kiwiS.z));
-    const hop = d > .5 ? Math.abs(Math.sin(performance.now() / 120)) * .25 : 0;
-    kiwiG.position.set(kiwiS.x, heightAt(kiwiS.x, kiwiS.z) + hop, kiwiS.z); kiwiG.visible = true;
+    const tn = performance.now() / 1000, fly = 3.2 + Math.sin(tn * 2.3) * .5;   // der Kiwi fliegt vor dem Team her
+    kiwiG.position.set(kiwiS.x, Math.max(heightAt(kiwiS.x, kiwiS.z), heightAt(player.x, player.z)) + fly, kiwiS.z); kiwiG.rotation.x = d > .5 ? -.35 : -.1; kiwiG.rotation.z = Math.sin(tn * 2.3) * .12; kiwiG.visible = true;
   };
   { const st = document.createElement('style'); st.textContent = '#kiwiv{position:fixed;inset:0;z-index:14;display:none;align-items:center;justify-content:center;background:#000a;padding:12px}#kiwib{width:min(92vw,560px);border-radius:18px;padding:20px 24px;background:linear-gradient(#8a5a32,#6d4524);border:6px solid #3d2410;color:#fff4e0;font-family:system-ui;text-align:center;box-shadow:0 10px 40px #000c}#kiwib .em{font-size:64px;line-height:1}#kiwib p{margin:10px 0 0;font-size:clamp(16px,3vw,20px);line-height:1.45;font-weight:600}#kiwib small{display:block;font-weight:400;opacity:.75;font-size:.78em;margin-top:4px}#kiwib .bt{display:inline-block;margin-top:16px;padding:12px 28px;border-radius:999px;background:#f0a860;color:#2a1408;font-size:17px;font-weight:650;cursor:pointer}'; document.head.appendChild(st); }
   const kiwiV = el('div', 'kiwiv'); const KIWI_EN = "Kia ora! I am the kiwi, a flightless bird from here in New Zealand. Follow me! I will lead you to three famous places. Read the signs and answer my questions, and I will fix your plane.", KIWI_DE = "Kia ora! Ich bin der Kiwi, ein flugunfähiger Vogel von hier aus Neuseeland. Folgt mir! Ich führe euch zu drei berühmten Orten. Lest die Schilder und beantwortet meine Fragen, dann repariere ich euer Flugzeug.";
