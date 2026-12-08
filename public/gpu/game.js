@@ -38,7 +38,7 @@ export function createGame(ctx) {
   const { scene, camera, player, net, info, $, sound, sky, cloud, thermalU } = ctx;
   const S = { started: false, hp: 100, dead: false, medUsed: false, lastBomb: 0, bombT: 9, bombs: [], inHeli: false, shownEnd: false, lastCap: '', waterCd: 0, msgSeen: new Set() };
   const online = () => net.ws && net.ws.readyState === 1 && net.id >= 0;
-  const G0 = { phase: 'play', now: Date.now(), t0: Date.now(), inv: [], used: [], drops: {}, carOn: false, heli: null, boarded: [], dead: [], res: null };
+  const G0 = { phase: 'play', now: Date.now(), t0: Date.now(), inv: [], used: [], drops: {}, carOn: true, heli: null, boarded: [], dead: [], res: null };
   // Offline-Test (kein Server): lokaler Spielstand
   const local = { ...G0, local: true };
   const GS = () => net.G || local;
@@ -244,7 +244,8 @@ export function createGame(ctx) {
     else if (best === 'accu') ctxActionA = has('torch') ? { t: 'Switch the torch off and look up', f: () => filmStart('glow', { x: player.x, z: player.z }) } : { t: 'Too dark to find the fuse box', f: () => toast('Find a torch near the hut first.', 'Finde zuerst eine Taschenlampe in der Nähe der Hütte.') };
     else if (best) ctxActionA = { t: `Pick up: ${DEF[best].en}`, f: () => send({ a: 'pick', id: best }) };
     else if (walking && coop() && has('torch') && !has('accu') && (near(...swPos(1), 2.6) || near(...swPos(2), 2.6))) { const k = near(...swPos(1), 2.6) ? 1 : 2; ctxActionA = { t: `Hold switch ${k === 1 ? '(red)' : '(green)'} until your partner holds the other`, sw: k, f: () => { } }; }
-    else if (walking && hs && hs.landed && near(hs.x, hs.z, 12)) ctxActionA = { t: 'Board the helicopter', f: () => { send({ a: 'board' }); } };
+    else if (walking && hs && hs.landed && near(hs.x, hs.z, 12)) ctxActionA = { t: 'Board the plane', f: () => { send({ a: 'board' }); } };
+    else if (g.carOn && (car.meSeat >= 0 || (walking && car.near(player.x, player.z, 6.5)))) ctxActionA = { t: car.meSeat >= 0 ? 'Get out of the car' : 'Get in the car', f: () => { const r = car.toggle(); if (r === 'far') toast('Too far from the car.', 'Zu weit vom Auto.'); } };
     if (!g.heli && walking && near(CRASH.x, CRASH.z, 16) && RADIO_PARTS.every(id => g.inv.includes(id))) { const far = coop() ? peers().filter(o => Math.hypot(o.x - CRASH.x, o.z - CRASH.z) > 18).length : 0; ctxActionB = !canDo('tech') ? gateAct('tech') : far ? { t: `Everyone must be at the plane (${far} still missing)`, f: () => toast('The whole team has to stand at the plane to repair it.', 'Das ganze Team muss am Flugzeug stehen, um es zu reparieren.') } : { t: 'Repair the plane', f: () => buildRadio() }; }
     ctxA.style.display = ctxActionA ? 'block' : 'none'; if (ctxActionA) ctxA.textContent = ctxActionA.t; ctxB.style.display = ctxActionB ? 'block' : 'none'; if (ctxActionB) ctxB.textContent = ctxActionB.t;
   };
@@ -757,7 +758,7 @@ export function createGame(ctx) {
     if (S.msgSeen.has('kiwiintro')) return; S.msgSeen.add('kiwiintro'); S.kiwiIntro = true; player.freeze = true;
     kiwiV.innerHTML = `<div id="kiwib"><div class="em">🥝</div><p>${KIWI_EN}<small>${KIWI_DE}</small></p><div class="bt" id="kiwigo">Follow the kiwi! · Folgt dem Kiwi!</div></div>`; kiwiV.style.display = 'flex';
     try { speakAs('kiwi', KIWI_EN, null, 'kiwiintro'); } catch (_) { }
-    kiwiV.querySelector('#kiwigo').onclick = () => { kiwiV.style.display = 'none'; S.kiwiIntro = false; if (!S.cine && !S.sign && !S.info) player.freeze = false; };
+    kiwiV.querySelector('#kiwigo').onclick = () => { kiwiV.style.display = 'none'; S.kiwiIntro = false; if (!S.cine && !S.sign && !S.info) player.freeze = false; toast('A car is parked at the hut. Walk up to it and tap Get in. The car only drives when everybody sits inside.', 'Am Haus steht ein Auto. Geh hin und tippe auf Einsteigen. Es fährt nur, wenn alle drinsitzen.', 9000); };
   };
   // ---------- Kiwi-Quiz an den Stationen: das Team stimmt gemeinsam ab, 6 richtige Antworten brauchen alle zum Entkommen ----------
   const QB = {}; let QST = {}; try { fetch('/quiz.json').then(r => r.json()).then(j => { for (const q of j.questions) QB[q.id] = q; QST = j.stations; }).catch(() => { }); } catch (_) { }

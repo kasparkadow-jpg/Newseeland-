@@ -80,7 +80,7 @@ const GAME_MS = 15 * 60 * 1000, CALL_LAST_MS = 13 * 60 * 1000, HELI_MS = 20 * 10
 let G;
 const QZ = {}, QST = { bl: [], em: [], wf: [] }; try { for (const q of JSON.parse(fs.readFileSync(path.join(ROOT, 'quiz.json'), 'utf8')).questions) { QZ[q.id] = q; QST[q.st] && QST[q.st].push(q.id); } } catch (e) { console.log('quiz.json fehlt', e.message); }
 const QORDER = ['em', 'bl', 'wf'], QUIZ_NEED = 6, PAD = { x: 974.2, z: -502.1 }, QUIZ_PASS = 2, PART_ST = { mic: 'bl', antenna: 'em', accu: 'wf' };   // Station bestanden = mindestens 2 von 3 richtig (insgesamt also mind. 6 von 9)
-const newGame = () => { G = { quiz: { ok: 0, asked: 0, done: {} }, q: null, phase: 'wait', t0: 0, inv: [], used: [], drops: {}, carOn: false, heli: null, boarded: [], dead: [], endAt: 0, res: null, roles: {} }; };
+const newGame = () => { G = { quiz: { ok: 0, asked: 0, done: {} }, q: null, phase: 'wait', t0: 0, inv: [], used: [], drops: {}, carOn: true, heli: null, boarded: [], dead: [], endAt: 0, res: null, roles: {} }; };
 function assignRoles() {   // Wunsch aus der Lobby bleibt, freie Kernrollen werden auf die Anwesenden verteilt, Späher nur gewählt oder als Füller
   const pl = slots.map((q, i) => q ? i : -1).filter(i => i >= 0), r = {};
   for (const i of pl) r[i] = slots[i].role ? [slots[i].role] : [];
@@ -93,7 +93,7 @@ function assignRoles() {   // Wunsch aus der Lobby bleibt, freie Kernrollen werd
   G.roles = r;
 }
 // darf dieser Spieler die Aufgabe der Rolle erledigen? (fällt der Rolleninhaber aus, darf jeder)
-const can = (slot, role) => { const r = G.roles || {}; const holders = Object.keys(r).map(Number).filter(i => slots[i] && !G.dead.includes(i) && r[i].includes(role)); return !holders.length || holders.includes(slot); };
+const can = (slot, role) => true; const canOld = (slot, role) => { const r = G.roles || {}; const holders = Object.keys(r).map(Number).filter(i => slots[i] && !G.dead.includes(i) && r[i].includes(role)); return !holders.length || holders.includes(slot); };
 const PART_ROLE = { mic: 'diver', antenna: 'climber', accu: 'tech' };
 newGame();
 const capacity = () => 10 + (G.inv.includes('backpack') ? 4 : 0);
