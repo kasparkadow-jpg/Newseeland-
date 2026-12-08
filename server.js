@@ -77,10 +77,10 @@ const car = { x: 1045, z: -478, yaw: 1.57, driver: -1, pass: [], v: 0 };   // Te
 const flags = new Set(); let marks = [];
 // ---- Spielstand (gemeinsames Inventar, Uhr, Funk, Hubschrauber) ----
 const SIZE = { key: 1, battery: 1, medkit: 2, backpack: 0, drone: 2, map: 1, radio: 2, fuel: 2, water: 1, mask: 1, antenna: 1, mic: 1, accu: 2, scuba: 2, torch: 1 };
-const GAME_MS = 15 * 60 * 1000, CALL_LAST_MS = 13 * 60 * 1000, HELI_MS = 20 * 1000, WAIT_BOARD_MS = 45 * 1000;
+const GAME_MS = 15 * 60 * 1000, CALL_LAST_MS = 13 * 60 * 1000, HELI_MS = 20 * 1000, WAIT_BOARD_MS = 20 * 60 * 1000;
 let G;
 const QZ = {}, QST = { bl: [], em: [], wf: [] }; try { for (const q of JSON.parse(fs.readFileSync(path.join(ROOT, 'quiz.json'), 'utf8')).questions) { QZ[q.id] = q; QST[q.st] && QST[q.st].push(q.id); } } catch (e) { console.log('quiz.json fehlt', e.message); }
-const QORDER = ['em', 'bl', 'wf'], QUIZ_NEED = 6, PAD = { x: 974.2, z: -502.1 }, QUIZ_PASS = 2, PART_ST = { mic: 'bl', antenna: 'em', accu: 'wf' };   // Station bestanden = mindestens 2 von 3 richtig (insgesamt also mind. 6 von 9)
+const QORDER = ['em', 'bl', 'wf'], QUIZ_NEED = 6, PAD = { x: -1812, z: 560 }, QUIZ_PASS = 2, PART_ST = { mic: 'bl', antenna: 'em', accu: 'wf' };   // Station bestanden = mindestens 2 von 3 richtig (insgesamt also mind. 6 von 9)
 const newGame = () => { G = { quiz: { ok: 0, asked: 0, done: {} }, q: null, phase: 'wait', t0: 0, inv: [], used: [], drops: {}, carOn: true, heli: null, boarded: [], dead: [], endAt: 0, res: null, roles: {} }; };
 function assignRoles() {   // Wunsch aus der Lobby bleibt, freie Kernrollen werden auf die Anwesenden verteilt, Späher nur gewählt oder als Füller
   const pl = slots.map((q, i) => q ? i : -1).filter(i => i >= 0), r = {};
@@ -99,6 +99,10 @@ const PART_ROLE = { mic: 'diver', antenna: 'climber', accu: 'tech' };
 newGame();
 const capacity = () => 10 + (G.inv.includes('backpack') ? 4 : 0);
 const usedSlots = () => G.inv.reduce((n, id) => n + (SIZE[id] || 0), 0);
+
+let WROADS = []; try { WROADS = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/world.json'), 'utf8')).roads || []; } catch (_) { }
+function hopPoint(k) { const r = WROADS[{ bl: 0, em: 1, wf: 2 }[k]]; if (!r || !r.length) return null; let L = 0; for (let i = r.length - 1; i > 0; i--) { L += Math.hypot(r[i][0] - r[i - 1][0], r[i][1] - r[i - 1][1]); if (L >= 230) return [r[i - 1][0], r[i - 1][1]]; } return [r[0][0], r[0][1]]; }
+function carHop() { const k = QORDER.find(q => !G.quiz.done[q]); const p = k && hopPoint(k); if (!p) return; car.x = p[0] + 6; car.z = p[1] + 6; car.driver = -1; car.pass = []; car.v = 0; }
 function quizResolve() {
   const q = G.q; if (!q || q.phase !== 'ask') return; const cnt = {}; for (const v of Object.values(q.votes)) cnt[v] = (cnt[v] || 0) + 1;
   const best = Object.entries(cnt).sort((a, b) => b[1] - a[1]), top = best[0], tie = best[1] && best[1][1] === top[1];
@@ -109,7 +113,7 @@ function quizTick() {
   const q = G.q; if (!q) return; const now = Date.now(), voters = q.voters.filter(i => slots[i] && !G.dead.includes(i));
   if (q.phase === 'ask' && (!voters.length || voters.every(i => i in q.votes) || now - q.t > 30000)) quizResolve();
   else if (q.phase === 'rev' && now - q.t > 3500) {
-    q.i++; if (q.i >= q.ids.length) { G.quiz.done[q.st] = true; G.lastQuiz = { st: q.st, okc: q.okc || 0, at: Date.now() }; G.q = null; quizCheckEnd(); }
+    q.i++; if (q.i >= q.ids.length) { G.quiz.done[q.st] = true; G.lastQuiz = { st: q.st, okc: q.okc || 0, at: Date.now() }; G.q = null; carHop(); quizCheckEnd(); }
     else { q.phase = 'ask'; q.votes = {}; q.t = now; q.ok = null; q.a = null; }
     gcast();
   }
@@ -117,7 +121,7 @@ function quizTick() {
 const gmsg = () => ({ t: 'g', now: Date.now(), ...G });
 const gcast = () => { const m = gmsg(); for (const q of slots) if (q) send(q.ws, m); };
 const alive = () => slots.map((q, i) => q && !G.dead.includes(i) ? i : -1).filter(i => i >= 0);
-function finish(phase, extra = {}) { if (G.phase !== 'play') return; G.phase = phase; G.endAt = Date.now(); G.res = { boarded: G.boarded.length, total: slots.filter(Boolean).length, dead: G.dead.length, secs: Math.round((Date.now() - G.t0) / 1000), ...extra }; gcast(); }
+function finish(phase, extra = {}) { if (G.phase !== 'play') return; G.phase = phase; G.endAt = Date.now(); G.res = { ok: G.quiz.ok, boarded: G.boarded.length, total: slots.filter(Boolean).length, dead: G.dead.length, secs: Math.round((Date.now() - G.t0) / 1000), ...extra }; gcast(); }
 
 const send = (ws, o) => ws.readyState === 1 && ws.send(JSON.stringify(o));
 const num = (v, lim = 1e5) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(-lim, Math.min(lim, v)) : 0);

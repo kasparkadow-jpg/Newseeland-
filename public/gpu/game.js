@@ -709,13 +709,16 @@ export function createGame(ctx) {
     const g = GS(), hs = heliState();
     if (g.phase !== 'play') return ['', ''];
     if (g.heli) return hs && hs.landed ? ['The plane is fixed! Board now', 'Das Flugzeug ist repariert! Jetzt einsteigen'] : ['The kiwi is fixing your plane …', 'Der Kiwi repariert euer Flugzeug …'];
-    const k = nextStation(); if (k) return [`Follow the kiwi to the ${(QST[k] || {}).title || 'next sight'}`, 'Folgt dem Kiwi zur nächsten Sehenswürdigkeit'];
+    const k = nextStation(); if (k) { const sp = signPos(k), dm = Math.round(Math.hypot(player.x - sp[0], player.z - sp[1]) / 10) * 10; return [`Follow the kiwi to the ${(QST[k] || {}).title || 'next sight'} · ${dm} m`, `Folgt dem Kiwi · ${dm} m`]; }
     return ['The kiwi is checking your answers …', 'Der Kiwi prüft eure Antworten …'];
   };
   // ---------- Info-Schilder an den Sehenswuerdigkeiten: lesen, dann Fragen beantworten, dann gibt es das Flugzeugteil ----------
   const QORDER = ['em', 'bl', 'wf'], nextStation = () => { const d = (GS().quiz || {}).done || {}; return QORDER.find(k => !d[k]) || null; };
   const passed = (k) => !!(((GS().quiz || {}).done || {})[k]);
-  const signPos = (k) => { const p = stationPos[k](); return [p[0] + 4, p[1] + 3]; };
+  const emSign = () => { const P = (info.pools || [])[0], r = info.roads[1], e = r[r.length - 3]; if (!P) return [e[0], e[1]]; let dx = e[0] - P.x, dz = e[1] - P.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; const c = Math.cos(P.rot), sn = Math.sin(P.rot);
+    for (let t = l; t > 4; t -= 1) { const x = P.x + dx * t, z = P.z + dz * t, u = ((x - P.x) * c + (z - P.z) * sn) / P.a, v = (-(x - P.x) * sn + (z - P.z) * c) / P.b; if (Math.hypot(u, v) <= 1.3) return [x, z]; } return [e[0], e[1]]; };
+  const signPos = (k) => { if (k === 'em') return emSign(); const p = stationPos[k](); return [p[0] + 4, p[1] + 3]; };
+  const hopPoint = (k) => { const r = info.roads[{ bl: 0, em: 1, wf: 2 }[k]]; let L = 0; for (let i = r.length - 1; i > 0; i--) { L += Math.hypot(r[i][0] - r[i - 1][0], r[i][1] - r[i - 1][1]); if (L >= 230) return [r[i - 1][0], r[i - 1][1]]; } return [r[0][0], r[0][1]]; };
   const infoPosts = {};
   for (const k of ['bl', 'em', 'wf']) { try { const [x, z] = signPos(k), gy = heightAt(x, z), g = new THREE.Group(); const wd = M(0x7a5a38, { emissive: 0x1a1208 }), bd = M(0xd8b878, { emissive: 0x4a3a1a });
     g.add(mesh(new THREE.BoxGeometry(.22, 2.3, .22), wd, 0, 1.15, 0)); g.add(mesh(new THREE.BoxGeometry(1.9, 1.15, .14), bd, 0, 2.1, 0)); g.add(mesh(new THREE.BoxGeometry(1.7, .08, .16), wd, 0, 1.55, 0));
@@ -741,13 +744,29 @@ export function createGame(ctx) {
     for (const x of [-.15, .15]) kiwiG.add(mesh(new THREE.CylinderGeometry(.04, .04, .35, 6), lg, x, .18, .05));
     kiwiG.scale.setScalar(1.9); kiwiG.visible = false; scene.add(kiwiG); }
   const kiwiS = { x: 0, z: 0, init: false };
+  const hopV = el('div', 'hopv'); hopV.style.cssText = 'position:fixed;inset:0;z-index:17;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;font:700 20px system-ui;text-align:center;padding:20px;opacity:0;pointer-events:none;transition:opacity .6s';
+  const hopState = { for: null, t: 0 };
+  const hopCheck = (k) => {
+    const g = GS(); if (!k || g.phase !== 'play' || g.heli || g.q || S.sign || S.kiwiIntro || S.info || S.cine || !S.msgSeen.has('kiwiintro')) { hopState.t = 0; return; }
+    if (hopState.for === k) return; const p = signPos(k);
+    if (Math.hypot(player.x - p[0], player.z - p[1]) <= 480) { hopState.for = k; return; }
+    if (!hopState.t) { hopState.t = performance.now(); return; }
+    if (performance.now() - hopState.t < 2500) return;
+    hopState.for = k; hopState.t = 0; const h = hopPoint(k);
+    hopV.innerHTML = '🥝 Hold on tight – the kiwi shows you a shortcut …<br><small style="font-weight:400">Festhalten – der Kiwi zeigt euch eine Abkürzung …</small>'; hopV.style.opacity = 1; player.freeze = true;
+    setTimeout(() => { player.x = h[0]; player.z = h[1]; if (player.mode !== 'walk') player.mode = 'walk'; kiwiS.init = false; }, 700);
+    setTimeout(() => { hopV.style.opacity = 0; if (!S.cine && !S.sign && !S.info && !S.kiwiIntro) player.freeze = false; }, 1700);
+  };
   const kiwiTick = (dt) => {
     const k = GS().phase === 'play' && !GS().heli ? nextStation() : null;
     if (!k || S.sign) { kiwiG.visible = false; return; }
-    const p = signPos(k), tx = p[0] - 2.6, tz = p[1] + 1.4;
-    if (!kiwiS.init) { kiwiS.x = tx; kiwiS.z = tz; kiwiS.init = true; }
-    const dx = tx - kiwiS.x, dz = tz - kiwiS.z, d = Math.hypot(dx, dz), st = Math.min(d, 16 * dt);
-    if (d > .05) { kiwiS.x += dx / d * st; kiwiS.z += dz / d * st; kiwiG.rotation.y = Math.atan2(-dx, -dz); }
+    hopCheck(k);
+    const p = signPos(k); let tx = p[0] - 2.6, tz = p[1] + 1.4;
+    const pd = Math.hypot(tx - player.x, tz - player.z);
+    if (pd > 14) { tx = player.x + (tx - player.x) / pd * 9; tz = player.z + (tz - player.z) / pd * 9; }   // der Kiwi laeuft immer ein Stueck vor dem Spieler her
+    if (!kiwiS.init) { kiwiS.x = player.x + 3; kiwiS.z = player.z + 3; kiwiS.init = true; }
+    const dx = tx - kiwiS.x, dz = tz - kiwiS.z, d = Math.hypot(dx, dz), st = Math.min(d, (d > 40 ? 40 : 16) * dt);
+    if (d > .3) { kiwiS.x += dx / d * st; kiwiS.z += dz / d * st; kiwiG.rotation.y = Math.atan2(-dx, -dz); }
     else kiwiG.rotation.y = Math.atan2(-(player.x - kiwiS.x), -(player.z - kiwiS.z));
     const hop = d > .5 ? Math.abs(Math.sin(performance.now() / 120)) * .25 : 0;
     kiwiG.position.set(kiwiS.x, heightAt(kiwiS.x, kiwiS.z) + hop, kiwiS.z); kiwiG.visible = true;
@@ -934,7 +953,7 @@ export function createGame(ctx) {
     ['Go to next sign', () => { const k = nextStation(); if (k) { const p = signPos(k); tp(p[0] - 2, p[1] - 2); } }],
     ['Skip this station (3 correct)', () => devSend('skipstation')],
     ['Skip all quizzes → plane', () => devSend('skipall')],
-    ['Go to the plane', () => { const g = GS(); if (g.heli) tp(g.heli.x + 6, g.heli.z); else tp(974 + 6, -502); }],
+    ['Go to the plane', () => { const g = GS(); if (g.heli) tp(g.heli.x + 6, g.heli.z); else tp(-1812 + 6, 560); }],
     ['Go to the car', () => tp(car.st.x + 4, car.st.z)],
     ['Board the plane', () => devSend('board')],
     ['Win now', () => devSend('win')],
@@ -946,7 +965,7 @@ export function createGame(ctx) {
   const devActivate = () => { try { localStorage.setItem('dev', '1'); } catch (_) { } devB.style.display = 'block'; devP.style.display = 'flex'; devSend('on'); toast('Developer mode on', 'Entwicklermodus an', 2500); };
   if (devOn()) { devB.style.display = 'block'; setTimeout(() => devSend('on'), 1500); }
   { let buf = ''; addEventListener('keydown', (e) => { if (e.key && e.key.length === 1) { buf = (buf + e.key.toLowerCase()).slice(-8); if (buf === '/develop') { buf = ''; devActivate(); } } }); }
-  const api = { S, upd, devActivate, stationPos, signPos, info, loadRules, voiceTest, enqueue, Q, dlgTick, lakeGeo, tmgStart, tmgHit, TM, filmStart, filmEnd, triggerSlide, KAR, zones, car, drone, life, toast, A: { drone: () => useItem('drone'), carToggle: () => car.toggle() }, G: GS, setStarted(v) {
+  const api = { S, upd, devActivate, stationPos, signPos, hopPoint, nextStation, kiwiS, hopState, info, loadRules, voiceTest, enqueue, Q, dlgTick, lakeGeo, tmgStart, tmgHit, TM, filmStart, filmEnd, triggerSlide, KAR, zones, car, drone, life, toast, A: { drone: () => useItem('drone'), carToggle: () => car.toggle() }, G: GS, setStarted(v) {
     S.started = v; if (!v) return; loadRules(); refresh(); refresh2(); } };
   return api;
 }
