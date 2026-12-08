@@ -79,8 +79,8 @@ const SIZE = { key: 1, battery: 1, medkit: 2, backpack: 0, drone: 2, map: 1, rad
 const GAME_MS = 15 * 60 * 1000, CALL_LAST_MS = 13 * 60 * 1000, HELI_MS = 20 * 1000, WAIT_BOARD_MS = 45 * 1000;
 let G;
 const QZ = {}, QST = { bl: [], em: [], wf: [] }; try { for (const q of JSON.parse(fs.readFileSync(path.join(ROOT, 'quiz.json'), 'utf8')).questions) { QZ[q.id] = q; QST[q.st] && QST[q.st].push(q.id); } } catch (e) { console.log('quiz.json fehlt', e.message); }
-const QUIZ_PASS = 2, PART_ST = { mic: 'bl', antenna: 'em', accu: 'wf' };   // Station bestanden = mindestens 2 von 3 richtig (insgesamt also mind. 6 von 9)
-const newGame = () => { G = { quiz: { ok: 0, asked: 0, pass: {} }, q: null, phase: 'wait', t0: 0, inv: [], used: [], drops: {}, carOn: false, heli: null, boarded: [], dead: [], endAt: 0, res: null, roles: {} }; };
+const QORDER = ['em', 'bl', 'wf'], QUIZ_NEED = 6, PAD = { x: 974.2, z: -502.1 }, QUIZ_PASS = 2, PART_ST = { mic: 'bl', antenna: 'em', accu: 'wf' };   // Station bestanden = mindestens 2 von 3 richtig (insgesamt also mind. 6 von 9)
+const newGame = () => { G = { quiz: { ok: 0, asked: 0, done: {} }, q: null, phase: 'wait', t0: 0, inv: [], used: [], drops: {}, carOn: false, heli: null, boarded: [], dead: [], endAt: 0, res: null, roles: {} }; };
 function assignRoles() {   // Wunsch aus der Lobby bleibt, freie Kernrollen werden auf die Anwesenden verteilt, Späher nur gewählt oder als Füller
   const pl = slots.map((q, i) => q ? i : -1).filter(i => i >= 0), r = {};
   for (const i of pl) r[i] = slots[i].role ? [slots[i].role] : [];
@@ -107,7 +107,7 @@ function quizTick() {
   const q = G.q; if (!q) return; const now = Date.now(), voters = q.voters.filter(i => slots[i] && !G.dead.includes(i));
   if (q.phase === 'ask' && (!voters.length || voters.every(i => i in q.votes) || now - q.t > 30000)) quizResolve();
   else if (q.phase === 'rev' && now - q.t > 3500) {
-    q.i++; if (q.i >= q.ids.length) { if ((q.okc || 0) >= QUIZ_PASS) G.quiz.pass[q.st] = true; G.lastQuiz = { st: q.st, pass: !!G.quiz.pass[q.st], okc: q.okc || 0, at: Date.now() }; G.q = null; }
+    q.i++; if (q.i >= q.ids.length) { G.quiz.done[q.st] = true; G.lastQuiz = { st: q.st, okc: q.okc || 0, at: Date.now() }; G.q = null; if (QORDER.every(k => G.quiz.done[k])) { if (G.quiz.ok >= QUIZ_NEED) G.heli = { x: PAD.x, z: PAD.z, arrive: Date.now() + 8000, leave: 0 }; else finish('lose', { quizFail: true, ok: G.quiz.ok }); } }
     else { q.phase = 'ask'; q.votes = {}; q.t = now; q.ok = null; q.a = null; }
     gcast();
   }
@@ -158,14 +158,14 @@ wss.on('connection', (ws, req) => {
     else if (m.t === 'g') {
       const id = String(m.id || '').slice(0, 14), ok = (c) => c && G.phase === 'play';
       if (m.a === 'start') { if (process.env.GAME_DEV && G.phase === 'wait') { assignRoles(); G.phase = 'play'; G.t0 = Date.now(); gcast(); } }
-      else if (m.a === 'quizstart' && ok(!G.q && QST[m.st] && QST[m.st].length && !G.quiz.pass[m.st] && !G.dead.includes(slot))) {
-        const sx = num(m.x), sz = num(m.z), voters = alive().filter(i => slots[i].st && Math.hypot(slots[i].st.x - sx, slots[i].st.z - sz) < 90);
+      else if (m.a === 'quizstart' && ok(!G.q && QST[m.st] && QST[m.st].length && m.st === QORDER.find(k => !G.quiz.done[k]) && !G.dead.includes(slot))) {
+        const sx = num(m.x), sz = num(m.z), voters = alive().filter(i => slots[i].st && Math.hypot(slots[i].st.x - sx, slots[i].st.z - sz) < 150);
         if (!voters.includes(slot)) voters.push(slot);
         G.q = { st: m.st, i: 0, ids: QST[m.st].slice(), phase: 'ask', t: Date.now(), votes: {}, voters, ok: null, a: null }; gcast();
       }
-      else if (m.a === 'quizvote' && G.q && G.q.phase === 'ask' && G.q.voters.includes(slot) && Number.isInteger(m.c) && m.c >= 0 && m.c < 3 && !(slot in G.q.votes)) { G.q.votes[slot] = m.c; quizTick(); gcast(); }
+      else if (m.a === 'quizvote' && G.q && G.q.phase === 'ask' && G.q.voters.includes(slot) && Number.isInteger(m.c) && m.c >= 0 && m.c < 4 && !(slot in G.q.votes)) { G.q.votes[slot] = m.c; quizTick(); gcast(); }
       else if (m.a === 'launch') { if (G.phase === 'wait' && slots.filter(Boolean).every(q => q.ready)) { assignRoles(); G.phase = 'intro'; G.goAt = Date.now(); gcast(); } }
-      else if (m.a === 'pick' && ok(SIZE[id] != null && !G.inv.includes(id) && !G.used.includes(id) && (!PART_ROLE[id] || can(slot, PART_ROLE[id])) && (!PART_ST[id] || G.quiz.pass[PART_ST[id]]))) { const room = capacity() + (id === 'backpack' ? 4 : 0) - usedSlots(); if (SIZE[id] <= room) { G.inv.push(id); delete G.drops[id]; gcast(); } else send(ws, { t: 'gfull' }); }
+      else if (m.a === 'pick' && ok(SIZE[id] != null && !G.inv.includes(id) && !G.used.includes(id) && (!PART_ROLE[id] || can(slot, PART_ROLE[id])))) { const room = capacity() + (id === 'backpack' ? 4 : 0) - usedSlots(); if (SIZE[id] <= room) { G.inv.push(id); delete G.drops[id]; gcast(); } else send(ws, { t: 'gfull' }); }
       else if (m.a === 'drop' && ok(G.inv.includes(id))) { G.inv = G.inv.filter(q => q !== id); if (usedSlots() > capacity()) { G.inv.push(id); return send(ws, { t: 'gfull' }); } G.drops[id] = [num(m.x), num(m.z)]; gcast(); }
       else if (m.a === 'startcar' && ok(!G.carOn && G.inv.includes('key') && G.inv.includes('fuel'))) { G.inv = G.inv.filter(q => q !== 'key' && q !== 'fuel'); G.used.push('key', 'fuel'); G.carOn = true; gcast(); }
       else if (m.a === 'build' && ok(can(slot, 'tech') && !G.heli && Date.now() - G.t0 <= CALL_LAST_MS && ['antenna', 'mic', 'accu'].every(q => G.inv.includes(q)))) { const used = ['antenna', 'mic', 'accu']; G.inv = G.inv.filter(q => !used.includes(q)); G.used.push(...used); G.heli = { x: num(m.x), z: num(m.z), arrive: Date.now() + HELI_MS, leave: 0 }; gcast(); }
@@ -211,7 +211,7 @@ setInterval(() => {
   if (G.phase !== 'play') return; const now = Date.now();
   if (G.heli && !G.heli.leave && now >= G.heli.arrive) { const al = alive().filter(i => !G.boarded.includes(i)); if ((al.length === 0 && G.boarded.length) || now >= G.heli.arrive + WAIT_BOARD_MS) { G.heli.leave = now; gcast(); } }
   if (G.heli && G.heli.leave && now >= G.heli.leave + 12000) return finish(G.boarded.length ? 'win' : 'lose');
-  if (!G.heli || !G.heli.leave) { if (now - G.t0 >= GAME_MS) return finish('lose'); }
+
   if (Math.floor(now / 1000) % 5 === 0) gcast();
 }, 1000);
 

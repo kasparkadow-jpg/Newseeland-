@@ -1,14 +1,14 @@
 {
  "stations": {
-  "bl": {
-   "title": "Blue Lake · Te Wai-whakaata",
-   "en": "Now you arrived at the Blue Lake. The lake lies in a volcanic crater and its water is very still and clear. For the Māori people the lake is tapu, which means sacred, so nobody swims or fishes there. The lake is part of the Tongariro Alpine Crossing, a famous walk that is 19.4 km long.",
-   "de": "Jetzt seid ihr am Blue Lake angekommen. Der See liegt in einem Vulkankrater, und sein Wasser ist sehr ruhig und klar. Für die Māori ist der See tapu, das heißt heilig, deshalb schwimmt und fischt dort niemand. Der See liegt am Tongariro Alpine Crossing, einer berühmten Wanderung, die 19,4 km lang ist."
-  },
   "em": {
    "title": "Emerald Lakes",
-   "en": "Now you arrived at the Emerald Lakes. The lakes are bright green because minerals from the volcanic rock dissolve in the water. They lie in old explosion craters on the slope of Mount Tongariro. Steam and sulphur gas rise from the ground, so the area can be dangerous. Nearby stands Mount Ngāuruhoe, a volcano with the shape of a cone.",
-   "de": "Jetzt seid ihr bei den Emerald Lakes angekommen. Die Seen sind hellgrün, weil sich Mineralien aus dem Vulkangestein im Wasser lösen. Sie liegen in alten Explosionskratern am Hang des Mount Tongariro. Aus dem Boden steigen Dampf und Schwefelgas auf, deshalb kann das Gebiet gefährlich sein. In der Nähe steht der Mount Ngāuruhoe, ein Vulkan in Form eines Kegels."
+   "en": "Now you arrived at the Emerald Lakes, they are so turquoise because of dissolved volcanic mineral compounds. The Tongariro National Park is the oldest National Park of New Zealand, with beautiful nature, volcanic landscapes and many animals. You can also learn more about the Māori culture, for example that they are protecting their wildlife by building fenced parks. Volcanic eruptions and earthquakes are pretty common because New Zealand is located on the boundary between the Australian tectonic plate and the Pacific plate.",
+   "de": "Jetzt seid ihr bei den Emerald Lakes angekommen. Sie sind so türkis wegen gelöster vulkanischer Mineralstoffe. Der Tongariro-Nationalpark ist der älteste Nationalpark Neuseelands, mit wunderschöner Natur, Vulkanlandschaften und vielen Tieren. Ihr könnt auch mehr über die Māori-Kultur lernen, zum Beispiel dass sie ihre Tierwelt schützen, indem sie eingezäunte Parks bauen. Vulkanausbrüche und Erdbeben sind ziemlich häufig, weil Neuseeland an der Grenze zwischen der Australischen und der Pazifischen Platte liegt."
+  },
+  "bl": {
+   "title": "Blue Lake",
+   "en": "You're at the Blue Lake right now. In this station, you'll find out about different sights of New Zealand. For example, one is called „Hobbiton Movie Set“ and was the film location of „Lord of the Rings“ or „The Hobbit“. After that many people wanted to visit it. The Waitomo Caves are also very impressive and they exist for over 30 years. Another important sight which includes a dramatic fjord with towering cliffs and cascading waterfalls is called „Milford Sound“. New Zealand's main islands are the North Island (Te Ika-a-Māui) and the South Island (Te Waipounamu).",
+   "de": "Ihr seid jetzt am Blue Lake. An dieser Station erfahrt ihr etwas über verschiedene Sehenswürdigkeiten Neuseelands. Eine heißt zum Beispiel „Hobbiton Movie Set“ und war der Drehort von „Herr der Ringe“ und „Der Hobbit“. Danach wollten viele Menschen sie besuchen. Die Waitomo-Höhlen sind ebenfalls sehr beeindruckend und existieren seit über 30 Jahren. Eine weitere wichtige Sehenswürdigkeit mit einem dramatischen Fjord, hohen Klippen und herabstürzenden Wasserfällen heißt „Milford Sound“. Die zwei Hauptinseln Neuseelands sind die Nordinsel (Te Ika-a-Māui) und die Südinsel (Te Waipounamu)."
   },
   "wf": {
    "title": "Taranaki Falls",
@@ -18,85 +18,26 @@
  },
  "questions": [
   {
-   "id": "bl1",
-   "st": "bl",
-   "en": "What does 'tapu' mean?",
-   "de": "Was bedeutet 'tapu'?",
-   "o": [
-    {
-     "en": "Sacred",
-     "de": "Heilig"
-    },
-    {
-     "en": "Dangerous",
-     "de": "Gefährlich"
-    },
-    {
-     "en": "Cold",
-     "de": "Kalt"
-    }
-   ],
-   "a": 0
-  },
-  {
-   "id": "bl2",
-   "st": "bl",
-   "en": "Where does the Blue Lake lie?",
-   "de": "Wo liegt der Blue Lake?",
-   "o": [
-    {
-     "en": "In a desert",
-     "de": "In einer Wüste"
-    },
-    {
-     "en": "In a volcanic crater",
-     "de": "In einem Vulkankrater"
-    },
-    {
-     "en": "In a cave",
-     "de": "In einer Höhle"
-    }
-   ],
-   "a": 1
-  },
-  {
-   "id": "bl3",
-   "st": "bl",
-   "en": "How long is the Tongariro Alpine Crossing?",
-   "de": "Wie lang ist das Tongariro Alpine Crossing?",
-   "o": [
-    {
-     "en": "2 km",
-     "de": "2 km"
-    },
-    {
-     "en": "19.4 km",
-     "de": "19,4 km"
-    },
-    {
-     "en": "94 km",
-     "de": "94 km"
-    }
-   ],
-   "a": 1
-  },
-  {
    "id": "em1",
    "st": "em",
-   "en": "Why are the Emerald Lakes green?",
-   "de": "Warum sind die Emerald Lakes grün?",
+   "en": "What's the reason for the turquoise colour of the Emerald Lakes?",
+   "de": "Was ist der Grund für die türkise Farbe der Emerald Lakes?",
    "o": [
     {
-     "en": "Green fish",
-     "de": "Grüne Fische"
+     "en": "Reflection of the blue sky",
+     "de": "Spiegelung des blauen Himmels"
     },
     {
-     "en": "Minerals from the rock",
-     "de": "Mineralien aus dem Gestein"
+     "en": "Dissolved volcanic minerals",
+     "de": "Gelöste vulkanische Mineralien"
     },
     {
-     "en": "Green paint",
-     "de": "Grüne Farbe"
+     "en": "Algae growing in the lakes",
+     "de": "Algen, die in den Seen wachsen"
+    },
+    {
+     "en": "Turquoise chemicals",
+     "de": "Türkise Chemikalien"
     }
    ],
    "a": 1
@@ -104,20 +45,24 @@
   {
    "id": "em2",
    "st": "em",
-   "en": "What rises from the ground near the lakes?",
-   "de": "Was steigt bei den Seen aus dem Boden auf?",
+   "en": "How are the Maoris protecting their wildlife?",
+   "de": "Wie schützen die Māori ihre Tierwelt?",
    "o": [
     {
-     "en": "Steam and sulphur gas",
-     "de": "Dampf und Schwefelgas"
+     "en": "Building fenced parks",
+     "de": "Sie bauen eingezäunte Parks"
     },
     {
-     "en": "Snow",
-     "de": "Schnee"
+     "en": "Organizing wildlife competitions",
+     "de": "Sie veranstalten Tierwettbewerbe"
     },
     {
-     "en": "Water from a fountain",
-     "de": "Wasser aus einem Brunnen"
+     "en": "Planting trees in city centres",
+     "de": "Sie pflanzen Bäume in Stadtzentren"
+    },
+    {
+     "en": "Keeping wild animals as pets",
+     "de": "Sie halten Wildtiere als Haustiere"
     }
    ],
    "a": 0
@@ -125,23 +70,102 @@
   {
    "id": "em3",
    "st": "em",
-   "en": "What shape does Mount Ngāuruhoe have?",
-   "de": "Welche Form hat der Mount Ngāuruhoe?",
+   "en": "Why are volcanic eruptions and earthquakes common in New Zealand?",
+   "de": "Warum sind Vulkanausbrüche und Erdbeben in Neuseeland häufig?",
    "o": [
     {
-     "en": "A box",
-     "de": "Ein Würfel"
+     "en": "Because the weather changes very often",
+     "de": "Weil sich das Wetter sehr oft ändert"
     },
     {
-     "en": "A flat table",
-     "de": "Ein flacher Tisch"
+     "en": "Because New Zealand has many active volcano parks",
+     "de": "Weil Neuseeland viele aktive Vulkanparks hat"
     },
     {
-     "en": "A cone",
-     "de": "Ein Kegel"
+     "en": "Because New Zealand lies on the boundary between two tectonic plates",
+     "de": "Weil Neuseeland an der Grenze zwischen zwei tektonischen Platten liegt"
+    },
+    {
+     "en": "Because New Zealand is surrounded by active oceans",
+     "de": "Weil Neuseeland von aktiven Ozeanen umgeben ist"
     }
    ],
    "a": 2
+  },
+  {
+   "id": "bl1",
+   "st": "bl",
+   "en": "Which of these famous movies was filmed at the Hobbiton movie set?",
+   "de": "Welcher dieser berühmten Filme wurde am Hobbiton-Filmset gedreht?",
+   "o": [
+    {
+     "en": "Harry Potter",
+     "de": "Harry Potter"
+    },
+    {
+     "en": "The Lord of the Rings",
+     "de": "Der Herr der Ringe"
+    },
+    {
+     "en": "Avatar",
+     "de": "Avatar"
+    },
+    {
+     "en": "Jurassic Park",
+     "de": "Jurassic Park"
+    }
+   ],
+   "a": 1
+  },
+  {
+   "id": "bl2",
+   "st": "bl",
+   "en": "What can you see at Milford Sound?",
+   "de": "Was kann man am Milford Sound sehen?",
+   "o": [
+    {
+     "en": "Huge deserts and sand dunes",
+     "de": "Riesige Wüsten und Sanddünen"
+    },
+    {
+     "en": "Tropical beaches and coral reefs",
+     "de": "Tropische Strände und Korallenriffe"
+    },
+    {
+     "en": "Snow covered forests and glaciers",
+     "de": "Schneebedeckte Wälder und Gletscher"
+    },
+    {
+     "en": "Towering cliffs and cascading waterfalls",
+     "de": "Hohe Klippen und herabstürzende Wasserfälle"
+    }
+   ],
+   "a": 3
+  },
+  {
+   "id": "bl3",
+   "st": "bl",
+   "en": "What are the two main islands of New Zealand?",
+   "de": "Was sind die zwei Hauptinseln Neuseelands?",
+   "o": [
+    {
+     "en": "North Island and South Island",
+     "de": "Nordinsel und Südinsel"
+    },
+    {
+     "en": "East Island and West Island",
+     "de": "Ostinsel und Westinsel"
+    },
+    {
+     "en": "Green Island and Blue Island",
+     "de": "Grüne Insel und Blaue Insel"
+    },
+    {
+     "en": "Central Island and Coastal Island",
+     "de": "Zentralinsel und Küsteninsel"
+    }
+   ],
+   "a": 0
   },
   {
    "id": "wf1",
