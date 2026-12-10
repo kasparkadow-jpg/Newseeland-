@@ -80,7 +80,7 @@ let G;
 let WROADS = [], PLANE = { x: 0, z: 0, dx: 1, dz: 0 }; try { const W = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/world.json'), 'utf8')); WROADS = W.roads || []; if (W.plane) PLANE = W.plane; } catch (_) { }
 const QZ = {}, QST = { bl: [], em: [], wf: [] }; try { for (const q of JSON.parse(fs.readFileSync(path.join(ROOT, 'quiz.json'), 'utf8')).questions) { QZ[q.id] = q; QST[q.st] && QST[q.st].push(q.id); } } catch (e) { console.log('quiz.json fehlt', e.message); }
 const QORDER = ['em', 'bl', 'wf'], QUIZ_PASS = 2;   // Station bestanden = mindestens 2 von 3 richtig (insgesamt also mind. 6 von 9)
-const newGame = () => { G = { st: 'car', fixed: false, parts: {}, job: null, fishOn: false, fish: null, lastPart: null, plane: { x: PLANE.x, z: PLANE.z, dx: PLANE.dx, dz: PLANE.dz }, quiz: { ok: 0, asked: 0, done: {}, by: {} }, q: null, phase: 'wait', t0: 0, carOn: true, heli: null, boarded: [], dead: [], endAt: 0, res: null }; };
+const newGame = () => { G = { st: 'car', fixed: false, parts: {}, job: null, fishOn: false, fish: null, lastPart: null, plane: { x: PLANE.x, z: PLANE.z, dx: PLANE.dx, dz: PLANE.dz }, quiz: { ok: 0, asked: 0, done: {}, by: {} }, read: {}, q: null, phase: 'wait', t0: 0, carOn: true, heli: null, boarded: [], dead: [], endAt: 0, res: null }; };
 newGame();
 
 function hopPoint(k) { const r = WROADS[{ em: 0, bl: 1, wf: 2 }[k]]; if (!r || !r.length) return null; let L = 0; for (let i = r.length - 1; i > 0; i--) { L += Math.hypot(r[i][0] - r[i - 1][0], r[i][1] - r[i - 1][1]); if (L >= 230) return [r[i - 1][0], r[i - 1][1]]; } return [r[0][0], r[0][1]]; }
@@ -101,6 +101,11 @@ function jobFinish() {
 }
 function awardPart(k) { G.parts[k] = 1; G.lastPart = { k, ok: true, at: Date.now() }; partsCheck(); }
 function partsCheck() { if (G.phase === 'play' && G.st === 'main' && QORDER.every(k => G.parts[k])) { G.st = 'plane'; G.planeAt = Date.now(); jobStart('plane'); } }
+function quizBegin(st) { const voters = alive(); if (!voters.length || G.q) return; G.q = { st, i: 0, ids: QST[st].slice(), phase: 'ask', t: Date.now(), votes: {}, voters, ok: null, a: null }; gcast(); }
+function readCheck() {   // alle lebenden Teammitglieder haben das Schild bestaetigt -> Fragen starten
+  if (G.phase !== 'play' || G.st !== 'main' || G.q) return; const k = QORDER.find(q => !G.quiz.done[q]); if (!k || !QST[k] || !QST[k].length) return;
+  const rd = G.read[k] || [], al = alive(); if (al.length && al.every(i => rd.includes(i))) quizBegin(k);
+}
 function quizTick() {
   const q = G.q; if (!q) return; const now = Date.now(), voters = q.voters.filter(i => slots[i] && !G.dead.includes(i));
   if (q.phase === 'ask' && (!voters.length || voters.every(i => i in q.votes) || now - q.t > 30000)) quizResolve();
@@ -109,7 +114,7 @@ function quizTick() {
       const okc = q.okc || 0, pass = okc >= QUIZ_PASS;
       if (pass) { G.quiz.done[q.st] = true; G.quiz.by[q.st] = okc; }
       else { G.quiz.ok -= okc; G.quiz.asked -= q.ids.length; G.quiz.tries = G.quiz.tries || {}; G.quiz.tries[q.st] = (G.quiz.tries[q.st] || 0) + 1; G.lastPart = { k: q.st, ok: false, at: Date.now() }; }   // durchgefallen: Teil zerfaellt, Schild neu lesen, Fragen neu beantworten
-      G.lastQuiz = { st: q.st, okc, pass, at: Date.now() }; G.q = null;
+      G.lastQuiz = { st: q.st, okc, pass, at: Date.now() }; G.q = null; G.read[q.st] = [];
       if (pass) { if (q.st === 'bl') G.fishOn = true; else awardPart(q.st); }   // am Blue Lake faellt das Teil in den See: erst angeln
     }
     else { q.phase = 'ask'; q.votes = {}; q.t = now; q.ok = null; q.a = null; }
@@ -175,10 +180,8 @@ wss.on('connection', (ws, req) => {
     else if (m.t === 'g') {
       const id = String(m.id || '').slice(0, 14), ok = (c) => c && G.phase === 'play';
       if (m.a === 'start') { if (process.env.GAME_DEV && G.phase === 'wait') { G.phase = 'play'; G.t0 = Date.now(); gcast(); } }
-      else if (m.a === 'quizstart' && ok(G.st === 'main' && !G.q && QST[m.st] && QST[m.st].length && m.st === QORDER.find(k => !G.quiz.done[k]) && !G.dead.includes(slot))) {
-        const sx = num(m.x), sz = num(m.z), voters = alive().filter(i => slots[i].st && Math.hypot(slots[i].st.x - sx, slots[i].st.z - sz) < 150);
-        if (!voters.includes(slot)) voters.push(slot);
-        G.q = { st: m.st, i: 0, ids: QST[m.st].slice(), phase: 'ask', t: Date.now(), votes: {}, voters, ok: null, a: null }; gcast();
+      else if (m.a === 'read' && ok(G.st === 'main' && !G.q && m.st === QORDER.find(k => !G.quiz.done[k]) && !G.dead.includes(slot))) {
+        const rd = G.read[m.st] = G.read[m.st] || []; if (!rd.includes(slot)) rd.push(slot); gcast(); readCheck();
       }
       else if (m.a === 'quizvote' && G.q && G.q.phase === 'ask' && G.q.voters.includes(slot) && Number.isInteger(m.c) && m.c >= 0 && m.c < 4 && !(slot in G.q.votes)) { G.q.votes[slot] = m.c; quizTick(); gcast(); }
       else if (m.a === 'launch') { if (G.phase === 'wait' && slots.filter(Boolean).every(q => q.ready)) { G.phase = 'intro'; G.goAt = Date.now(); gcast(); } }
@@ -227,7 +230,7 @@ setInterval(() => {
 setInterval(() => {
   if (G.phase === 'play') quizTick();
   if (G.phase === 'intro' && Date.now() - G.goAt >= INTRO_MS) { G.phase = 'play'; G.t0 = Date.now(); gcast(); }
-  if (G.phase !== 'play') return; const now = Date.now();
+  if (G.phase !== 'play') return; const now = Date.now(); readCheck();
   if (G.st === 'magic' && now >= G.magicAt + 14000) { G.st = 'board'; G.heli = { x: G.plane.x, z: G.plane.z, dx: G.plane.dx, dz: G.plane.dz, arrive: now, leave: 0 }; gcast(); }
   if (G.heli && !G.heli.leave && now >= G.heli.arrive) { const al = alive().filter(i => !G.boarded.includes(i)); if ((al.length === 0 && G.boarded.length) || now >= G.heli.arrive + WAIT_BOARD_MS) { G.heli.leave = now; gcast(); } }
   if (G.heli && G.heli.leave && now >= G.heli.leave + 12000) return finish(G.boarded.length ? 'win' : 'lose');
