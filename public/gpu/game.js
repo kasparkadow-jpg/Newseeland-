@@ -726,7 +726,7 @@ export function createGame(ctx) {
   const closeInfo = () => { clearInterval(S.infoIv); if (!S.info) return; try { if (S.voEl && /\/sign_/.test(S.voEl.src)) S.voEl.pause(); } catch (_) { } S.info = null; infoV.style.display = 'none'; if (!S.cine && !S.sign) player.freeze = false; };
   const openInfo = (k) => {
     const T = QST[k]; if (!T || S.info || S.sign) return; S.info = k; player.freeze = true; const g = GS(), busy = !!g.q, ok = passed(k) || nextStation() !== k;
-    infoV.innerHTML = `<div id="infob"><h1>${T.title}</h1><p class="en">${T.en}</p><div id="infotm" style="margin:6px 0 10px"></div><div class="row">${ok ? (passed(k) ? '<div class="bt off">✔ Questions answered</div>' : '<div class="bt off">Follow the kiwi first</div>') : `<div class="bt" id="infoq">✔ I have read it</div>`}<div class="bt g" id="infox">Close</div></div></div>`;
+    infoV.innerHTML = `<div id="infob"><h1>${T.title}</h1><p class="en">${T.en}</p><div id="infotm" style="margin:6px 0 10px"></div><div class="row">${ok ? (passed(k) ? '<div class="bt off">✔ Questions answered</div>' : '<div class="bt off">Follow the kiwi first</div>') : `<div class="bt" id="infoq">✔ I have read it</div>`}<div class="bt g" id="infox">Close</div></div><div style="text-align:right;margin-top:8px;font:600 11px/1 system-ui;letter-spacing:.3em;opacity:.55">K · L · O</div></div>`;
     infoV.style.display = 'flex';
     S.infoHeard = ok; if (!ok) { const h = () => { S.infoHeard = true; }, hk = k; try { speakAs('kiwi', T.en, () => setTimeout(() => { if (S.info === hk) S.infoHeard = true; }, 400), 'sign_' + k); } catch (_) { h(); } setTimeout(() => { if (S.info === hk) S.infoHeard = true; }, 90000); }
     infoV.querySelector('#infox').onclick = closeInfo;
