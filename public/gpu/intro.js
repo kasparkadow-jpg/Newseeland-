@@ -84,6 +84,11 @@ export function createIntro(ctx) {
   const skip = el('div', 'position:fixed;right:14px;top:max(14px,env(safe-area-inset-top));z-index:15;padding:8px 16px;border-radius:999px;background:#0008;border:1px solid #fff6;color:#fff;font-size:14px;display:none;cursor:pointer'); skip.textContent = 'Überspringen';
   const st = { on: false, t: 0, cab: null, curve: null, shakeFx: 0, lastCap: -1, alarm: 0, spoken: new Set() };
   const D = 24;   // Dauer des Flugs bis zum Aufprall (s)
+  // Erzaehler-Aufnahme /audio/vo/crash.mp3: der Film richtet sich nach der Aufnahme (Zeitverzerrung a -> Filmzeit t)
+  let hasCrash = false; try { fetch('/audio/vo/index.json').then(r => r.json()).then(l => { hasCrash = l.includes('crash'); }).catch(() => { }); } catch (_) { }
+  const WARP = [[0, 0], [8.3, 6.2], [10.9, 8], [15.1, 11], [19.98, 14.2], [23.1, 16.6], [24.5, 18.8], [27.2, 21.2], [30.9, 24], [36.4, 25.7]];
+  const warp = (a) => { for (let i = 1; i < WARP.length; i++) if (a <= WARP[i][0]) { const p = WARP[i - 1], q = WARP[i]; return p[1] + (q[1] - p[1]) * (a - p[0]) / (q[0] - p[0]); } return WARP[WARP.length - 1][1] + (a - WARP[WARP.length - 1][0]); };
+  const NARR = [[0, 'It was a quiet flight over Tongariro National Park…', 'Es war ein ruhiger Flug über den Tongariro-Nationalpark…'], [3.65, 'The pilot asked everyone to look to the left.', 'Der Pilot bat alle, nach links zu schauen.'], [6.55, 'And then somebody cried: Look! The volcano… it is smoking!', 'Und dann rief jemand: Seht! Der Vulkan… er raucht!'], [10.87, 'Ngāuruhoe was erupting. The pilot turned the plane away… but ash is a hungry wind.', 'Ngāuruhoe brach aus. Der Pilot drehte ab… doch Asche ist ein hungriger Wind.'], [17.1, 'It does not care how well an engine is built.', 'Es kümmert sie nicht, wie gut ein Triebwerk gebaut ist.'], [19.98, 'Ash in both engines! The plane was losing power!', 'Asche in beiden Triebwerken! Das Flugzeug verlor Leistung!'], [23.1, 'Masks on, everybody! Brace, brace, brace!', 'Masken auf, alle! Festhalten!'], [27.18, 'They fell… slowly at first… and then all at once.', 'Sie fielen… erst langsam… und dann auf einmal.'], [31.45, 'Nobody meant it… The mountain is only what it is.', 'Niemand wollte es… Der Berg ist nur, was er ist.']];
   const CAPS = [
     [.3, 'Do you hear me, small ones? I woke early tonight.', 'Hört ihr mich, ihr Kleinen? Ich bin heute früh erwacht.', 'NGĀURUHOE', .72, .8],
     [3.0, 'Ladies and gentlemen, we are now over Tongariro National Park. Please look to your left.', 'Meine Damen und Herren, wir fliegen über den Tongariro-Nationalpark. Bitte schaut nach links.', 'PILOT', .8, 1],
@@ -105,7 +110,8 @@ export function createIntro(ctx) {
   const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
 
   function play() {
-    if (st.on) return; st.on = true; st.t = 0; st.spoken.clear();
+    if (st.on) return; st.on = true; st.t = 0; st.spoken.clear(); st.vo = false; st.a = 0; st.aOn = false; st.wait = 0;
+    if (hasCrash) { try { const au = new Audio('/audio/vo/crash.mp3'); st.audio = au; st.vo = true; au.onplaying = () => { st.aOn = true; }; au.onerror = () => { st.vo = false; st.audio = null; }; const pr = au.play(); pr && pr.catch && pr.catch(() => { st.vo = false; st.audio = null; }); } catch (_) { st.vo = false; } }
     const row = spawnRow(); player.x = row.x; player.z = row.z; player.yaw = row.yaw; player.mode = 'intro'; player.pitch = 0;
     const names = [{ color: 0xe4572e }, ...net.roster.filter(p => p.id !== net.id).map(p => ({ color: new THREE.Color(p.color).getHex() }))];
     st.cab = cabin(names); st.cab.frustumCulled = false; scene.add(st.cab); skip.style.display = 'none'; skip.onclick = () => finish(true);   // Absturz-Intro nicht ueberspringbar
@@ -113,7 +119,7 @@ export function createIntro(ctx) {
   }
   function finish(manual) {
     if (!st.on) return; st.on = false;
-    speechSynthesis && speechSynthesis.cancel && speechSynthesis.cancel(); scene.remove(st.cab); st.cab = null; skip.style.display = 'none'; cap.textContent = '';
+    speechSynthesis && speechSynthesis.cancel && speechSynthesis.cancel(); try { st.audio && st.audio.pause(); } catch (_) { } st.audio = null; st.vo = false; scene.remove(st.cab); st.cab = null; skip.style.display = 'none'; cap.textContent = '';
     const row = spawnRow(); player.x = row.x; player.z = row.z; player.yaw = row.yaw; player.pitch = 0; player.y = heightAt(row.x, row.z) + player.eye; player.camY = player.y; player.mode = 'walk'; player.view = null; player.camQuat = null;
     if (manual) eruptU.value = Math.max(eruptU.value, 12);
     black.style.transition = 'opacity 2.4s'; black.style.opacity = 0; tint.style.opacity = 0; flashEl.style.opacity = 0; if (sky) { sky.fogDensity.value = .00022 * 2.2; cloud.value = .3; }
@@ -123,7 +129,8 @@ export function createIntro(ctx) {
   const tmpQ = new THREE.Quaternion(), tmpE = new THREE.Euler(), tmpM = new THREE.Matrix4(), tmpV = new THREE.Vector3();
   function update(dt, now) {
     if (!st.on) return;
-    st.t += dt; eruptU.value = Math.min(14, Math.max(0, st.t - 3)); const t = st.t, g = st.cab;
+    if (st.vo) { const au = st.audio; if (st.aOn && au && !au.ended) st.a = au.currentTime; else if (st.aOn || (st.wait += dt) > 3) st.a += dt; st.t = warp(st.a); } else st.t += dt;
+    eruptU.value = Math.min(14, Math.max(0, st.t - 3)); const t = st.t, g = st.cab;
     // Flugbahn: langsam, dann steiler Sinkflug
     const u = Math.min(1, ease(0, D, t) * .5 + (t / D) * .5), pos = curve.getPointAt(u), tan = curve.getTangentAt(u);
     const shake = t < 3 ? .01 : t < 8 ? lerp(.02, .05, ease(3, 8, t)) : t < 14 ? lerp(.05, .12, ease(8, 14, t)) : t < D - 1 ? lerp(.12, .25, ease(14, D - 1, t)) : .7;
@@ -151,10 +158,12 @@ export function createIntro(ctx) {
     const eye = new THREE.Vector3(1.2 * side, .38 - (t > 15 ? .12 * ease(15, 16, t) : 0), .5); g.updateMatrixWorld(true); const wp = eye.applyMatrix4(g.matrixWorld);
     player.view = { x: wp.x, y: wp.y, z: wp.z }; player.camQuat = g.quaternion.clone().multiply(tmpQ); player.yaw = yaw; player.pitch = pitch;
     // Untertitel
-    let ci = -1; for (let i = 0; i < CAPS.length; i++) if (t >= CAPS[i][0]) ci = i;
-    if (ci !== st.lastCap) { st.lastCap = ci; const c = CAPS[ci]; cap.innerHTML = c && c[1] ? `<div style="font-size:12px;letter-spacing:.14em;color:#f0a860;margin-bottom:2px">${c[3]}</div>${c[1]}<div style="font-size:14px;opacity:.7;margin-top:2px">${c[2]}</div>` : ''; if (c && c[1]) speak(c[1], c[4], c[5]); }
+    if (st.vo) { let ni = -1; for (let i = 0; i < NARR.length; i++) if (st.a >= NARR[i][0]) ni = i; if (st.a > 35.2) ni = -1; if (ni !== st.lastCap) { st.lastCap = ni; const c = NARR[ni]; cap.innerHTML = c ? `<div style="font-size:12px;letter-spacing:.14em;color:#f0a860;margin-bottom:2px">NARRATOR</div>${c[1]}<div style="font-size:14px;opacity:.7;margin-top:2px">${c[2]}</div>` : ''; } }
+    let ci = -1; if (!st.vo) for (let i = 0; i < CAPS.length; i++) if (t >= CAPS[i][0]) ci = i;
+    if (!st.vo && ci !== st.lastCap) { st.lastCap = ci; const c = CAPS[ci]; cap.innerHTML = c && c[1] ? `<div style="font-size:12px;letter-spacing:.14em;color:#f0a860;margin-bottom:2px">${c[3]}</div>${c[1]}<div style="font-size:14px;opacity:.7;margin-top:2px">${c[2]}</div>` : ''; if (c && c[1]) speak(c[1], c[4], c[5]); }
     // Aufprall
     if (t >= D - .15 && !st.spoken.has('crash')) { st.spoken.add('crash'); noise(3.5, .9, 400); noise(1.2, .8, 2500, false); flashEl.style.background = '#fff'; flashEl.style.opacity = 1; black.style.transition = 'opacity .5s'; black.style.opacity = 1; }
+    else if (st.spoken.has('crash')) flashEl.style.opacity = Math.max(0, flashEl.style.opacity - dt * 1.1);   // nach dem Aufprall: weisser Blitz blendet in Schwarz ueber
     if (t > D + 1.6) finish(false);
   }
   return { play, finish, update, get active() { return st.on; }, spawn: spawnRow };

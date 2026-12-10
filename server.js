@@ -17,7 +17,7 @@ const authed = req => !PASSWORD || cookies(req.headers.cookie).rt === TOKEN;
 const PUBLIC = new Set(['/', '/index.html', '/health', '/favicon.ico', '/auth', '/auth/check']);
 const tries = new Map();   // IP -> {n, t}  (einfache Bremse gegen Raten)
 const MAX = 5;
-const INTRO_MS = 26000;   // Flugzeug-Film, danach beginnt die Uhr für alle gleichzeitig
+const INTRO_MS = 38000;   // Flugzeug-Film, danach beginnt die Uhr für alle gleichzeitig
 const TICK_MS = 50;             // 20 Snapshots pro Sekunde
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.mp3': 'audio/mpeg', '.bin': 'application/octet-stream', '.ico': 'image/x-icon', '.svg': 'image/svg+xml', '.wasm': 'application/wasm' };
