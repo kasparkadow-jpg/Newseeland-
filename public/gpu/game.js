@@ -722,20 +722,21 @@ export function createGame(ctx) {
     const re = (info.roads[{ em: 0, bl: 1, wf: 2 }[k]] || [[x, z + 1]]).slice(-1)[0]; g.position.set(x, gy, z); g.rotation.y = Math.atan2(re[0] - x, re[1] - z); scene.add(g); infoPosts[k] = g; } catch (e) { } }
   { const st = document.createElement('style'); st.textContent = '#infov{position:fixed;inset:0;z-index:14;display:none;align-items:center;justify-content:center;background:#000a;padding:12px}#infob{width:min(94vw,720px);max-height:92vh;overflow:auto;border-radius:18px;padding:18px 22px 16px;background:linear-gradient(#8a5a32,#6d4524);border:6px solid #3d2410;box-shadow:0 10px 40px #000c;color:#fff4e0;font-family:system-ui}#infob h1{margin:0 0 10px;text-align:center;font-size:clamp(20px,4.6vw,30px);letter-spacing:.06em;color:#ffe2a8}#infob p.en{margin:0 0 12px;font-size:clamp(15px,2.8vw,20px);line-height:1.5;font-weight:600}#infob p.de{margin:0;font-size:clamp(12px,2.1vw,15px);line-height:1.45;opacity:.75}#infob .row{display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap}#infob .bt{padding:12px 24px;border-radius:999px;background:#f0a860;color:#2a1408;font-size:16px;font-weight:650;cursor:pointer}#infob .bt.g{background:#3d2410;color:#fff4e0;border:2px solid #ffe2a866}#infob .bt.off{opacity:.45;pointer-events:none}'; document.head.appendChild(st); }
   const infoV = el('div', 'infov');
-  const closeInfo = () => { clearInterval(S.infoIv); if (!S.info) return; S.info = null; infoV.style.display = 'none'; if (!S.cine && !S.sign) player.freeze = false; };
+  const closeInfo = () => { clearInterval(S.infoIv); if (!S.info) return; try { if (S.voEl && /\/sign_/.test(S.voEl.src)) S.voEl.pause(); } catch (_) { } S.info = null; infoV.style.display = 'none'; if (!S.cine && !S.sign) player.freeze = false; };
   const openInfo = (k) => {
     const T = QST[k]; if (!T || S.info || S.sign) return; S.info = k; player.freeze = true; const g = GS(), busy = !!g.q, ok = passed(k) || nextStation() !== k;
     infoV.innerHTML = `<div id="infob"><h1>${T.title}</h1><p class="en">${T.en}</p><div id="infotm" style="margin:6px 0 10px"></div><div class="row">${ok ? (passed(k) ? '<div class="bt off">✔ Questions answered</div>' : '<div class="bt off">Follow the kiwi first</div>') : `<div class="bt" id="infoq">✔ I have read it</div>`}<div class="bt g" id="infox">Close</div></div></div>`;
     infoV.style.display = 'flex';
+    S.infoHeard = ok; if (!ok) { const h = () => { S.infoHeard = true; }, hk = k; try { speakAs('kiwi', T.en, () => setTimeout(() => { if (S.info === hk) S.infoHeard = true; }, 400), 'sign_' + k); } catch (_) { h(); } setTimeout(() => { if (S.info === hk) S.infoHeard = true; }, 90000); }
     infoV.querySelector('#infox').onclick = closeInfo;
     const updTm = () => {
       const e = infoV.querySelector('#infotm'); if (!e || k !== S.info) return; if (GS().q) { closeInfo(); return; }
       const sp = signPos(k), tl = teamList(sp[0], sp[1]).filter(t => !t.dead), act = !passed(k) && nextStation() === k, rd = ((GS().read || {})[k]) || [], mine = rd.includes(net.id), n = tl.filter(t => rd.includes(t.id)).length;
       e.innerHTML = act ? '<span style="font-size:12px;opacity:.75">Everybody must read the sign and confirm: </span>' + tl.map(t => chip(t, rd.includes(t.id) ? ' ✓ read' : (t.d > 9000 ? ' · not here yet' : t.d > 40 ? ` · ${Math.round(t.d)} m away` : ' · reading …'))).join('') : '';
-      const b = infoV.querySelector('#infoq'); if (b) { if (mine) { b.classList.add('off'); b.textContent = n >= tl.length ? 'Starting the questions …' : `Waiting for the team … (${n} of ${tl.length} read it)`; } else { b.classList.remove('off'); b.textContent = '✔ I have read it'; } }
+      const b = infoV.querySelector('#infoq'); if (b) { if (!S.infoHeard) { b.classList.add('off'); b.textContent = 'Listen to the kiwi … then confirm'; } else if (mine) { b.classList.add('off'); b.textContent = n >= tl.length ? 'Starting the questions …' : `Waiting for the team … (${n} of ${tl.length} read it)`; } else { b.classList.remove('off'); b.textContent = '✔ I have read it'; } }
     };
     updTm(); clearInterval(S.infoIv); S.infoIv = setInterval(updTm, 800);
-    const qb = infoV.querySelector('#infoq'); if (qb) qb.onclick = () => { if (GS().q || (((GS().read || {})[k]) || []).includes(net.id)) return; send({ a: 'read', st: k }); qb.classList.add('off'); qb.textContent = 'Waiting for the team …'; };
+    const qb = infoV.querySelector('#infoq'); if (qb) qb.onclick = () => { if (!S.infoHeard || GS().q || (((GS().read || {})[k]) || []).includes(net.id)) return; send({ a: 'read', st: k }); qb.classList.add('off'); qb.textContent = 'Waiting for the team …'; };
   };
   const signNear = () => { for (const k of ['bl', 'em', 'wf']) { const p = signPos(k); if (near(p[0], p[1], 4.8)) return k; } return null; };
   // ---------- Der Kiwi: stellt sich vor und fuehrt das Team von Station zu Station ----------
