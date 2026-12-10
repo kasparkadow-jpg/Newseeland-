@@ -8,6 +8,8 @@ import { timeU } from './sky.js';
 import { createCar, createDrone, createLife } from './vehicles.js';
 import { build3d, icon } from './items3d.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createMinigames, JOB_INFO } from './minigames.js';
+import { createParts, PART_KINDS, PART_OF_STATION } from './parts.js';
 
 const M = (c, o = {}) => new THREE.MeshStandardNodeMaterial({ color: c, roughness: .7, ...o });
 const mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); return o; };
@@ -39,16 +41,16 @@ export function createGame(ctx) {
   const { scene, camera, player, net, info, $, sound, sky, cloud, thermalU } = ctx;
   const S = { started: false, hp: 100, dead: false, medUsed: false, lastBomb: 0, bombT: 9, bombs: [], inHeli: false, shownEnd: false, lastCap: '', waterCd: 0, msgSeen: new Set() };
   const online = () => net.ws && net.ws.readyState === 1 && net.id >= 0;
-  const G0 = { phase: 'play', now: Date.now(), t0: Date.now(), inv: [], used: [], drops: {}, carOn: true, heli: null, boarded: [], dead: [], res: null };
+  const G0 = { phase: 'play', st: 'main', fixed: true, parts: {}, job: null, plane: { x: 0, z: 0, dx: 1, dz: 0 }, now: Date.now(), t0: Date.now(), inv: [], used: [], drops: {}, carOn: true, heli: null, boarded: [], dead: [], res: null };
   // Offline-Test (kein Server): lokaler Spielstand
   const local = { ...G0, local: true };
   const GS = () => net.G || local;
   const gnow = () => Date.now() + (net.G ? net.gOff : 0);
   const elapsed = () => 0;   // keine Uhr, keine Vulkanphasen mehr
   const left = () => Math.max(0, GAME_S - elapsed());
-  const has = (id) => GS().inv.includes(id);
+  const has = (id) => (GS().inv || []).includes(id);
   const send = (o) => { if (online()) net.send({ t: 'g', ...o }); else localApply(o); };
-  const sizeUsed = () => GS().inv.reduce((n, id) => n + (DEF[id] ? DEF[id].size : 0), 0), cap = () => 10 + (has('backpack') ? 4 : 0);
+  const sizeUsed = () => (GS().inv || []).reduce((n, id) => n + (DEF[id] ? DEF[id].size : 0), 0), cap = () => 10 + (has('backpack') ? 4 : 0);
   function localApply(o) {
     const g = local, id = o.id;
     if (o.a === 'pick' && DEF[id] && !g.inv.includes(id) && !g.used.includes(id) && sizeUsed() + DEF[id].size <= cap() + (id === 'backpack' ? 4 : 0)) { g.inv.push(id); delete g.drops[id]; }
@@ -159,6 +161,7 @@ export function createGame(ctx) {
   const itemObjs = {}; const lbl = (txt) => { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d'); x.fillStyle = 'rgba(8,10,18,.72)'; x.beginPath(); x.roundRect(4, 8, 248, 48, 22); x.fill(); x.fillStyle = '#fff'; x.font = '600 26px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, 128, 33); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteNodeMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, fog: false })); s.scale.set(2.6, .65, 1); s.renderOrder = 20; return s; };
   const stationPos = { em: () => { const r = info.roads[0]; const p = r[r.length - 3]; return [p[0] + 5, p[1] + 3]; }, bl: () => { const r = info.roads[1]; const p = r[r.length - 4]; return [p[0] + 4, p[1] + 4]; }, wf: () => { const r = info.roads[2], p = r[r.length - 1]; return [p[0] + 3, p[1] - 2]; } };
   const haloTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 1, 32, 32, 31); gr.addColorStop(0, 'rgba(255,240,190,1)'); gr.addColorStop(.35, 'rgba(255,200,90,.45)'); gr.addColorStop(1, 'rgba(255,170,60,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  const mg = createMinigames({ blip }), parts = createParts({ scene, M, mesh, haloTex });
   const beamMat = new THREE.MeshBasicNodeMaterial({ color: 0xffe080, transparent: true, opacity: .1, depthWrite: false, side: THREE.DoubleSide, fog: false });
   for (const [id, d] of Object.entries(DEF)) {
     const g = new THREE.Group(), model = build3d(id); model.scale.setScalar((d.st ? 2.0 : 1.5) * (id === 'map' ? 1.7 : id === 'key' ? 1.4 : 1)); g.add(model);
@@ -181,15 +184,18 @@ export function createGame(ctx) {
   stationProps();
 
   // ---------- Hubschrauber ----------
-  const heli = new THREE.Group(); const rotors = [];   // das reparierte Flugzeug (Nase zeigt entlang -z)
+  const heli = new THREE.Group(); const rotors = [], planeParts = {};   // das Flugzeug (Nase zeigt entlang -z); die drei Teile werden beim Bau eingesetzt
   { const white = M(0xf4f4f2, { emissive: 0x2a2a2a, roughness: .5 }), orange = M(0xf07a20, { emissive: 0x3a1a04 }), dark = M(0x1a2430, { roughness: .15, metalness: .4, emissive: 0x05080c }), steel = M(0x8a9096, { metalness: .6, roughness: .4 });
     const fus = mesh(new THREE.CylinderGeometry(.75, .55, 7.6, 14), white, 0, 1.6, 0); fus.rotation.x = Math.PI / 2; heli.add(fus);
-    const nose = mesh(new THREE.SphereGeometry(.76, 14, 10), orange, 0, 1.6, -3.8); heli.add(nose);
-    heli.add(mesh(new THREE.BoxGeometry(11.6, .16, 1.7), white, 0, 2.15, -.6)); heli.add(mesh(new THREE.BoxGeometry(11.6, .17, .35), orange, 0, 2.16, -1.3));
+    planeParts.cowl = mesh(new THREE.SphereGeometry(.76, 14, 10), orange, 0, 1.6, -3.8); heli.add(planeParts.cowl);
+    { const bare = new THREE.Group(); bare.position.set(0, 1.6, -3.75); const blk = mesh(new THREE.CylinderGeometry(.5, .5, .8, 10), dark, 0, 0, 0); blk.rotation.x = Math.PI / 2; bare.add(blk); for (let i = 0; i < 5; i++) { const a = i * 1.2566, h = mesh(new THREE.CylinderGeometry(.09, .09, .45, 6), steel, Math.cos(a) * .5, Math.sin(a) * .5, 0); h.rotation.z = a - Math.PI / 2; bare.add(h); } heli.add(bare); planeParts.bare = bare; }
+    heli.add(mesh(new THREE.BoxGeometry(5.8, .16, 1.7), white, -2.9, 2.15, -.6)); heli.add(mesh(new THREE.BoxGeometry(5.8, .17, .35), orange, -2.9, 2.16, -1.3));
+    heli.add(mesh(new THREE.BoxGeometry(2.8, .16, 1.7), white, 1.4, 2.15, -.6)); heli.add(mesh(new THREE.BoxGeometry(2.8, .17, .35), orange, 1.4, 2.16, -1.3));
+    { const flap = new THREE.Group(); flap.add(mesh(new THREE.BoxGeometry(3.0, .16, 1.7), white, 4.3, 2.15, -.6)); flap.add(mesh(new THREE.BoxGeometry(3.0, .17, .35), orange, 4.3, 2.16, -1.3)); heli.add(flap); planeParts.flap = flap; }
     heli.add(mesh(new THREE.BoxGeometry(.14, 1.7, 1.3), orange, 0, 2.5, 3.3)); heli.add(mesh(new THREE.BoxGeometry(3.6, .12, .95), white, 0, 1.75, 3.3));
     heli.add(mesh(new THREE.BoxGeometry(1.1, .45, .9), dark, 0, 2.05, -1.6));
     for (const x of [-1, 1]) { heli.add(mesh(new THREE.BoxGeometry(.12, .9, .12), steel, x * .9, .65, -1.4)); heli.add(mesh(new THREE.CylinderGeometry(.32, .32, .16, 12), dark, x * .9, .3, -1.4)); }
-    const prop = mesh(new THREE.BoxGeometry(.14, 3.0, .08), dark, 0, 1.6, -4.5); heli.add(prop); rotors.push(prop);
+    { const pg = new THREE.Group(); pg.position.set(0, 1.6, -4.55); const pm = parts.make('prop', false); pm.scale.setScalar(1.5); pg.add(pm); heli.add(pg); rotors.push(pg); planeParts.prop = pg; }
     heli.visible = false; scene.add(heli); }
   const lzRing = mesh(new THREE.RingGeometry(9, 10.5, 40), new THREE.MeshBasicNodeMaterial({ color: 0x7affa0, transparent: true, opacity: .6, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); lzRing.rotation.x = -Math.PI / 2; lzRing.visible = false; scene.add(lzRing);
   const lzBeam = mesh(new THREE.CylinderGeometry(.6, .6, 60, 10, 1, true), new THREE.MeshBasicNodeMaterial({ color: 0x7affa0, transparent: true, opacity: .12, depthWrite: false, side: THREE.DoubleSide, fog: false }), 0, 30, 0); lzBeam.visible = false; scene.add(lzBeam);
@@ -230,37 +236,17 @@ export function createGame(ctx) {
   const near = (x, z, r) => Math.hypot(player.x - x, player.z - z) < r;
   const heliState = () => { const g = GS(); if (!g.heli) return null; const n = gnow(); return { x: g.heli.x, z: g.heli.z, landed: n >= g.heli.arrive && !g.heli.leave, arrive: g.heli.arrive, leave: g.heli.leave, n }; };
   const updateCtx = () => {
-    ctxActionA = ctxActionB = null; const g = GS(); if (!S.started || S.dead || g.phase !== 'play' || S.inHeli) { ctxA.style.display = ctxB.style.display = 'none'; return; }
-    const walking = player.mode === 'walk';
-    let best = null, bd = 3.6; if (walking) for (const [id, o] of Object.entries(itemObjs)) { if (!o.g.visible) continue; const d = Math.hypot(o.g.position.x - player.x, o.g.position.z - player.z); if (d < bd) { bd = d; best = id; } }
-    const hs = heliState();
-    if (drone.on) ctxActionA = { t: drone.landing ? 'Landing ...' : 'Land the drone', f: () => drone.land() };
-    else if (TM.on) ctxActionA = { t: 'PULL!', f: tmgHit };
-    else if (walking && signNear() && !g.heli) { const k = signNear(), cur = nextStation() === k; ctxActionA = { t: cur ? 'Read the sign' : passed(k) ? 'Read the sign (done ✔)' : 'Not yet: follow the kiwi first', f: () => (cur || passed(k)) ? openInfo(k) : toast('Follow the kiwi to the next sight first.', 'Folgt zuerst dem Kiwi zur nächsten Sehenswürdigkeit.') }; }
-    else if (best && DEF[best].st && online() && !passed(DEF[best].st)) ctxActionA = { t: 'Read the sign and answer the questions first', f: () => toast('Find the info sign at this place, read it and answer the questions to unlock the plane part.', 'Findet das Infoschild an diesem Ort, lest es und beantwortet die Fragen, um das Flugzeugteil freizuschalten.') };
-    else if (best && PART_ROLE[best] && !canDo(PART_ROLE[best])) ctxActionA = gateAct(PART_ROLE[best]);
-    else if (best === 'mic') ctxActionA = player.underwater ? { t: 'Free the propeller', f: tmgStart } : { t: 'The propeller lies below. Dive!', f: () => toast('Swim out, look down and dive. Breathe at the surface.', 'Schwimm hinaus, schau nach unten und tauche. Atme an der Oberfläche.') };
-    else if (best === 'antenna') ctxActionA = coop() && !spotterOver() ? { t: 'Need a spotter: a teammate flies the drone over the mast', f: () => toast('One of you climbs, the other flies the drone over the mast and calls the gas.', 'Einer klettert, der andere fliegt die Drohne über den Mast und sagt das Gas an.') } : coop() && mastGasOn() ? { t: 'Gas! Wait for the cloud to thin', f: () => toast('Wait until your spotter says the mast is clear.', 'Warte, bis dein Beobachter sagt, dass der Mast frei ist.') } : { t: 'Climb the mast', f: () => { const m = mastPos(); filmStart('mast', { x: m[0], z: m[1] }); } };
-    else if (best === 'accu' && coop()) ctxActionA = has('torch') ? { t: 'Two people must hold the two switches together', f: () => toast('Each of you holds one switch post at the same time (red and green).', 'Jeder hält gleichzeitig einen Schalterpfosten (rot und grün).') } : { t: 'Too dark to find the fuse box', f: () => toast('Find a torch near the hut first.', 'Finde zuerst eine Taschenlampe in der Nähe der Hütte.') };
-    else if (best === 'accu') ctxActionA = has('torch') ? { t: 'Switch the torch off and look up', f: () => filmStart('glow', { x: player.x, z: player.z }) } : { t: 'Too dark to find the fuse box', f: () => toast('Find a torch near the hut first.', 'Finde zuerst eine Taschenlampe in der Nähe der Hütte.') };
-    else if (best) ctxActionA = { t: `Pick up: ${DEF[best].en}`, f: () => send({ a: 'pick', id: best }) };
-    else if (walking && coop() && has('torch') && !has('accu') && (near(...swPos(1), 2.6) || near(...swPos(2), 2.6))) { const k = near(...swPos(1), 2.6) ? 1 : 2; ctxActionA = { t: `Hold switch ${k === 1 ? '(red)' : '(green)'} until your partner holds the other`, sw: k, f: () => { } }; }
-    else if (walking && hs && hs.landed && near(hs.x, hs.z, 12)) ctxActionA = { t: 'Board the plane', f: () => { send({ a: 'board' }); } };
-    else if (g.carOn && (car.meSeat >= 0 || (walking && car.near(player.x, player.z, 6.5)))) ctxActionA = { t: car.meSeat >= 0 ? 'Get out of the car' : 'Get in the car', f: () => { const r = car.toggle(); if (r === 'far') toast('Too far from the car.', 'Zu weit vom Auto.'); } };
-    if (!g.heli && walking && near(CRASH.x, CRASH.z, 16) && RADIO_PARTS.every(id => g.inv.includes(id))) { const far = coop() ? peers().filter(o => Math.hypot(o.x - CRASH.x, o.z - CRASH.z) > 18).length : 0; ctxActionB = !canDo('tech') ? gateAct('tech') : far ? { t: `Everyone must be at the plane (${far} still missing)`, f: () => toast('The whole team has to stand at the plane to repair it.', 'Das ganze Team muss am Flugzeug stehen, um es zu reparieren.') } : { t: 'Repair the plane', f: () => buildRadio() }; }
-    ctxA.style.display = ctxActionA ? 'block' : 'none'; if (ctxActionA) ctxA.textContent = ctxActionA.t; ctxB.style.display = ctxActionB ? 'block' : 'none'; if (ctxActionB) ctxB.textContent = ctxActionB.t;
+    ctxActionA = ctxActionB = null; const g = GS();
+    if (!S.started || S.dead || g.phase !== 'play' || S.inHeli || S.fishing || S.cine || mg.active) { ctxA.style.display = ctxB.style.display = 'none'; return; }
+    const walking = player.mode === 'walk', hs = heliState(), sk = walking ? signNear() : null;
+    const carAct = (car.meSeat >= 0 || (walking && car.near(player.x, player.z, 6.5))) ? { t: car.meSeat >= 0 ? 'Get out of the car' : 'Get in the car', f: () => { const r = car.toggle(); if (r === 'far') toast('Too far from the car.', 'Zu weit vom Auto.'); } } : null;
+    if (sk) { const cur = nextStation() === sk; ctxActionA = { t: cur ? 'Read the sign' : passed(sk) ? 'Read the sign (done ✔)' : 'Not yet: follow the kiwi first', f: () => (cur || passed(sk)) ? openInfo(sk) : toast('Follow the kiwi to the next place first.', 'Folgt zuerst dem Kiwi.') }; ctxActionB = carAct; }
+    else if (walking && g.fishOn && !(g.parts || {}).bl && near(...signPos('bl'), 40)) { const o = g.fish && g.fish.by !== net.id && Date.now() - g.fish.t < 90000; ctxActionA = o ? { t: `${nameOf(g.fish.by)} is fishing …`, f: () => toast('A teammate is fishing right now. Wait for your turn.', '') } : { t: '🎣 Fish for the plane part', f: startFishing }; ctxActionB = carAct; }
+    else if (walking && hs && hs.landed && near(hs.x, hs.z, 18)) { ctxActionA = { t: '✈️ Board the plane', f: () => send({ a: 'board' }) }; ctxActionB = carAct; }
+    else ctxActionA = carAct;
+    ctxA.style.display = ctxActionA ? 'block' : 'none'; if (ctxActionA) ctxA.textContent = ctxActionA.t; ctxB.style.display = ctxActionB ? 'block' : 'none'; if (ctxActionB) { ctxB.textContent = ctxActionB.t; ctxB.style.background = '#f0a860'; }
   };
   ctxA.onclick = () => ctxActionA && ctxActionA.f(); ctxB.onclick = () => ctxActionB && ctxActionB.f();
-  const buildRadio = () => {   // repariert das Flugzeug am Wrack
-    if (elapsed() > 13 * 60) return toast('Too late – the cloud is too close.', 'Zu spät, die Aschewolke ist zu nah.');
-    let best = null, bs = 9; for (let a = 0; a < 6.28; a += .35) for (const r of [34, 44]) { const x = CRASH.x + Math.cos(a) * r, z = CRASH.z + Math.sin(a) * r; if (Math.hypot(x - HUT.x, z - HUT.z) < 30) continue; const sl = slopeAt(x, z) + (inPool(x, z, 12) ? 5 : 0); if (sl < bs) { bs = sl; best = [x, z]; } }
-    if (!best) best = [CRASH.x + 38, CRASH.z];
-    send({ a: 'build', x: best[0], z: best[1] }); toast('Plane repaired! Engine check in 20 s.', 'Flugzeug repariert! Motorcheck in 20 s.');
-  };
-  addEventListener('keydown', (e) => { if (!S.started || e.repeat) return; if (e.code === 'KeyE') ctxActionA && ctxActionA.f(); else if (e.code === 'KeyR') ctxActionB && ctxActionB.f(); else if (e.code === 'KeyI') invbtn.click(); else if (e.code === 'KeyV' && drone.on) drone.fpv = !drone.fpv; else if (e.code === 'KeyL' && drone.on) drone.land(); else if (e.code === 'KeyF') { const r = GS().carOn && car.toggle(); } });
-  viewBtn.onclick = () => { drone.fpv = !drone.fpv; };
-
-  // ---------- Vulkan-Phasen, Bomben, Schaden ----------
   const bombGeo = new THREE.RingGeometry(0, 5, 28), bombMat = new THREE.MeshBasicNodeMaterial({ color: 0xff4020, transparent: true, opacity: .55, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
   const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(1.6, 1), new THREE.MeshBasicNodeMaterial({ color: 0xff6a20, fog: false })); rock.visible = false; scene.add(rock);
   const flash = new THREE.Sprite(new THREE.SpriteNodeMaterial({ color: 0xffa040, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); flash.scale.set(30, 30, 1); flash.visible = false; scene.add(flash);
@@ -314,9 +300,9 @@ export function createGame(ctx) {
       else if (kind === 'heli') { c.arc(0, 0, 6, 0, 7); c.moveTo(-11, -2); c.lineTo(11, -2); c.moveTo(0, 6); c.lineTo(0, 12); }
       else { c.arc(0, 0, 6, 0, 7); }
       c.fill(); c.stroke(); if (kind === 'q') { c.fillStyle = '#222'; c.font = 'bold 10px sans-serif'; c.textAlign = 'center'; c.fillText('?', 0, 4); } c.restore(); };
-    mk(CRASH.x, CRASH.z, '#a05030', 'plane'); mk(HUT.x, HUT.z, '#3f8a58', 'hut');
-    { const nk = nextStation(); if (nk) { const sp = signPos(nk); mk(sp[0], sp[1], '#ffd070', 'q'); } }
-    const hs = heliState(); if (hs) mk(hs.x, hs.z, '#4ade80', 'heli');
+    mk(CRASH.x, CRASH.z, '#a05030', 'plane');
+    { const gl = goal(); if (gl) mk(gl.x, gl.z, '#ffd070', 'q'); }
+    { const g = GS(), hs = heliState(); if (hs) mk(hs.x, hs.z, '#4ade80', 'heli'); else if (g.st === 'plane' || g.st === 'magic') mk(g.plane.x, g.plane.z, '#4ade80', 'heli'); }
     { const [x, y] = P(car.st.x, car.st.z); c.save(); c.translate(x, y); c.rotate(-car.st.yaw); c.fillStyle = '#e8742a'; c.fillRect(-4, -7, 8, 14); c.restore(); }
     for (const [id, o] of net.others) if (o.seen) { const [x, y] = P(o.x, o.z), r = net.roster.find(q => q.id === id); c.fillStyle = r ? r.color : '#fff'; c.beginPath(); c.arc(x, y, 5, 0, 7); c.fill(); }
     c.restore(); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(N / 2, N / 2 - 9); c.lineTo(N / 2 + 6, N / 2 + 6); c.lineTo(N / 2 - 6, N / 2 + 6); c.fill();
@@ -326,7 +312,7 @@ export function createGame(ctx) {
   const showEnd = (g) => {
     if (S.shownEnd) return; S.shownEnd = true; const r = g.res || {}, win = g.phase === 'win', m = Math.floor((r.secs || 0) / 60), s = String((r.secs || 0) % 60).padStart(2, '0');
     endv.style.display = 'flex'; endv.style.background = win ? 'radial-gradient(circle,#ffb060cc,#301020f2)' : 'radial-gradient(circle,#802000dd,#100000f8)';
-    endv.innerHTML = win ? `<h1>You won!</h1><p>The kiwi repaired your plane with kiwi magic, and ${r.total} of you flew away from Tongariro, toward the South Island.</p><p style="font-size:16px;opacity:.85">Below you, Ngāuruhoe sends a column of ash into the evening sky. I do not hate you. I am a mountain: I wake. Go, and remember who spoke to you tonight: the lake, the kiwi, the tūī, the falcon, and me.</p><p><small>Time: ${m}:${s}</small></p><b id="again">New round</b>` : `<h1>No escape</h1><p>You had only ${r.ok != null ? r.ok : 0} correct answers. The kiwi needs at least 6 to fix your plane, so you can't fly to the South Island.</p><b id="again">New round</b>`;
+    endv.innerHTML = win ? `<h1>You won!</h1><p>You fixed the car, won three plane parts at the Emerald Lakes, the Blue Lake and Taranaki Falls, and built your plane together. With a little kiwi magic, ${r.total > 1 ? 'all ' + r.total + ' of you' : 'you'} flew away from Tongariro, toward the South Island. Kia ora, rangers!</p><p><small>Time: ${m}:${s}</small></p><b id="again">New round</b>` : `<h1>No escape</h1><p>You had only ${r.ok != null ? r.ok : 0} correct answers. The kiwi needs at least 6 to fix your plane, so you can't fly to the South Island.</p><b id="again">New round</b>`;
     endv.querySelector('#again').onclick = () => { if (online()) net.send({ t: 'g', a: 'newround' }); else location.reload(); };
     speak(win ? 'We made it. Thank you, rangers.' : 'The ash cloud is here.'); if (!win) boom(1, 120);
   };
@@ -492,16 +478,15 @@ export function createGame(ctx) {
   // ---------- Zielpfeil: kleiner Pfeil zum nächsten Ziel ----------
   { const st = document.createElement('style'); st.textContent = '#nav{position:fixed;left:50%;transform:translateX(-50%);top:104px;z-index:6;display:none;align-items:center;gap:8px;padding:5px 14px 5px 8px;border-radius:999px;background:#0a0d14aa;border:1px solid #ffffff33;color:#fff;pointer-events:none;font:13px system-ui}#nav svg{transition:transform .12s linear}#nav b{display:block;font-weight:650;font-size:13px}#nav small{display:block;opacity:.7;font-size:11px}#airbar{top:150px!important}#airlbl{top:164px!important}'; document.head.appendChild(st); }
   const navEl = el('div', 'nav'); navEl.innerHTML = '<svg viewBox="0 0 40 40" width="30" height="30"><path d="M20 3L33 33L20 26L7 33Z" fill="#f0a860" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/></svg><div><b></b><small></small></div>'; const navSvg = navEl.querySelector('svg'), navB = navEl.querySelector('b'), navS = navEl.querySelector('small');
-  const goal = () => {   // {x,z,id,label,de} oder null
+  const goal = () => {   // {x,z,id,label,dist} oder null
     const g = GS(); if (!S.started || S.dead || S.inHeli || g.phase !== 'play') return null;
-    if (g.heli) { const hs = heliState(); return { x: g.heli.x, z: g.heli.z, label: hs && hs.landed ? 'Plane: board now' : 'The plane', de: hs && hs.landed ? 'Flugzeug: einsteigen' : 'Das Flugzeug' }; }
     const st = stepInfo(); if (!st || st.x === undefined) return null;
-    return { x: st.x, z: st.z, id: st.car ? 'car' : 'sign', label: st.short, de: st.short };
+    return { x: st.x, z: st.z, id: st.car ? 'car' : 'sign', label: st.short, dist: st.dist };
   };
   const navTick = () => {
     const gl = S.cine || player.mode === 'ghost' ? null : goal(); S.goalId = gl && gl.id; if (!gl) { navEl.style.display = 'none'; return; }
     camera.getWorldDirection(_nv); const dx = gl.x - camera.position.x, dz = gl.z - camera.position.z, fl = Math.hypot(_nv.x, _nv.z) || 1, fx = _nv.x / fl, fz = _nv.z / fl;
-    navSvg.style.transform = `rotate(${Math.atan2(dx * -fz + dz * fx, dx * fx + dz * fz)}rad)`; navEl.style.display = 'flex'; navB.textContent = gl.label; navS.textContent = `${Math.round(Math.hypot(dx, dz))} m`;
+    navSvg.style.transform = `rotate(${Math.atan2(dx * -fz + dz * fx, dx * fx + dz * fz)}rad)`; navEl.style.display = 'flex'; navB.textContent = gl.label; navS.textContent = `${Math.round(gl.dist != null ? gl.dist : Math.hypot(dx, dz))} m`;
   };
   const _nv = new THREE.Vector3();
   // ---------- Teamwork: ab zwei Spielern braucht man sich gegenseitig, allein geht alles solo ----------
@@ -549,8 +534,8 @@ export function createGame(ctx) {
     pingBtn.style.display = S.started && c ? 'block' : 'none';
     for (let i = pings.length - 1; i >= 0; i--) { const p = pings[i]; p.t -= dt; p.sp.position.set(p.x, heightAt(p.x, p.z) + 3 + Math.sin(t * 3) * .4, p.z); p.sp.material.opacity = Math.min(.9, p.t / 2); if (p.t <= 0) { scene.remove(p.sp); pings.splice(i, 1); } }
     // Auto: ohne Beifahrer nur 70 % Tempo
-    car.cap = c && !net.car.go ? 0 : 1;
-    if (c && car.meSeat === 0 && !net.car.go && (player.keys.KeyW || player.keys.ArrowUp || player.joy.dy < -.25) && performance.now() - (S.carMsgT || 0) > 4000) { S.carMsgT = performance.now(); const mi = net.car.miss | 0; toast(`The car only starts when everyone sits in it (${mi} missing).`, `Das Auto fährt erst, wenn alle drinsitzen (${mi} fehlen noch).`, 3500); }
+    car.cap = online() ? (net.car.go ? 1 : 0) : 1;
+    if (online() && car.meSeat === 0 && !net.car.go && (player.keys.KeyW || player.keys.ArrowUp || player.joy.dy < -.25) && performance.now() - (S.carMsgT || 0) > 4000) { S.carMsgT = performance.now(); const mi = net.car.miss | 0, gg = GS(); toast(gg.st === 'repair' || !gg.fixed ? (gg.st === 'repair' ? 'The engine is dead. Fix it together first (see the job list).' : `Everybody must sit in the car first (${mi} missing).`) : `The car only starts when everyone sits in it (${mi} missing).`, '', 3500); }
     // Drohnenpilot bekommt die Gaswelle am Mast angezeigt
     const m = mastPos(); let sp = '';
     if (c && drone.on && Math.hypot(drone.x - m[0], drone.z - m[1]) < 90) { const gc = gasCountdown(); sp = gc.on ? `GAS at the mast, ${gc.s} s left` : `Mast clear, gas returns in ${gc.s} s`; }
@@ -567,32 +552,6 @@ export function createGame(ctx) {
   const nameOf = (id) => { const p = (net.roster || []).find(q => q.id === id); return p ? p.name : 'one of you'; };
   const otherName = () => { const o = (net.roster || []).filter(q => q.id !== net.id); return o.length ? o[Math.floor(Date.now() / 20000) % o.length].name : nameOf(net.id); };
 
-  // ---------- Ende: der Kiwi zaubert das Flugzeug heil, es startet ----------
-  const sparkG = new THREE.Group(); sparkG.visible = false; scene.add(sparkG); const sparks = [];
-  for (let i = 0; i < 70; i++) { const sp = new THREE.Sprite(new THREE.SpriteNodeMaterial({ map: haloTex, color: 0xffe080, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .9, fog: false })); sp.scale.setScalar(1.3); sparkG.add(sp); sparks.push({ sp, a: Math.random() * 6.28, r: 2 + Math.random() * 11, h: Math.random() * 7, v: .5 + Math.random() }); }
-  const flashV = el('div', 'flashv'); flashV.style.cssText = 'position:fixed;inset:0;z-index:15;background:#fff;opacity:0;pointer-events:none;transition:opacity 1.2s';
-  const RY = 2.2, RDX = -Math.sin(RY), RDZ = -Math.cos(RY);
-  const planeAt = (t) => { const gy = heightAt(CRASH.x, CRASH.z) + .05; if (t < 18) return { x: CRASH.x, y: gy, z: CRASH.z, pitch: 0 }; const u = Math.min(1, (t - 18) / 12), d = Math.pow(u, 2) * 520, c = Math.pow(Math.max(0, u - .25) / .75, 1.6) * 150; return { x: CRASH.x + RDX * d, y: heightAt(CRASH.x + RDX * d, CRASH.z + RDZ * d) + .05 + c, z: CRASH.z + RDZ * d, pitch: -Math.min(.35, c / 90) }; };
-  SCENES.repair = {
-    dur: 30, fadeIn: 0,
-    start() { S.wreckO = scene.getObjectByName('wreck'); sparkG.visible = true; S.repFlash = false; if (S.wreckO) S.wreckO.visible = true; heli.visible = false; },
-    cam(t) {
-      const gy = heightAt(CRASH.x, CRASH.z);
-      if (t < 18) { const a = .6 + t * .09, r = 34 - t * .6; return { pos: [CRASH.x + Math.cos(a) * r, gy + 7 + t * .25, CRASH.z + Math.sin(a) * r], look: [CRASH.x, gy + 3, CRASH.z] }; }
-      const h = planeAt(t), a = .6 + 18 * .09 + (t - 18) * .02, r = 30; return { pos: [CRASH.x + Math.cos(a) * r, gy + 9, CRASH.z + Math.sin(a) * r], look: [h.x, h.y + 2, h.z] };
-    },
-    tick(t, dt) {
-      const gy = heightAt(CRASH.x, CRASH.z), w = S.wreckO, k = Math.min(1, t / 9);
-      if (t >= 10 && !S.repFlash) { S.repFlash = true; flashV.style.transition = 'none'; flashV.style.opacity = 1; requestAnimationFrame(() => requestAnimationFrame(() => { flashV.style.transition = 'opacity 1.4s'; flashV.style.opacity = 0; })); if (w) w.visible = false; heli.visible = true; }
-      if (t < 10 && w) w.position.y = gy + Math.sin(t * 40) * .06 * k;
-      const h = planeAt(t); if (heli.visible) { heli.position.set(h.x, h.y, h.z); heli.rotation.set(h.pitch, RY, 0, 'YXZ'); rotors[0].rotation.z = t > 13 ? t * 70 : 0; }
-      for (const o of sparks) { o.a += dt * (1 + o.v) * (t < 10 ? 1.5 : 3); o.h += dt * o.v * 2; if (o.h > 9) o.h = 0; const on = t < 16; o.sp.visible = on; o.sp.position.set(CRASH.x + Math.cos(o.a) * o.r, gy + 1 + o.h, CRASH.z + Math.sin(o.a) * o.r); o.sp.scale.setScalar(.8 + o.v * .9 + k); }
-      const kx = CRASH.x + 11, kz = CRASH.z + 6; kiwiS.x = kx; kiwiS.z = kz; kiwiS.init = true; kiwiG.rotation.y = Math.atan2(-(CRASH.x - kx), -(CRASH.z - kz));
-      kiwiG.position.set(kx, heightAt(kx, kz) + Math.abs(Math.sin(t * (t > 17 ? 9 : 5))) * (t < 10 ? .5 : .3), kz); kiwiG.visible = true; kiwiFx(dt, t, t < 18);
-    },
-    end() { sparkG.visible = false; kiwiG.visible = false; },
-    lines: [[.8, 'kiwi', 'Stand back, my friends! Kiwi magic!', '', 'rep0'], [7.5, 'kiwi', 'Wreck, wreck, be a plane again!', '', 'rep1'], [18, 'kiwi', 'Your plane is fixed. Fly safe, and kia ora!', '', 'rep2']]
-  };
   // ---------- Stimmen: jede Figur klingt anders, jedes Gespraech ist ein Film ----------
   let voices = []; const loadVoices = () => { try { voices = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)); } catch (_) { } }; loadVoices(); try { speechSynthesis.addEventListener('voiceschanged', loadVoices); } catch (_) { }
   const BAD = /compact|novelty|whisper|bad news|good news|bells|boing|cellos|organ|zarvox|trinoids|albert|bubbles|jester|junior|ralph|kathy|princess|superstar|wobble|deranged|hysterical/i;
@@ -710,35 +669,46 @@ export function createGame(ctx) {
   const inHut = () => { const dx = player.x - HUT.x, dz = player.z - HUT.z, c = Math.cos(HUT.yaw), s = Math.sin(HUT.yaw), lx = dx * c - dz * s, lz = dx * s + dz * c; return Math.abs(lx) < 4.8 && Math.abs(lz) < 3.8; };
   const partsFound = () => ['antenna', 'mic', 'accu'].filter(id => has(id) || GS().used.includes(id)).length;
   // ---------- Schrittfuehrung: immer genau ein klarer Auftrag ----------
-  const CAR0 = { x: -95, z: -160 }, STEP_TOTAL = 8;
+  const STEP_TOTAL = 12;
   const seatInfo = () => { const g = GS(), n = Math.max(1, (net.roster ? net.roster.length : 1) - (g.dead || []).length); return [Math.min(n, car.occupied()), n]; };
+  const stTitle = (k) => (QST[k] || {}).title || { em: 'the Emerald Lakes', bl: 'the Blue Lake', wf: 'Taranaki Falls' }[k];
+  // Ein klarer Auftrag zur Zeit: Schritt-Nummer, Satz, Ziel (Auto, Schild, Angelplatz, Flugzeug) und Restweg
   const stepInfo = () => {
-    const g = GS(), k = nextStation(); if (!k) return null;
-    const nm = (QST[k] || {}).title || 'the next sight', sp = signPos(k), dS = Math.hypot(player.x - sp[0], player.z - sp[1]);
-    const [seated, need] = seatInfo(), carD = Math.hypot(net.car.x - player.x, net.car.z - player.z), atStart = Math.hypot(net.car.x - CAR0.x, net.car.z - CAR0.z) < 40 && k === 'em';
-    const base = k === 'em' ? 1 : k === 'bl' ? 4 : 6, r = (m) => Math.round(m / 10) * 10;
-    if (dS < 120) return { n: base + 1, key: 'quiz' + k, text: g.q ? 'Answer the questions together – the majority decides' : 'Walk to the sign, read it and answer the 3 questions', short: 'Sign: ' + nm, x: sp[0], z: sp[1] };
-    if (atStart && seated < need) return { n: 1, key: 'find', car: 1, text: seated ? `Everybody must sit in the car – ${seated} of ${need} seated` : 'Find the car and get in – everybody must sit inside', short: 'The car', x: net.car.x, z: net.car.z };
-    if (car.meSeat < 0 && carD > 8) return { n: base + (k === 'em' ? 1 : 0), key: 'tocar' + k, car: 1, text: `Go back to the car and get in (${seated} of ${need} seated)`, short: 'The car', x: net.car.x, z: net.car.z };
-    if (seated < need) return { n: base + (k === 'em' ? 1 : 0), key: 'wait' + k, car: 1, text: `Wait until everybody sits in the car – ${seated} of ${need}`, short: 'The car', x: net.car.x, z: net.car.z };
-    return { n: base + (k === 'em' ? 1 : 0), key: 'drive' + k, text: `Drive to ${nm} · ${r(dS)} m – the kiwi shows the way`, short: nm, x: sp[0], z: sp[1] };
+    const g = GS(), st = g.st || 'main', [seated, need] = seatInfo(), cx = car.st.x, cz = car.st.z, carD = Math.hypot(cx - player.x, cz - player.z), inCar = car.meSeat >= 0, r10 = (m) => Math.round(m / 10) * 10;
+    const carT = { car: 1, short: 'The car', x: cx, z: cz, dist: carD };
+    if (st === 'car') return !inCar && carD > 9 ? { n: 1, key: 'find', text: 'Follow the kiwi to the car', ...carT } : { n: 2, key: 'seat', text: inCar ? `Wait for your team: everybody must sit in the car (${seated} of ${need})` : `Tap "Get in the car" – everybody must sit inside (${seated} of ${need})`, ...carT };
+    if (st === 'repair') {
+      const j = g.job, mine = myJobs(); let text = 'Fix the car together';
+      if (j) { if (!mine.length) { const left = j.ids.filter(i => !j.done.includes(i)), who = [...new Set(left.map(i => j.as[i]).filter(a => a >= 0).map(nameOf))]; text = `Your jobs are done. Waiting for ${who.join(', ') || 'the team'} …`; } else if (!jobUnlocked(mine[0])) text = 'Wait until your team has finished, then you start the engine'; else text = `Your job: ${JOB_INFO[mine[0]].name} – ${JOB_INFO[mine[0]].hint}`; }
+      return { n: 3, key: 'repair' + (mine[0] || ''), text, ...carT };
+    }
+    if (st === 'plane' || st === 'magic' || st === 'board' || g.heli) {
+      const P = g.heli || g.plane || { x: 0, z: 0 }, pl = { short: 'The plane', x: P.x, z: P.z, dist: Math.hypot(P.x - player.x, P.z - player.z) };
+      if (st === 'magic') return { n: 11, key: 'magic', text: 'The kiwi finishes the plane with magic …', ...pl };
+      if (st === 'board' || g.heli) { const nb = (g.boarded || []).length; return { n: 12, key: 'board', text: `Everybody board the plane: walk to it and tap "Board the plane" (${nb} of ${need} aboard)`, ...pl }; }
+      const mine = myJobs(); return { n: 11, key: 'plane' + (mine[0] || ''), text: mine.length ? `Build the plane together. Your job: ${JOB_INFO[mine[0]].name} – ${JOB_INFO[mine[0]].hint}` : 'Build the plane together. Waiting for your team …', ...pl };
+    }
+    const k = nextStation(); if (!k) return null;
+    const nm = stTitle(k), sp = signPos(k), dS = Math.hypot(player.x - sp[0], player.z - sp[1]), base = { em: 4, bl: 6, wf: 9 }[k];
+    if (k === 'bl' && g.fishOn) { const ls = lakeSpot(), o = g.fish && g.fish.by !== net.id && Date.now() - g.fish.t < 90000; return { n: 8, key: 'fish', text: o ? `${nameOf(g.fish.by)} is fishing. Wait for your turn or cheer them on!` : 'The plane part fell into the lake! Walk to the shore and tap "Fish for the plane part"', short: 'Plane part', x: ls[0], z: ls[1], dist: Math.hypot(ls[0] - player.x, ls[1] - player.z) }; }
+    if (dS < 120) { const tr = ((g.quiz || {}).tries || {})[k]; return { n: base + 1, key: 'quiz' + k, text: g.q ? 'Answer the questions together: the majority decides' : inCar && dS > 12 ? 'You arrived! Get out of the car and walk to the sign' : tr ? 'Not enough right answers. Read the sign again and try once more!' : 'Read the sign, then answer the 3 questions (2 right = a plane part)', short: 'Sign: ' + nm, x: sp[0], z: sp[1], dist: dS }; }
+    if (!inCar && carD > 8) return { n: base, key: 'tocar' + k, text: `Go back to the car and get in (${seated} of ${need} seated)`, ...carT };
+    if (seated < need) return { n: base, key: 'wait' + k, text: `Everybody gets in the car – ${seated} of ${need} seated`, ...carT };
+    const gd = roadGuide(k, cx, cz), rem = gd ? gd.rem + Math.hypot(gd.end[0] - sp[0], gd.end[1] - sp[1]) + gd.off : dS;
+    return { n: base, key: 'drive' + k, text: `Drive to ${nm}: ${r10(rem)} m. Follow the road and the kiwi`, short: nm, x: gd ? gd.x : sp[0], z: gd ? gd.z : sp[1], dist: rem };
   };
   const stepIdle = (dt) => {   // nach 25 s ohne Fortschritt erinnert der Kiwi
-    const st = stepInfo(), g = GS(); if (!st || g.phase !== 'play' || S.cine || S.sign || S.info || S.kiwiIntro || S.dead) { S.stepT = 0; return; }
+    const st = stepInfo(), g = GS(); if (!st || g.phase !== 'play' || S.cine || S.sign || S.info || S.kiwiIntro || S.dead || mg.active) { S.stepT = 0; return; }
     if (S.stepKey !== st.key) { S.stepKey = st.key; S.stepT = 0; return; }
-    S.stepT = (S.stepT || 0) + dt; if (S.stepT > 25) { S.stepT = 0; toast('🥝 ' + st.text, '🥝 ' + st.text, 7000); }
+    S.stepT = (S.stepT || 0) + dt; if (S.stepT > 25) { S.stepT = 0; toast('🥝 ' + st.text, '', 7000); }
   };
-  const progressTxt = (qz) => { const by = qz.by || {}, nm = { em: 'Emerald', bl: 'Blue Lake', wf: 'Falls' }; return QORDER.map(k => `${nm[k]} ${(qz.done || {})[k] ? '✔ ' + (by[k] || 0) + '/3' : '–'}`).join(' · ') + ' · 2 of 3 right per place'; };
-  const objective = () => {
-    const g = GS(), hs = heliState();
-    if (g.phase !== 'play') return ['', ''];
-    if (g.ending) return ['The kiwi is repairing your plane …', ''];
-    if (g.heli) return hs && hs.landed ? ['The plane is fixed! Board now', 'Das Flugzeug ist repariert! Jetzt einsteigen'] : ['The kiwi is fixing your plane …', 'Der Kiwi repariert euer Flugzeug …'];
-    const st = stepInfo(); if (st) return [`Step ${st.n} of ${STEP_TOTAL}: ${st.text}`, ''];
-    return ['The kiwi is checking your answers …', 'Der Kiwi prüft eure Antworten …'];
+  const renderClock = () => {
+    const g = GS(), st = stepInfo(), now = performance.now(), P = g.parts || {};
+    pSlots.querySelectorAll('.psl').forEach(e => { const k = e.dataset.k, on = !!P[PART_KINDS[k].st] && !S.pending[k], pop = S.popAt && S.popAt.kind === k && now - S.popAt.t < 800; e.classList.toggle('on', on); e.classList.toggle('pop', !!pop); });
+    pCap.textContent = `PLANE PARTS ${partCount()} OF 3`; pStep.textContent = g.phase === 'play' && st ? `Step ${st.n} of ${STEP_TOTAL}: ${st.text}` : '';
+    if (g.phase === 'play' && st && st.n !== S.stepN && S.msgSeen.has('kiwiintro') && !S.cine && !S.sign) { S.stepN = st.n; stepBanner(st.n, st.text); }
   };
-  // ---------- Info-Schilder an den Sehenswuerdigkeiten: lesen, dann Fragen beantworten, dann gibt es das Flugzeugteil ----------
-  const QORDER = ['em', 'bl', 'wf'], nextStation = () => { const d = (GS().quiz || {}).done || {}; return QORDER.find(k => !d[k]) || null; };
+  const QORDER = ['em', 'bl', 'wf'], nextStation = () => { const p = GS().parts || {}; return QORDER.find(k => !p[k]) || null; };
   const passed = (k) => !!(((GS().quiz || {}).done || {})[k]);
   const emSign = () => { const P = (info.pools || [])[0], r = info.roads[0], e = r[r.length - 3]; if (!P) return [e[0], e[1]]; let dx = e[0] - P.x, dz = e[1] - P.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; const c = Math.cos(P.rot), sn = Math.sin(P.rot);
     for (let t = l; t > 4; t -= 1) { const x = P.x + dx * t, z = P.z + dz * t, u = ((x - P.x) * c + (z - P.z) * sn) / P.a, v = (-(x - P.x) * sn + (z - P.z) * c) / P.b; if (Math.hypot(u, v) <= 1.3) return [x, z]; } return [e[0], e[1]]; };
@@ -749,7 +719,7 @@ export function createGame(ctx) {
   for (const k of ['bl', 'em', 'wf']) { try { const [x, z] = signPos(k), gy = heightAt(x, z), g = new THREE.Group(); const wd = M(0x7a5a38, { emissive: 0x1a1208 }), bd = M(0xd8b878, { emissive: 0x4a3a1a });
     g.add(mesh(new THREE.BoxGeometry(.22, 2.3, .22), wd, 0, 1.15, 0)); g.add(mesh(new THREE.BoxGeometry(1.9, 1.15, .14), bd, 0, 2.1, 0)); g.add(mesh(new THREE.BoxGeometry(1.7, .08, .16), wd, 0, 1.55, 0));
     const halo = new THREE.Sprite(new THREE.SpriteNodeMaterial({ map: haloTex, color: 0xffd070, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .55, fog: false })); halo.scale.set(5, 5, 1); halo.position.y = 2.1; g.add(halo);
-    g.position.set(x, gy, z); g.rotation.y = Math.atan2(CRASH.x - x, CRASH.z - z); scene.add(g); infoPosts[k] = g; } catch (e) { } }
+    const re = (info.roads[{ em: 0, bl: 1, wf: 2 }[k]] || [[x, z + 1]]).slice(-1)[0]; g.position.set(x, gy, z); g.rotation.y = Math.atan2(re[0] - x, re[1] - z); scene.add(g); infoPosts[k] = g; } catch (e) { } }
   { const st = document.createElement('style'); st.textContent = '#infov{position:fixed;inset:0;z-index:14;display:none;align-items:center;justify-content:center;background:#000a;padding:12px}#infob{width:min(94vw,720px);max-height:92vh;overflow:auto;border-radius:18px;padding:18px 22px 16px;background:linear-gradient(#8a5a32,#6d4524);border:6px solid #3d2410;box-shadow:0 10px 40px #000c;color:#fff4e0;font-family:system-ui}#infob h1{margin:0 0 10px;text-align:center;font-size:clamp(20px,4.6vw,30px);letter-spacing:.06em;color:#ffe2a8}#infob p.en{margin:0 0 12px;font-size:clamp(15px,2.8vw,20px);line-height:1.5;font-weight:600}#infob p.de{margin:0;font-size:clamp(12px,2.1vw,15px);line-height:1.45;opacity:.75}#infob .row{display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap}#infob .bt{padding:12px 24px;border-radius:999px;background:#f0a860;color:#2a1408;font-size:16px;font-weight:650;cursor:pointer}#infob .bt.g{background:#3d2410;color:#fff4e0;border:2px solid #ffe2a866}#infob .bt.off{opacity:.45;pointer-events:none}'; document.head.appendChild(st); }
   const infoV = el('div', 'infov');
   const closeInfo = () => { clearInterval(S.infoIv); if (!S.info) return; S.info = null; infoV.style.display = 'none'; if (!S.cine && !S.sign) player.freeze = false; };
@@ -799,11 +769,10 @@ export function createGame(ctx) {
     setTimeout(() => { hopV.style.opacity = 0; if (!S.cine && !S.sign && !S.info && !S.kiwiIntro) player.freeze = false; }, 1700);
   };
   const kiwiTick = (dt) => {
-    if (S.cine && S.cine.name === 'repair') return;
-    const k = GS().phase === 'play' && !GS().heli ? nextStation() : null;
-    if (!k) { kiwiG.visible = false; kiwiFx(dt, 0, false); return; }
-    hopCheck(k);
-    const stp = stepInfo(), p = stp && stp.car ? [CAR0.x + 2.6, CAR0.z - 1.4] : signPos(k); let tx = p[0] - 2.6, tz = p[1] + 1.4;
+    if (S.cine && S.cine.name === 'magic') return;
+    const g0 = GS(), stp = g0.phase === 'play' && !S.inHeli ? stepInfo() : null;
+    if (!stp || stp.x === undefined) { kiwiG.visible = false; kiwiFx(dt, 0, false); return; }
+    const p = [stp.x, stp.z]; let tx = p[0] - 2.6, tz = p[1] + 1.4;
     const pd = Math.hypot(tx - player.x, tz - player.z);
     if (!S.msgSeen.has('kiwiintro')) { tx = player.x + 5; tz = player.z + 4; kiwiS.init = kiwiS.init || false; }   // am Anfang wartet der Kiwi schon beim Aussteigen
     else if (pd > 14) { tx = player.x + (tx - player.x) / pd * 12; tz = player.z + (tz - player.z) / pd * 12; }   // der Kiwi laeuft immer ein Stueck vor dem Spieler her
@@ -845,7 +814,7 @@ export function createGame(ctx) {
     const who = tl.filter(t => !t.dead).map(t => { const vt = (q.voters || []).includes(t.id); if (!vt) return chip(t, ' · too far away, not voting'); const c = q.votes ? q.votes[t.id] : undefined; return chip(t, c == null ? ' …' : q.phase === 'rev' ? ' · ' + L[c] : ' ✓'); }).join('');
     const opts = Q.o.map((o, i) => `<button class="ob${q.phase === 'rev' ? (i === q.a ? ' good' : my === i ? ' bad' : '') : my === i ? ' me' : ''}" data-c="${i}">${o.en}</button>`).join('');
     const stat = q.phase === 'rev' ? `<b style="color:${q.ok ? '#7ff0a8' : '#ff8a70'}">${q.ok ? 'Correct!' : 'Not correct'}</b>` : (my == null ? 'Tap your answer' : 'Waiting for the team …');
-    quizV.innerHTML = `<div class="fa">🥝 ${(QST[q.st] || {}).title || ''} · Question ${q.i + 1} of ${q.ids.length}</div><div class="qq">${Q.en}</div>${opts}<div class="st"><span>${stat}</span><span>${nv}/${(q.voters || []).length} voted · total ${g.quiz ? g.quiz.ok : 0}/6 needed · <span class="tl"></span></span></div><div style="margin-top:6px">${who}</div>`;
+    quizV.innerHTML = `<div class="fa">🥝 ${(QST[q.st] || {}).title || ''} · Question ${q.i + 1} of ${q.ids.length}</div><div class="qq">${Q.en}</div>${opts}<div class="st"><span>${stat}</span><span>${nv}/${(q.voters || []).length} voted · ${q.okc || 0} right so far (2 of 3 needed) · <span class="tl"></span></span></div><div style="margin-top:6px">${who}</div>`;
   };
   quizV.addEventListener('click', (e) => { const b = e.target.closest('.ob'); const q = GS().q; if (!b || !q || q.phase !== 'ask' || (q.votes || {})[net.id] != null) return; send({ a: 'quizvote', c: +b.dataset.c }); });
   // ---------- Grosses Regelschild nach dem Absturz (nach 40 s ueberspringbar) ----------
@@ -931,30 +900,185 @@ export function createGame(ctx) {
     // Hubschrauber
     const hs = heliState(), me = net.id;
     if (g.heli) {
-      const lz = [g.heli.x, g.heli.z], gy = heightAt(lz[0], lz[1]), n = gnow(), arrive = g.heli.arrive, leave = g.heli.leave, away = [lz[0] + 700, lz[1] + 500];
+      const lz = [g.heli.x, g.heli.z], gy = heightAt(lz[0], lz[1]), n = gnow(), arrive = g.heli.arrive, leave = g.heli.leave, away = [lz[0] + (g.heli.dx == null ? 1 : g.heli.dx) * 700, lz[1] + (g.heli.dz == null ? .7 : g.heli.dz) * 700];
       lzRing.visible = lzBeam.visible = !leave; lzRing.position.set(lz[0], gy + .25, lz[1]); lzBeam.position.set(lz[0], gy + 30, lz[1]);
       let hx, hy, hz, spin = 1;
       const dx = away[0] - lz[0], dz = away[1] - lz[1], dl = Math.hypot(dx, dz), ry = Math.atan2(-dx / dl, -dz / dl); let climb = 0;
-      if (!leave) { hx = lz[0]; hz = lz[1]; hy = heightAt(hx, hz) + .05; heli.visible = true; spin = n >= arrive - 7000 ? 1 : 0; }
+      heli.scale.setScalar(1); if (!leave) { hx = lz[0]; hz = lz[1]; hy = heightAt(hx, hz) + .05; heli.visible = true; spin = 1; }
       else { const u = Math.min(1, (n - leave) / 12000), d = Math.pow(u, 2) * 520; hx = lz[0] + dx / dl * d; hz = lz[1] + dz / dl * d; climb = Math.pow(Math.max(0, u - .35) / .65, 1.5) * 230; hy = heightAt(hx, hz) + .05 + climb; heli.visible = u < 1; }
       if (heli.visible) { heli.position.set(hx, hy, hz); heli.rotation.set(leave ? -Math.min(.35, climb / 260) : 0, ry, 0, 'YXZ'); rotors[0].rotation.z = t * (spin ? 70 : 0); heliSound(spin || leave ? Math.hypot(hx - camera.position.x, hy - camera.position.y, hz - camera.position.z) : 9999, !!(spin || leave)); } else heliSound(9999, false);
       if (g.boarded.includes(me) && !S.inHeli) { S.inHeli = true; if (drone.on) drone.stop(); player.mode = 'heli'; player.ic = 1; toast('You are on board!', 'Du bist an Bord.'); }
       if (S.inHeli && heli.visible) { player.view = { x: hx + Math.sin(heli.rotation.y) * 11, y: hy + 5, z: hz + Math.cos(heli.rotation.y) * 11 }; player.x = hx; player.z = hz; }
-    } else { lzRing.visible = lzBeam.visible = false; if (!S.cine || S.cine.name !== 'repair') heli.visible = false; }
-    if (g.ending && g.phase === 'play' && !S.msgSeen.has('film:repair') && !S.cine) { player.x = CRASH.x + 20; player.z = CRASH.z + 20; filmStart('repair', { x: CRASH.x, z: CRASH.z }); }
+    } else { lzRing.visible = lzBeam.visible = false; }
     if (g.phase === 'win' || g.phase === 'lose') showEnd(g);
-    safe('film', () => filmTick(dt)); safe('karakia', karakiaTick); safe('zone', () => zoneTick(dt, t)); safe('adv', () => advTick(dt, t)); safe('coop', () => coopTick(dt, t)); safe('nav', navTick); safe('phase', () => phase(dt)); safe('director', () => director(dt));
+    safe('story', () => storyTick(dt, now)); safe('film', () => filmTick(dt)); safe('karakia', karakiaTick); safe('zone', () => zoneTick(dt, t)); safe('adv', () => advTick(dt, t)); safe('coop', () => coopTick(dt, t)); safe('nav', navTick); safe('phase', () => phase(dt)); safe('director', () => director(dt));
     if (S.shake > 0) { S.shake = Math.max(0, S.shake - dt); if (player.mode === 'walk') player.camY = (player.camY || player.y) + (Math.random() - .5) * Math.min(.18, S.shake * .1); }
 
   };
   const safe = (name, f) => { try { f(); } catch (e) { S.errs = S.errs || {}; if (!S.errs[name]) { S.errs[name] = 1; try { window.__say && window.__say('Fehler in ' + name + ': ' + (e && (e.stack || e.message) || e)); } catch (_) { } } } };
+  // =====================================================================================================
+  // Neuer Ablauf: Auto finden -> alle einsteigen -> Auto gemeinsam reparieren -> 3 Stationen (Teile) -> Flugzeug bauen -> einsteigen -> Start
+  // Der Server (G.st, G.job, G.parts, G.fishOn, G.lastPart) bestimmt den Stand, der Client zeigt Auftrag, Minispiele und Animationen.
+  // =====================================================================================================
+  { const st = document.createElement('style'); st.textContent = `
+  #jobs{position:fixed;left:12px;top:calc(max(14px,env(safe-area-inset-top)) + 74px);z-index:6;width:min(236px,46vw);background:#0a0d14dd;border:1px solid #ffffff44;border-radius:14px;padding:8px 10px;color:#fff;font:13px system-ui;display:none;pointer-events:none}
+  #jobs h4{margin:0 0 4px;font-size:13px;color:#f0c080;letter-spacing:.04em}#jobs .r{display:flex;gap:6px;align-items:center;padding:2px 0}#jobs .me{color:#ffe08a;font-weight:700}#jobs .dn{opacity:.5;text-decoration:line-through}
+  .psl{display:inline-block;width:44px;height:44px;line-height:44px;border-radius:12px;border:2px solid #ffffff55;background:#0008;font-size:25px;margin:0 3px;filter:grayscale(1);opacity:.55;transition:all .4s;text-align:center}
+  .psl.on{filter:none;opacity:1;border-color:#ffd070;box-shadow:0 0 14px #ffd070aa}.psl.pop{animation:pslpop .8s}@keyframes pslpop{0%{transform:scale(1)}40%{transform:scale(1.6)}100%{transform:scale(1)}}
+  #clock .stp{font:600 14px/1.3 system-ui;letter-spacing:0;max-width:min(92vw,640px);margin:3px auto 0;text-shadow:0 2px 6px #000;white-space:normal;text-align:center}
+  #stepb{position:fixed;left:50%;top:20%;transform:translateX(-50%);z-index:9;width:min(90vw,560px);text-align:center;color:#fff;background:#0a0d14dd;border:2px solid #f0a860;border-radius:16px;padding:10px 20px;font:700 clamp(17px,3.4vw,23px)/1.25 system-ui;opacity:0;pointer-events:none;transition:opacity .6s}
+  #stepb.show{opacity:1}#stepb small{display:block;letter-spacing:.2em;font-size:12px;color:#f0c080;margin-bottom:2px}`; document.head.appendChild(st); }
+  const jobBoard = el('div', 'jobs'), stepB = el('div', 'stepb');
+  clock.innerHTML = '<div id="pslots"></div><small id="pcap"></small><div class="stp" id="pstep"></div>';
+  const pSlots = clock.querySelector('#pslots'), pCap = clock.querySelector('#pcap'), pStep = clock.querySelector('#pstep');
+  const PKINDS = ['prop', 'engine', 'wing'];
+  pSlots.innerHTML = PKINDS.map(k => `<span class="psl" data-k="${k}" title="${PART_KINDS[k].name}">${PART_KINDS[k].ic}</span>`).join('');
+  Object.assign(S, { pending: {}, planeShown: new Set(), planeUsed: new Set(), jobReq: new Set(), fishing: false });
+  const stepBanner = (n, text) => { stepB.innerHTML = `<small>STEP ${n} OF ${STEP_TOTAL}</small>${text}`; stepB.classList.add('show'); clearTimeout(S.stepBT); S.stepBT = setTimeout(() => stepB.classList.remove('show'), 4200); };
+  const KV = {
+    k_car: "There is our car! Everybody get in. The car only goes when the whole team sits inside.",
+    k_repair: "Oh no, the engine is dead! Everybody has a job. Fix the car together!",
+    k_fixed: "Brrrm! The engine is running. Follow the road to the Emerald Lakes. I fly ahead!",
+    k_partok: "Well done! That is a plane part for you.",
+    k_partbad: "Oh no, the part crumbled to dust. Read the sign again and try once more!",
+    k_fish: "The part fell into the lake! Walk to the shore and fish it out with the rod.",
+    k_plane: "Look, here is your plane! Now build in the three parts. Everybody has a job.",
+    k_board: "The plane is ready! Everybody on board!",
+  };
+  const kv = (key) => { const t = KV[key]; if (!t) return; toast('🥝 ' + t, '', 7500); try { speakAs('kiwi', t, null, key); } catch (_) { } };
+
+  // ---- Strasse als Leitlinie: Pfeil und Kiwi fuehren entlang der Strasse, nicht quer durchs Gelaende ----
+  const roadCum = (info.roads || []).map(r => { const c = [0]; for (let i = 1; i < r.length; i++) c.push(c[i - 1] + Math.hypot(r[i][0] - r[i - 1][0], r[i][1] - r[i - 1][1])); return c; });
+  const roadGuide = (k, x, z, ahead = 70) => {
+    const li = { em: 0, bl: 1, wf: 2 }[k], r = (info.roads || [])[li], c = roadCum[li]; if (!r || !r.length) return null;
+    let bi = 0, bd = 1e9; for (let i = 0; i < r.length; i++) { const d = Math.hypot(r[i][0] - x, r[i][1] - z); if (d < bd) { bd = d; bi = i; } }
+    let j = bi; while (j < r.length - 1 && c[j] - c[bi] < ahead) j++;
+    return { x: r[j][0], z: r[j][1], off: bd, rem: c[c.length - 1] - c[bi], end: r[r.length - 1] };
+  };
+  // ---- Angelplatz im Blue Lake: das Teil leuchtet unter Wasser ----
+  const lakeSpot = () => { const s = signPos('bl'), lk = info.blueLake, dx = lk.x - s[0], dz = lk.z - s[1], d = Math.hypot(dx, dz) || 1, t = Math.min(24, d * .6); return [s[0] + dx / d * t, s[1] + dz / d * t]; };
+  const fishFx = new THREE.Group(); fishFx.visible = false; scene.add(fishFx);
+  { const h = new THREE.Sprite(new THREE.SpriteNodeMaterial({ map: haloTex, color: 0x7ad0ff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .8, fog: false })); h.scale.set(10, 10, 1); fishFx.add(h); fishFx.userData.h = h;
+    fishFx.add(mesh(new THREE.CylinderGeometry(.6, 1.8, 26, 12, 1, true), new THREE.MeshBasicNodeMaterial({ color: 0x7ad0ff, transparent: true, opacity: .2, depthWrite: false, side: THREE.DoubleSide, fog: false }), 0, 13, 0)); }
+
+  // ---- Auftraege: wer macht was ----
+  const myJobs = () => { const j = GS().job; if (!j) return []; return j.ids.filter(id => (j.as[id] === net.id || j.as[id] === -1) && !j.done.includes(id)); };
+  const jobUnlocked = (id) => { const j = GS().job; return !!j && (id !== 'ignition' || j.ids.every(o => o === 'ignition' || j.done.includes(o))); };
+  const renderJobs = () => {
+    const g = GS(), j = g.job; if (!j || !S.started) { jobBoard.style.display = 'none'; return; }
+    jobBoard.innerHTML = `<h4>${j.kind === 'repair' ? '🔧 Fix the car together' : '✈️ Build the plane together'}</h4>` + j.ids.map(id => { const I = JOB_INFO[id], done = j.done.includes(id), who = j.as[id], mine = who === net.id; return `<div class="r${done ? ' dn' : ''}${mine ? ' me' : ''}"><span>${done ? '✔' : I.ic}</span><span>${I.name}</span><span style="margin-left:auto;font-size:11px;opacity:.85">${who >= 0 ? (mine ? 'you' : nameOf(who)) : ''}</span></div>`; }).join('');
+    jobBoard.style.display = 'block';
+  };
+  const jobTick = () => {
+    const g = GS(), j = g.job;
+    if (!j) { S.jobKey = null; if (mg.active && PKINDS.concat(['battery', 'tyre', 'fuel', 'plugs', 'ignition']).includes(mg.active) && !S.fishing && !S.devMg) { mg.stop(); if (!S.cine && !S.sign && !S.info) player.freeze = false; } return; }
+    const key = j.kind + j.t; if (S.jobKey !== key) { S.jobKey = key; S.jobReq = new Set(); }
+    if (mg.active || S.cine || S.sign || S.info || S.kiwiIntro || S.dead || S.fishing || g.q || performance.now() < (S.partWait || 0)) return;
+    const mine = myJobs().filter(id => !S.jobReq.has(id)), id = mine.find(jobUnlocked);
+    if (!id) { if (mine.length && performance.now() - (S.lockHint || 0) > 14000) { S.lockHint = performance.now(); toast('🥝 Wait until your team has finished the other jobs. Then you can start the engine!', '', 6000); } return; }
+    player.freeze = true;
+    mg.start(id, { head: j.kind === 'repair' ? 'Fix the car together' : 'Build the plane together', onDone: () => { S.jobReq.add(id); send({ a: 'task', id }); if (!S.cine && !S.sign && !S.info && !S.fishing) player.freeze = false; blip(520, .2, 'triangle', .1, 880); } });
+  };
+  // ---- Angeln ----
+  const startFishing = () => {
+    if (S.fishing || mg.active) return; const sp = lakeSpot(); S.fishing = true; player.freeze = true; send({ a: 'fishstart' });
+    player.yaw = Math.atan2(-(sp[0] - player.x), -(sp[1] - player.z)); player.pitch = -.12;
+    mg.start('fish', { head: 'Side mission', onCancel: () => { S.fishing = false; send({ a: 'fishend' }); if (!S.cine && !S.sign && !S.info) player.freeze = false; }, onDone: () => { S.fishing = false; send({ a: 'fished' }); if (!S.cine && !S.sign && !S.info) player.freeze = false; } });
+  };
+  // ---- Teile: Flug, Zerfall, Dach des Autos, Einbau im Flugzeug ----
+  const partCount = () => PKINDS.filter(k => (GS().parts || {})[PART_KINDS[k].st] && !S.pending[k]).length;
+  const roofPos = () => [car.st.x, heightAt(car.st.x, car.st.z) + 2.7, car.st.z];
+  const onPart = (lp) => {
+    const kind = PART_OF_STATION[lp.k], K = PART_KINDS[kind]; if (!K) return;
+    const kp = kiwiG.visible ? [kiwiG.position.x, kiwiG.position.y + .5, kiwiG.position.z] : [player.x, heightAt(player.x, player.z) + 3.5, player.z];
+    if (lp.ok) {
+      S.pending[kind] = true; const sp = lakeSpot(), from = lp.k === 'bl' ? [sp[0], info.blueLake.y + .5, sp[1]] : kp, carNear = Math.hypot(car.st.x - from[0], car.st.z - from[2]) < 300;
+      if (lp.k === 'bl') parts.burst(from[0], from[1], from[2], 0x7ad0ff, 26);
+      for (let i = 0; i < 4; i++) setTimeout(() => blip(440 * Math.pow(1.26, i), .18, 'triangle', .08), i * 130);
+      parts.fly(kind, from, carNear ? roofPos : () => [player.x, player.y - .4, player.z], { dur: carNear ? 3.4 : 2.4, arc: 9, scale: 1.5, endScale: .5, onDone: () => { delete S.pending[kind]; S.popAt = { kind, t: performance.now() }; blip(660, .35, 'triangle', .12, 1320); const n = partCount(); toast(`${K.ic} <b>${K.name}</b> collected! Plane parts: ${n} of 3`, '', 6000); if (n < 3) kv('k_partok'); } });
+    } else {
+      parts.crumble(kind, kp, { onDone: () => { } }); blip(220, .7, 'sawtooth', .1, 60); toast(`${K.ic} The ${K.name} crumbled to dust …`, '', 6000); kv('k_partbad');
+    }
+  };
+  const rackObjs = {};
+  const rackSync = (t) => {
+    const g = GS(), P = g.parts || {};
+    for (const kind of PKINDS) {
+      const want = !!P[PART_KINDS[kind].st] && !S.pending[kind] && !S.planeUsed.has(kind) && g.st !== 'magic' && g.st !== 'board' && !g.heli, o = rackObjs[kind];
+      if (want && !o) { const m = parts.make(kind, false); m.scale.setScalar(.42); m.position.set({ prop: -.5, engine: 0, wing: .5 }[kind], 2.4, .25); car.mesh.add(m); rackObjs[kind] = m; }
+      else if (!want && o) { car.mesh.remove(o); delete rackObjs[kind]; }
+      if (rackObjs[kind]) rackObjs[kind].rotation.y = t * .9;
+    }
+  };
+  const PSLOT = { prop: [0, 1.6, -4.6], engine: [0, 1.6, -3.8], wing: [4.3, 2.2, -.6] };
+  const planeSlot = (kind) => { const [lx, ly, lz] = PSLOT[kind], ry = heli.rotation.y, c = Math.cos(ry), s = Math.sin(ry); return [heli.position.x + lx * c + lz * s, heli.position.y + ly, heli.position.z - lx * s + lz * c]; };
+  const planeSet = () => {
+    const g = GS(), all = !!g.heli || g.st === 'magic' || g.st === 'board', on = (k) => all || S.planeShown.has(k);
+    planeParts.prop.visible = on('prop'); planeParts.cowl.visible = on('engine'); planeParts.bare.visible = !on('engine'); planeParts.flap.visible = on('wing');
+  };
+  const planeIdle = (t) => {   // das Flugzeug am Wasserfall, noch ohne Teile (Kiwi-Zauber: erscheint)
+    const g = GS(); if (g.heli) return;
+    if (!(g.st === 'plane' || g.st === 'magic')) { if (!S.cine || S.cine.name !== 'magic') heli.visible = false; return; }
+    const P = g.plane || { x: 0, z: 0, dx: 1, dz: 0 }, ry = Math.atan2(-P.dx, -P.dz);
+    heli.visible = true; heli.position.set(P.x, heightAt(P.x, P.z) + .05, P.z); heli.rotation.set(0, ry, 0, 'YXZ');
+    const u = S.planeApp ? Math.min(1, (performance.now() - S.planeApp) / 2600) : 1; heli.scale.setScalar(Math.max(.02, ease(0, 1, u)));
+    rotors[0].rotation.z = S.planeSpin ? t * 70 : 0;
+  };
+  const flyToPlane = (kind) => {
+    S.planeUsed.add(kind); const from = rackObjs[kind] ? (() => { const v = new THREE.Vector3(); rackObjs[kind].getWorldPosition(v); return [v.x, v.y, v.z]; })() : [player.x, player.y - .5, player.z];
+    parts.fly(kind, from, () => planeSlot(kind), { dur: 2.4, arc: 6, scale: .5, endScale: 1.2, spin: 4, onDone: () => { S.planeShown.add(kind); blip(560, .25, 'triangle', .12, 980); toast(`${PART_KINDS[kind].ic} ${PART_KINDS[kind].name} is in!`, '', 3500); } });
+  };
+  // ---- Auto: Motor ----
+  const engineStart = () => { for (let i = 0; i < 6; i++) setTimeout(() => blip(70 + i * 9, .3, 'sawtooth', .1, 90 + i * 12), i * 220); setTimeout(() => blip(110, 1.2, 'sawtooth', .12, 220), 1400); };
+
+  const onStage = (st, prev) => {
+    if (st === 'repair') { kv('k_repair'); for (let i = 0; i < 3; i++) setTimeout(() => blip(120 - i * 20, .25, 'sawtooth', .1, 60), i * 380); }
+    if (st === 'plane') { S.planeApp = performance.now(); S.partWait = performance.now() + 6500; parts.burst(GS().plane.x, heightAt(GS().plane.x, GS().plane.z) + 3, GS().plane.z, 0xffe080, 30); setTimeout(() => kv('k_plane'), 3500); }
+    if (st === 'magic') S.magicPending = true;
+    if (st === 'board') { S.planeSpin = true; kv('k_board'); }
+  };
+  const storyTick = (dt, now) => {
+    const g = GS(), t = now / 1000; if (!S.started) return;
+    parts.tick(dt); planeSet(); rackSync(t); planeIdle(t);
+    // Angelplatz
+    const fo = !!g.fishOn && !(g.parts || {}).bl; fishFx.visible = fo; if (fo) { const sp = lakeSpot(); fishFx.position.set(sp[0], info.blueLake.y + .4 + Math.sin(t * 2) * .15, sp[1]); fishFx.userData.h.material.opacity = .55 + .25 * Math.sin(t * 3); if (Math.random() < dt * 6) parts.emit(sp[0] + (Math.random() - .5) * 4, info.blueLake.y + .3, sp[1] + (Math.random() - .5) * 4, { vy: 1 + Math.random() * 2, size: .35, color: 0x9ae8ff, decay: 1.1 }); }
+    if (S.fishing && !fo) { S.fishing = false; mg.stop(); if (!S.cine && !S.sign && !S.info) player.freeze = false; }
+    // Ereignisse (beim ersten Durchlauf nur den Stand uebernehmen, nichts abspielen)
+    if (!S.base) { S.base = true; S.lpAt = g.lastPart ? g.lastPart.at : 0; S.stSeen = g.st; S.fixedSeen = !!g.fixed; S.fishSeen = !!g.fishOn; if (g.job && g.job.kind === 'plane') for (const id of g.job.done) { S.planeShown.add(id); S.planeUsed.add(id); } return; }
+    if (g.lastPart && g.lastPart.at !== S.lpAt) { S.lpAt = g.lastPart.at; onPart(g.lastPart); }
+    if (g.st !== S.stSeen) { const p = S.stSeen; S.stSeen = g.st; onStage(g.st, p); }
+    if (g.fixed && !S.fixedSeen) { S.fixedSeen = true; engineStart(); setTimeout(() => kv('k_fixed'), 1600); }
+    if (g.fishOn && !S.fishSeen) { S.fishSeen = true; setTimeout(() => kv('k_fish'), 800); }
+    if (g.job && g.job.kind === 'plane') for (const id of g.job.done) if (!S.planeUsed.has(id)) flyToPlane(id);
+    if (S.magicPending && !S.cine) { S.magicPending = false; if (!filmStart('magic', { x: g.plane.x, z: g.plane.z })) S.magicPending = true; }
+    jobTick();
+  };
+  // ---- Kiwi-Zauber: das Flugzeug wird fertig ----
+  const sparkG = new THREE.Group(); sparkG.visible = false; scene.add(sparkG); const sparks = [];
+  for (let i = 0; i < 70; i++) { const sp = new THREE.Sprite(new THREE.SpriteNodeMaterial({ map: haloTex, color: 0xffe080, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .9, fog: false })); sp.scale.setScalar(1.3); sparkG.add(sp); sparks.push({ sp, a: Math.random() * 6.28, r: 2 + Math.random() * 9, h: Math.random() * 6, v: .5 + Math.random() }); }
+  const flashV = el('div', 'flashv'); flashV.style.cssText = 'position:fixed;inset:0;z-index:15;background:#fff;opacity:0;pointer-events:none;transition:opacity 1.2s';
+  SCENES.magic = {
+    dur: 12.5, fadeIn: 0,
+    start() { sparkG.visible = true; S.magicFlash = false; S.planeSpin = false; },
+    cam(t) { const P = GS().plane, gy = heightAt(P.x, P.z), a = 2.4 + t * .16, r = 26 - t * .5; return { pos: [P.x + Math.cos(a) * r, gy + 6 + t * .25, P.z + Math.sin(a) * r], look: [P.x, gy + 2.2, P.z] }; },
+    tick(t, dt) {
+      const P = GS().plane, gy = heightAt(P.x, P.z), k = Math.min(1, t / 6);
+      if (t >= 5.5 && !S.magicFlash) { S.magicFlash = true; S.planeSpin = true; flashV.style.transition = 'none'; flashV.style.opacity = 1; requestAnimationFrame(() => requestAnimationFrame(() => { flashV.style.transition = 'opacity 1.4s'; flashV.style.opacity = 0; })); for (const q of PKINDS) S.planeShown.add(q); }
+      for (const o of sparks) { o.a += dt * (1 + o.v) * (t < 5.5 ? 1.6 : 3.2); o.h += dt * o.v * 2; if (o.h > 8) o.h = 0; o.sp.visible = true; o.sp.position.set(P.x + Math.cos(o.a) * o.r, gy + 1 + o.h, P.z + Math.sin(o.a) * o.r); o.sp.scale.setScalar(.8 + o.v * .9 + k); }
+      rotors[0].rotation.z = S.planeSpin ? t * 70 : 0;
+      const ry = heli.rotation.y, kx = P.x + Math.cos(ry) * 9 - Math.sin(ry) * 3, kz = P.z - Math.sin(ry) * 9 - Math.cos(ry) * 3; kiwiS.x = kx; kiwiS.z = kz; kiwiS.init = true; kiwiG.rotation.y = Math.atan2(-(P.x - kx), -(P.z - kz));
+      kiwiG.position.set(kx, heightAt(kx, kz) + 3 + Math.abs(Math.sin(t * 6)) * .5, kz); kiwiG.visible = true; kiwiFx(dt, t, true);
+    },
+    end() { sparkG.visible = false; kiwiG.visible = false; },
+    lines: [[.8, 'kiwi', 'Stand back, my friends! The last bit of kiwi magic!', '', 'rep0'], [5, 'kiwi', 'Plane, plane, be whole!', '', 'rep1'], [9, 'kiwi', 'Your plane is ready. Everybody on board!', '', 'rep2']]
+  };
   const hud = (dt) => {
     if (!S.started) return;
     respawnTick(dt);
     quizTickUI();
     if (GS().phase === 'play' && !S.sign && !S.msgSeen.has('sign') && !S.dead) { S.msgSeen.add('sign'); showSign(); }
     kiwiTick(dt); stepIdle(dt);
-    hudT -= dt; if (hudT <= 0) { hudT = .2; const g = GS(), ob = objective(), qz = g.quiz || {}, hs = heliState(); clock.innerHTML = `<span style="font-size:22px">🥝 ${qz.ok || 0} / 6</span><small>${g.ending ? 'THE KIWI REPAIRS THE PLANE …' : progressTxt(qz)}</small><div style="font:600 13px system-ui;margin-top:3px;text-shadow:0 2px 6px #000;white-space:nowrap">${ob[0]}</div>`; clock.style.color = '#fff'; drawMini(); updateCtx(); refresh2(); }
+    hudT -= dt; if (hudT <= 0) { hudT = .2; clock.style.color = '#fff'; renderClock(); renderJobs(); drawMini(); updateCtx(); refresh2(); }
   };
   const upd = (dt, now) => { safe('upd', () => upd0(dt, now)); safe('hud', () => hud(dt)); };
   const refresh2 = () => { const sh = S.started ? '' : 'none'; clock.style.display = mini.style.display = sh; hpbar.style.display = invbtn.style.display = 'none'; };
@@ -964,23 +1088,28 @@ export function createGame(ctx) {
   const devB = el('div', 'devb'), devP = el('div', 'devp'); devB.textContent = 'DEV';
   const devSend = (cmd) => { try { net.send({ t: 'dev', cmd: 'on' }); if (cmd !== 'on') net.send({ t: 'dev', cmd }); } catch (_) { } };
   const tp = (x, z) => { player.x = x; player.z = z; if (player.mode !== 'walk') player.mode = 'walk'; };
+  const mgTest = (id) => { S.devMg = true; player.freeze = true; mg.start(id, { head: 'DEV test', onCancel: () => { S.devMg = false; player.freeze = false; }, onDone: () => { S.devMg = false; player.freeze = false; toast('Minigame finished', '', 2000); } }); };
   const DEVBTN = [
     ['Start round now', () => devSend('launch')],
     ['Skip rules sheet', () => { if (S.sign) { S.sign.ok = true; signGo.onclick(); } }],
     ['Skip kiwi intro', () => { const b = kiwiV.querySelector('#kiwigo'); if (b && kiwiV.style.display !== 'none') b.onclick(); }],
     ['TP: crash site', () => tp(CRASH.x + 14, CRASH.z + 8)],
+    ['TP: the car', () => tp(car.st.x + 4, car.st.z)],
     ['TP: Emerald Lakes', () => { const p = signPos('em'); tp(p[0] - 3, p[1] - 3); }],
     ['TP: Blue Lake', () => { const p = signPos('bl'); tp(p[0] - 3, p[1] - 3); }],
     ['TP: Taranaki Falls', () => { const p = signPos('wf'); tp(p[0] - 3, p[1] - 3); }],
-    ['TP: hut', () => tp(HUT.x + 7, HUT.z + 2)],
+    ['TP: the plane', () => { const g = GS(), P = g.heli || g.plane; tp(P.x - 8, P.z - 8); }],
     ['TP: Ngāuruhoe', () => { const n = info.places.ngauruhoe; tp(n.x + 120, n.z + 120); }],
     ['TP: Red Crater', () => { const n = info.places.redCrater; tp(n.x, n.z); }],
     ['TP: coordinates …', () => { const v = (prompt('x,z') || '').split(/[ ,]+/).map(Number); if (v.length >= 2 && v.every(Number.isFinite)) tp(v[0], v[1]); }],
     ['Go to next sign', () => { const k = nextStation(); if (k) { const p = signPos(k); tp(p[0] - 2, p[1] - 2); } }],
-    ['Skip this station (3 correct)', () => devSend('skipstation')],
-    ['Skip all quizzes → plane', () => devSend('skipall')],
-    ['Go to the plane', () => { const g = GS(); if (g.heli) tp(g.heli.x + 6, g.heli.z); else tp(CRASH.x + 14, CRASH.z + 8); }],
-    ['Go to the car', () => tp(car.st.x + 4, car.st.z)],
+    ['Fix the car (skip repair)', () => devSend('fixcar')],
+    ['Skip this step (quiz / fishing)', () => devSend('skipstation')],
+    ['Skip all → build the plane', () => devSend('skipall')],
+    ['Skip plane building → magic', () => devSend('skipplane')],
+    ['Test game: battery', () => mgTest('battery')], ['Test game: tyre', () => mgTest('tyre')], ['Test game: fuel', () => mgTest('fuel')], ['Test game: spark plugs', () => mgTest('plugs')], ['Test game: engine start', () => mgTest('ignition')],
+    ['Test game: propeller', () => mgTest('prop')], ['Test game: engine pipes', () => mgTest('engine')], ['Test game: wing flap', () => mgTest('wing')], ['Test game: fishing', () => mgTest('fish')],
+    ['Solve the open game', () => mg.solve()],
     ['Board the plane', () => devSend('board')],
     ['Win now', () => devSend('win')],
     ['Lose now', () => devSend('lose')],
@@ -991,7 +1120,7 @@ export function createGame(ctx) {
   const devActivate = () => { try { localStorage.setItem('dev', '1'); } catch (_) { } devB.style.display = 'block'; devP.style.display = 'none'; devSend('on'); toast('Developer mode on', 'Entwicklermodus an', 2500); };
   if (devOn()) { devB.style.display = 'block'; setTimeout(() => devSend('on'), 1500); }
   { let buf = ''; addEventListener('keydown', (e) => { if (e.key && e.key.length === 1) { buf = (buf + e.key.toLowerCase()).slice(-8); if (buf === '/develop') { buf = ''; devActivate(); } } }); }
-  const api = { S, upd, devActivate, stationPos, signPos, hopPoint, nextStation, kiwiS, hopState, info, loadRules, voiceTest, enqueue, Q, dlgTick, lakeGeo, tmgStart, tmgHit, TM, filmStart, filmEnd, triggerSlide, KAR, zones, car, drone, life, toast, A: { drone: () => useItem('drone'), carToggle: () => car.toggle() }, G: GS, setStarted(v) {
+  const api = { mg, parts, stepInfo, onPart, planeSlot, roadGuide, lakeSpot, startFishing, mgTest, S, upd, devActivate, stationPos, signPos, hopPoint, nextStation, kiwiS, hopState, info, loadRules, voiceTest, enqueue, Q, dlgTick, lakeGeo, tmgStart, tmgHit, TM, filmStart, filmEnd, triggerSlide, KAR, zones, car, drone, life, toast, A: { drone: () => useItem('drone'), carToggle: () => car.toggle() }, G: GS, setStarted(v) {
     S.started = v; if (!v) return; loadRules(); refresh(); refresh2(); } };
   return api;
 }

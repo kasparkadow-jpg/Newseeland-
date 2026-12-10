@@ -396,7 +396,26 @@ for (const p of world.pools) {   // Wasserspiegel knapp unter der Terrasse (Rand
   for (let t = 0; t < 6.28; t += .3) { const ex = p.a * 1.3 * Math.cos(t), ez = p.b * 1.3 * Math.sin(t); m = Math.min(m, hAt(p.x + c * ex - s * ez, p.z + s * ex + c * ez)); }
   p.y = Math.round((m - .35) * 10) / 10;
 }
-world.blueLake.y = 672;   // Wasserspiegel knapp ueber dem Kraterboden (Boden 676 m)
+world.blueLake.y = 672;
+// Flugzeug-Standort am Wasserfall: flache Stelle abseits von Bach, Weg und Becken, dazu eine freie Startrichtung
+{
+  const sg = roadsOut[2][roadsOut[2].length - 1];
+  const slopeAround = (x, z, r) => { let mx = 0, mn = 1e9, mxx = -1e9; for (let a = 0; a < 6.28; a += .52) for (const rr of [r * .5, r]) { const h = hAt(x + Math.cos(a) * rr, z + Math.sin(a) * rr); mn = Math.min(mn, h); mxx = Math.max(mxx, h); } return mxx - mn; };
+  const nearRoad = (x, z) => { let d = 1e9; for (const r of roadsOut) for (const q of r) d = Math.min(d, Math.hypot(q[0] - x, q[1] - z)); return d; };
+  const nearCreek = (x, z) => { let d = 1e9; for (const q of creekPts) d = Math.min(d, Math.hypot(q[0] - x, q[1] - z)); return d; };
+  let best = null, bs = 1e9;
+  for (let x = world.falls.pool.x; x < world.falls.pool.x + 260; x += 8) for (let z = world.falls.pool.z - 200; z < world.falls.pool.z + 200; z += 8) {
+    const ds = Math.hypot(x - sg[0], z - sg[1]); if (ds < 50 || ds > 120) continue;
+    if (nearCreek(x, z) < 45 || nearRoad(x, z) < 14) continue;
+    if (Math.hypot(x - BL.x, z - BL.z) < BL.r * 1.1) continue;
+    const sl = slopeAround(x, z, 22); if (sl > 1.4) continue;
+    // Startrichtung: das Gelände darf auf den ersten 260 m kaum ansteigen
+    let bdir = null, bc = 1e9; for (let a = 0; a < 6.28; a += Math.PI / 12) { const dx = Math.cos(a), dz = Math.sin(a), h0 = hAt(x, z); let worst = 0; for (let d = 20; d <= 380; d += 20) worst = Math.max(worst, hAt(x + dx * d, z + dz * d) - h0 - d * .035); if (worst < bc) { bc = worst; bdir = [dx, dz]; } }
+    const score = sl * 6 + ds * .05 + bc * .5; if (score < bs) { bs = score; best = { x: Math.round(x), z: Math.round(z), dx: Math.round(bdir[0] * 1000) / 1000, dz: Math.round(bdir[1] * 1000) / 1000, y: Math.round(hAt(x, z) * 10) / 10, rise: Math.round(bc) }; }
+  }
+  world.plane = best; console.log('Flugzeug-Standort:', JSON.stringify(best));
+}
+   // Wasserspiegel knapp ueber dem Kraterboden (Boden 676 m)
 fs.writeFileSync(OUT + 'world.json', JSON.stringify(world));
 lap('world.json');
 
