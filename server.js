@@ -113,7 +113,12 @@ function quizTick() {
   const q = G.q; if (!q) return; const now = Date.now(), voters = q.voters.filter(i => slots[i] && !G.dead.includes(i));
   if (q.phase === 'ask' && (!voters.length || voters.every(i => i in q.votes) || now - q.t > 30000)) quizResolve();
   else if (q.phase === 'rev' && now - q.t > 3500) {
-    q.i++; if (q.i >= q.ids.length) { G.quiz.done[q.st] = true; G.quiz.by[q.st] = q.okc || 0; G.lastQuiz = { st: q.st, okc: q.okc || 0, at: Date.now() }; G.q = null; carHop(); quizCheckEnd(); }
+    q.i++; if (q.i >= q.ids.length) {
+      const okc = q.okc || 0, pass = okc >= QUIZ_PASS;
+      if (pass) { G.quiz.done[q.st] = true; G.quiz.by[q.st] = okc; carHop(); }
+      else { G.quiz.ok -= okc; G.quiz.asked -= q.ids.length; G.quiz.tries = G.quiz.tries || {}; G.quiz.tries[q.st] = (G.quiz.tries[q.st] || 0) + 1; }   // durchgefallen: Schild neu lesen, Fragen neu beantworten
+      G.lastQuiz = { st: q.st, okc, pass, at: Date.now() }; G.q = null; if (pass) quizCheckEnd();
+    }
     else { q.phase = 'ask'; q.votes = {}; q.t = now; q.ok = null; q.a = null; }
     gcast();
   }
@@ -146,7 +151,7 @@ wss.on('connection', (ws, req) => {
       if (m.cmd === 'launch') { if (G.phase === 'wait' || G.phase === 'intro') { assignRoles(); G.phase = 'play'; G.t0 = now; gcast(); } }
       else if (G.phase === 'play' && (m.cmd === 'skipstation' || m.cmd === 'skipall')) {
         const todo = m.cmd === 'skipall' ? QORDER.filter(k => !G.quiz.done[k]) : QORDER.filter(k => !G.quiz.done[k]).slice(0, 1);
-        G.q = null; for (const k of todo) { G.quiz.done[k] = true; G.quiz.by[k] = 3; G.quiz.ok += 3; G.quiz.asked += 3; G.lastQuiz = { st: k, okc: 3, at: now }; }
+        G.q = null; for (const k of todo) { G.quiz.done[k] = true; G.quiz.by[k] = 3; G.quiz.ok += 3; G.quiz.asked += 3; G.lastQuiz = { st: k, okc: 3, pass: true, at: now }; }
         quizCheckEnd(); gcast();
       }
       else if (m.cmd === 'board' && G.phase === 'play' && G.heli) { if (!G.boarded.includes(slot)) G.boarded.push(slot); G.heli.arrive = Math.min(G.heli.arrive, now); gcast(); }

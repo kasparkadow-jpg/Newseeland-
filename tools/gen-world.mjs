@@ -38,7 +38,7 @@ const TO = { x: 80, z: -1250 };           // Tongariro (Gipfelmassiv)
 const SC = { x: -380, z: -110, r: 430 };  // South Crater (Ebene)
 const CC = { x: 950, z: -430, r: 480 };   // Central Crater (Ebene)
 const EM = { x: 450, z: -235, r: 290 };   // Emerald-Lakes-Terrasse
-const BL = { x: 1180, z: -700, r: 280 };  // Blue-Lake-Krater
+const BL = { x: 700, z: -690, r: 280 };  // Blue-Lake-Krater
 const RIDGE = [[-120, -450], [90, -420], [330, -330]];   // Kamm des Red Crater
 // Emerald Lakes: unregelmäßige, längliche Becken auf einer flachen Sinterterrasse (wie auf den Fotos)
 const POOLS = [{ x: 430, z: -240, a: 62, b: 40, rot: -.5, color: 'emerald', name: 'Emerald Lake' }, { x: 506, z: -176, a: 27, b: 20, rot: .3, color: 'pale', name: 'Emerald Lake' }, { x: 350, z: -186, a: 21, b: 15, rot: -.2, color: 'teal', name: 'Emerald Lake' }];
@@ -91,7 +91,7 @@ function baseHeight(x, z) {
   h -= 190 * Math.pow(1 - sm(0, 150, rcd), 1.5);                    // Krater südlich des Kamms
   // Emerald-Terrasse und Blue-Lake-Krater
   { const d = Math.hypot(x - EM.x, z - EM.z), k = 1 - sm(EM.r * .6, EM.r + 160, d); h = lerp(h, 790 + fbm(x / 90, z / 90, 2) * 3, k * .92); }
-  { const d = Math.hypot(x - BL.x, z - BL.z); h += 55 * Math.exp(-Math.pow((d - BL.r) / 70, 2)); h = lerp(h, 676 + fbm(x / 70, z / 70, 2) * 2, 1 - sm(BL.r * .55, BL.r * .85, d)); }
+  { const d = Math.hypot(x - BL.x, z - BL.z); h += 55 * Math.exp(-Math.pow((d - BL.r) / 70, 2)); h = lerp(h, 652 + fbm(x / 70, z / 70, 2) * 2, 1 - sm(BL.r * .55, BL.r * .85, d)); }
   // Becken der Emerald Lakes
   for (const p of POOLS) {
     const q = poolQ(p, x, z);
@@ -185,10 +185,10 @@ for (let k = 0; k < pathPts.length - 1; k++) {
 lap('Wege');
 
 // ---------- Taranaki Falls: Lavastrom-Rand (Felskante), Bach über die Ebene, Plunge-Pool ----------
-const FDX = 2880, FDZ = -370;   // Wasserfall auf die Zentralebene verschoben (alle Wege <= 500 m)
+const FDX = 3160, FDZ = -950;   // Wasserfall auf die Zentralebene verschoben (alle Wege <= 500 m)
 const FALLS = { x: -1870 + FDX, z: 330 + FDZ, drop: 27 };
-const CREEK = [[1260, -10], [1190, -28], [1125, -40], [1065, -45], [1010, -40], [950, -33], [900, -27], [860, -22]];
-const ROAD = [[1250, -250], [1215, -220], [1170, -190], [1120, -165], [1060, -145], [1010, -135]];
+const CREEK = [[1540, -590], [1470, -608], [1405, -620], [1345, -625], [1290, -620], [1230, -613], [1180, -607], [1130, -615]];
+const ROAD = [[1530, -830], [1495, -800], [1450, -770], [1400, -745], [1340, -725], [1290, -705]];
 const PATH2 = [[-1815, 548], [-1860, 520], [-1893, 478], [-1928, 436], [-1960, 400], [-1985, 372]].map(([x, z]) => [x + FDX, z + FDZ]);
 const frontX = (z) => FALLS.x - 46 * Math.max(0, 1 - Math.pow((z - FALLS.z) / 96, 2)) + (fbm(z / 24 + 5, 2.5, 3) - .0) * 16;
 for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
@@ -251,6 +251,19 @@ for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
   const bank = bed + .35 + Math.max(0, d - 5.2) * .9, k = H[j * N + i];
   if (bank < k) H[j * N + i] = bank; else if (d < 9) H[j * N + i] = k + (bed + .45 - k) * (1 - sm(5.5, 11, d));
 }
+// Zulauf: der Bach mündet in den Blue Lake (Schlucht durch den Kraterrand, Sohle fällt gleichmäßig bis unter den Seespiegel)
+{
+  const INL = [[1130, -615], [1060, -635], [990, -655], [920, -672], [870, -684], [840, -690]], pts = [];
+  for (let i = 0; i < INL.length - 1; i++) { const L2 = Math.hypot(INL[i + 1][0] - INL[i][0], INL[i + 1][1] - INL[i][1]), n = Math.max(2, Math.round(L2 / 5)); for (let k = 0; k < n; k++) { const t = k / n; pts.push([INL[i][0] + (INL[i + 1][0] - INL[i][0]) * t, INL[i][1] + (INL[i + 1][1] - INL[i][1]) * t]); } }
+  pts.push(INL[INL.length - 1]);
+  const b0 = creekPts[creekPts.length - 1][2], b1 = 670.6; pts.forEach((q, k) => { q[2] = b0 + (b1 - b0) * Math.pow(k / (pts.length - 1), .8); });
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const x = (i + .5) * CELL - HALF, z = (j + .5) * CELL - HALF; if (x < 720 || x > 1260 || z < -830 || z > -470) continue;
+    let d = 1e9, bed = 0; for (let k = 0; k < pts.length - 1; k++) { const a = pts[k], b = pts[k + 1], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)), dd = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); if (dd < d) { d = dd; bed = a[2] + (b[2] - a[2]) * t; } }
+    if (d > 120) continue; const bank = bed + .35 + Math.max(0, d - 5.2) * .5, o = j * N + i; if (bank < H[o]) H[o] = bank;
+  }
+  for (let k = 1; k < pts.length; k++) creekPts.push(pts[k]);
+}
 const poolC = PC, PL = L, poolBed = L - 2.6;
 console.log('Wasserfall: Kante', lip.map(v => v.toFixed(0)).join(','), 'Fuß', foot.map(v => v.toFixed(0)).join(','), 'Pool', PC.map(v => v.toFixed(0)).join(','), 'Pegel', L.toFixed(1));
 // Kleiner See Nr. 3: Becken nachträglich sauber einarbeiten (Gelände dort war fast eben -> Wasser wirkte weiß)
@@ -286,10 +299,11 @@ const roadsOut = [];
   };
   const inWaterG = (i, j) => false;
   // Stützpunkte
-  const CRASHP = [-60, -190], EMP = [480, -350], BLP = [930, -600], CARP = [1010, -135];
-  const routes = [[CRASHP, EMP], [EMP, BLP], [BLP, CARP]];   // Reihenfolge: Absturz -> Blue Lake -> Emerald Lakes -> Wasserfall (danach nur noch nach Westen)
-  for (const [A, B] of routes) {
-    const raw = astar(A, B); if (!raw) { console.log('Straße fehlt:', A, B); continue; }
+  const CRASHP = [-60, -190], EMP = [480, -350], BLP = [800, -505], CARP = [1250, -575];
+  const routes = [[CRASHP, EMP], [EMP, BLP], [BLP, [1000, -480], CARP]];
+  for (const rt of routes) {
+    const A = rt[0], B = rt[rt.length - 1]; let raw = []; for (let q = 0; q < rt.length - 1; q++) { const part = astar(rt[q], rt[q + 1]); if (!part) { raw = null; break; } raw = raw.concat(q ? part.slice(1) : part); }
+    if (!raw) { console.log('Straße fehlt:', A, B); continue; }
     // glätten (gleitender Mittelwert) und auf 6 m verdichten
     let pts = raw.map(p => [p[0], p[1]]); for (let it = 0; it < 14; it++) pts = pts.map((p, i) => i === 0 || i === pts.length - 1 ? p : [(pts[i - 1][0] + p[0] * 2 + pts[i + 1][0]) / 4, (pts[i - 1][1] + p[1] * 2 + pts[i + 1][1]) / 4]);
     const dense = []; for (let i = 0; i < pts.length - 1; i++) { const L = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]), n = Math.max(1, Math.round(L / 5)); for (let k = 0; k < n; k++) dense.push([pts[i][0] + (pts[i + 1][0] - pts[i][0]) * k / n, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * k / n]); } dense.push(pts[pts.length - 1]);
@@ -382,7 +396,7 @@ for (const p of world.pools) {   // Wasserspiegel knapp unter der Terrasse (Rand
   for (let t = 0; t < 6.28; t += .3) { const ex = p.a * 1.3 * Math.cos(t), ez = p.b * 1.3 * Math.sin(t); m = Math.min(m, hAt(p.x + c * ex - s * ez, p.z + s * ex + c * ez)); }
   p.y = Math.round((m - .35) * 10) / 10;
 }
-world.blueLake.y = 696;   // Wasserspiegel knapp ueber dem Kraterboden (Boden 676 m)
+world.blueLake.y = 672;   // Wasserspiegel knapp ueber dem Kraterboden (Boden 676 m)
 fs.writeFileSync(OUT + 'world.json', JSON.stringify(world));
 lap('world.json');
 

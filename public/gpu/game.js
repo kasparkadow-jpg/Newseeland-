@@ -728,8 +728,7 @@ export function createGame(ctx) {
     if (S.stepKey !== st.key) { S.stepKey = st.key; S.stepT = 0; return; }
     S.stepT = (S.stepT || 0) + dt; if (S.stepT > 25) { S.stepT = 0; toast('🥝 ' + st.text, '🥝 ' + st.text, 7000); }
   };
-  const progressTxt = (qz) => { const by = qz.by || {}, nm = { em: 'Emerald', bl: 'Blue Lake', wf: 'Falls' }, left = QORDER.filter(k => !(qz.done || {})[k]).length, ok = qz.ok || 0, can = ok + left * 3 >= 6;
-    return QORDER.map(k => `${nm[k]} ${(qz.done || {})[k] ? (by[k] || 0) + '/3' : '–'}`).join(' · ') + (ok >= 6 ? ' · enough, the plane will be fixed!' : !left ? '' : can ? ` · ${6 - ok} more needed, ${left * 3} possible` : ' · 6 can no longer be reached'); };
+  const progressTxt = (qz) => { const by = qz.by || {}, nm = { em: 'Emerald', bl: 'Blue Lake', wf: 'Falls' }; return QORDER.map(k => `${nm[k]} ${(qz.done || {})[k] ? '✔ ' + (by[k] || 0) + '/3' : '–'}`).join(' · ') + ' · 2 of 3 right per place'; };
   const objective = () => {
     const g = GS(), hs = heliState();
     if (g.phase !== 'play') return ['', ''];
@@ -836,7 +835,7 @@ export function createGame(ctx) {
   const chip = (t, extra = '') => `<span style="display:inline-block;margin:2px 4px 2px 0;padding:2px 8px;border-radius:12px;background:#0006;font-size:12px"><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${t.color || '#fff'};margin-right:5px"></i>${t.name}${extra}</span>`;
   const quizTickUI = () => {
     const g = GS(), q = g.q, me = net.id;
-    if (g.lastQuiz && g.lastQuiz.at !== S.lq) { if (S.lq != null) { const qz = g.quiz || {}, left = QORDER.filter(k => !(qz.done || {})[k]).length, can = (qz.ok || 0) + left * 3 >= 6; toast(`${(QST[g.lastQuiz.st] || {}).title || 'Station'}: ${g.lastQuiz.okc} of 3 correct. Total ${qz.ok || 0} of 6 needed.${left ? (can ? '' : ' Six can no longer be reached …') : ''}`, '', 7000); } S.lq = g.lastQuiz.at; }
+    if (g.lastQuiz && g.lastQuiz.at !== S.lq) { if (S.lq != null) { const lq = g.lastQuiz, t = (QST[lq.st] || {}).title || 'Station'; toast(lq.pass ? `${t}: ${lq.okc} of 3 correct – passed! ✔` : `${t}: only ${lq.okc} of 3 correct. You need 2. Read the sign again and try once more!`, '', 7000); } S.lq = g.lastQuiz.at; }
     if (!q || !S.started || S.cine || S.sign || S.dead || !(q.voters || []).includes(me) || !QB[q.ids[q.i]]) { quizV.style.display = 'none'; quizKey = ''; return; }
     const Q = QB[q.ids[q.i]], my = q.votes ? q.votes[me] : undefined, nv = Object.keys(q.votes || {}).length, key = [q.st, q.i, q.phase, my, nv].join('|');
     if (key === quizKey) { const tl = quizV.querySelector('.tl'); if (tl && q.phase === 'ask') tl.textContent = Math.max(0, 30 - Math.floor((gnow() - q.t) / 1000)) + ' s'; return; }

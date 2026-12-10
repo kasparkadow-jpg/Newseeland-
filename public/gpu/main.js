@@ -207,7 +207,7 @@ async function boot() {
   $('hint').textContent = touch ? 'Links ziehen: gehen · rechts ziehen: umsehen' : 'WASD gehen · Shift rennen · Maus: umsehen (zum Fangen klicken)';
 
   // ---------- Orte ----------
-  const PLACES = [['Emerald Lakes', 430, -240, 170], ['Red Crater', 170, -225, 240], ['Central Crater', 950, -430, 480], ['Blue Lake', 1180, -700, 300], ['Taranaki Falls', 964, -35, 160], ['South Crater', -380, -110, 420], ['Mount Ngāuruhoe', -100, 1500, 1100], ['Mangatepopo Valley', -2500, 800, 800], ['Ketetahi', 2300, -1550, 600], ['Mount Tongariro', 80, -1250, 900], ['Mount Ruapehu', -1300, 3500, 1700]];
+  const PLACES = [['Emerald Lakes', 430, -240, 170], ['Red Crater', 170, -225, 240], ['Central Crater', 950, -430, 480], ['Blue Lake', 700, -690, 300], ['Taranaki Falls', 1245, -600, 160], ['South Crater', -380, -110, 420], ['Mount Ngāuruhoe', -100, 1500, 1100], ['Mangatepopo Valley', -2500, 800, 800], ['Ketetahi', 2300, -1550, 600], ['Mount Tongariro', 80, -1250, 900], ['Mount Ruapehu', -1300, 3500, 1700]];
   let lastPlace = '', placeT = 0;
 
   // ---------- Warmlaufen ----------
