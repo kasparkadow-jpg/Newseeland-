@@ -29,83 +29,83 @@ const params = new URLSearchParams(location.search);
 const TEST = params.has('test') || params.get('loop') === '0';
 const diag = $('diag');
 const say = window.__say = (t) => { diag.style.display = 'block'; diag.textContent += (typeof t === 'string' ? t : (t && (t.stack || t.message)) || String(t)) + '\n'; console.log(t); };
-addEventListener('error', e => { if (!e.filename && !e.lineno) { console.warn('Script error (ohne Details)', e.message); return; } say('Fehler: ' + e.message + ' (' + (e.filename || '').split('/').pop() + ':' + e.lineno + ')'); });
-addEventListener('unhandledrejection', e => say('Fehler: ' + (e.reason && (e.reason.stack || e.reason.message) || (e.reason && e.reason.type ? 'Ereignis ' + e.reason.type + ' bei ' + ((e.reason.target && (e.reason.target.src || e.reason.target.tagName)) || '?') : e.reason))));
+addEventListener('error', e => { if (!e.filename && !e.lineno) { console.warn('Script error (ohne Details)', e.message); return; } say('Error: ' + e.message + ' (' + (e.filename || '').split('/').pop() + ':' + e.lineno + ')'); });
+addEventListener('unhandledrejection', e => say('Error: ' + (e.reason && (e.reason.stack || e.reason.message) || (e.reason && e.reason.type ? 'Event ' + e.reason.type + ' at ' + ((e.reason.target && (e.reason.target.src || e.reason.target.tagName)) || '?') : e.reason))));
 const touch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
 const prog = { t: performance.now(), txt: 'Start', done: false };
-const dev = () => (navigator.userAgent.match(/(iPad|iPhone|Android|Windows|Mac OS X|Linux)[^;)]*/) || ['Gerät'])[0];
-const showLoadErr = (msg) => { const e = $('loaderr'); if (!e || prog.done) return; e.style.display = 'block'; e.querySelector('p').textContent = msg + ' (' + dev() + ', zuletzt: ' + prog.txt + ')'; };
+const dev = () => (navigator.userAgent.match(/(iPad|iPhone|Android|Windows|Mac OS X|Linux)[^;)]*/) || ['Device'])[0];
+const showLoadErr = (msg) => { const e = $('loaderr'); if (!e || prog.done) return; e.style.display = 'block'; e.querySelector('p').textContent = msg + ' (' + dev() + ', last step: ' + prog.txt + ')'; };
 const setBar = (f, txt) => { prog.t = performance.now(); if (txt) prog.txt = txt; const b = document.querySelector('#bar i'); if (b) b.style.width = Math.round(f * 100) + '%'; if (txt) $('status').textContent = txt; };
 const unlockSpeech = () => { try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.getVoices(); speechSynthesis.speak(u); speechSynthesis.resume(); } catch (_) { } };
 addEventListener('pointerdown', unlockSpeech, { once: true }); addEventListener('touchend', unlockSpeech, { once: true }); addEventListener('keydown', unlockSpeech, { once: true });
-const describe = (e) => { try { if (e && e.message) return e.message; if (typeof Event !== 'undefined' && e instanceof Event) { const t = e.target || {}; return 'Ereignis ' + e.type + ' bei ' + (t.src || t.href || t.tagName || '?'); } return String(e); } catch (_) { return 'unbekannt'; } };
+const describe = (e) => { try { if (e && e.message) return e.message; if (typeof Event !== 'undefined' && e instanceof Event) { const t = e.target || {}; return 'Event ' + e.type + ' at ' + (t.src || t.href || t.tagName || '?'); } return String(e); } catch (_) { return 'unbekannt'; } };
 const pause = () => new Promise(r => setTimeout(r, 20));
-setInterval(() => { if (!prog.done && performance.now() - prog.t > 25000) showLoadErr('Das Laden hängt'); }, 3000);
+setInterval(() => { if (!prog.done && performance.now() - prog.t > 25000) showLoadErr('Loading is stuck'); }, 3000);
 addEventListener('DOMContentLoaded', () => { const r = $('relo'), l = $('lite'); if (r) r.onclick = () => location.reload(); if (l) l.onclick = () => { try { localStorage.setItem('lite', '1'); } catch (_) { } const u = new URL(location.href); u.searchParams.set('q', '0'); location.href = u.toString(); }; });
 
 const TIERS = [
-  { name: 'Schnell', pr: .7, steps: 10, grow: 1.9, oct: 3, dens: .3, far: .55, bloom: false, rays: 0 },
-  { name: 'Mittel', pr: 1.0, steps: 16, grow: 1.5, oct: 4, dens: .6, far: .8, bloom: true, rays: 10 },
-  { name: 'Hoch', pr: Math.min(devicePixelRatio || 1, 1.75), steps: 24, grow: 1.3, oct: 5, dens: 1, far: 1, bloom: true, rays: 18 },
+  { name: 'Fast', pr: .7, steps: 10, grow: 1.9, oct: 3, dens: .3, far: .55, bloom: false, rays: 0 },
+  { name: 'Medium', pr: 1.0, steps: 16, grow: 1.5, oct: 4, dens: .6, far: .8, bloom: true, rays: 10 },
+  { name: 'High', pr: Math.min(devicePixelRatio || 1, 1.75), steps: 24, grow: 1.3, oct: 5, dens: 1, far: 1, bloom: true, rays: 18 },
 ];
 
-fetch('/version', { cache: 'no-store' }).then(r => r.json()).then(j => { const e = $('ver'); if (e) e.textContent = 'Version ' + j.v + ' · Server seit ' + j.since; }).catch(() => { });
+fetch('/version', { cache: 'no-store' }).then(r => r.json()).then(j => { const e = $('ver'); if (e) e.textContent = 'Version ' + j.v + ' · server up since ' + j.since; }).catch(() => { });
 async function boot() {
-  setBar(.03, 'WebGPU wird gestartet …');
+  setBar(.03, 'Starting WebGPU …');
   if (!navigator.gpu) throw new Error('NO_WEBGPU');
   const renderer = new THREE.WebGPURenderer({ antialias: false, powerPreference: 'high-performance', reversedDepthBuffer: true });
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = +(params.get('exp') || 1.0);
   document.body.prepend(renderer.domElement);
-  try { await Promise.race([renderer.init(), new Promise((_, rj) => setTimeout(() => rj(new Error('INIT_TIMEOUT')), 25000))]); } catch (e) { if (e && e.message === 'INIT_TIMEOUT') { showLoadErr('Die Grafik startet nicht'); throw e; } throw new Error('NO_WEBGPU'); }   // kein Adapter -> klassische Version
+  try { await Promise.race([renderer.init(), new Promise((_, rj) => setTimeout(() => rj(new Error('INIT_TIMEOUT')), 25000))]); } catch (e) { if (e && e.message === 'INIT_TIMEOUT') { showLoadErr('The graphics do not start'); throw e; } throw new Error('NO_WEBGPU'); }   // kein Adapter -> klassische Version
   if (!renderer.backend.isWebGPUBackend) throw new Error('NO_WEBGPU');
   // Sicherung: meldet die GPU Fehler (z. B. Shader), den Rückfall deutlich anbieten
   const showFallback = () => {
     if ($('fallback') || TEST) return; const d = document.createElement('div'); d.id = 'fallback';
     d.style.cssText = 'position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);z-index:20;background:#000d;padding:20px 24px;border-radius:14px;text-align:center;max-width:80vw';
-    d.innerHTML = 'Die neue Grafik läuft auf diesem Gerät nicht richtig.<br><a href="/classic.html" style="color:#f0a860;font-weight:650;font-size:18px;display:inline-block;margin-top:10px">Klassische Version starten</a>'; document.body.appendChild(d);
+    d.innerHTML = 'The new graphics do not run properly on this device.<br><a href="/classic.html" style="color:#f0a860;font-weight:650;font-size:18px;display:inline-block;margin-top:10px">Start classic version</a>'; document.body.appendChild(d);
   };
-  try { renderer.backend.device.lost.then(info => { say('GPU-Gerät verloren: ' + info.reason + ' – ' + String(info.message).slice(0, 300)); showFallback(); }); } catch (_) { }
-  try { renderer.backend.device.addEventListener('uncapturederror', e => { say('GPU-Fehler: ' + String((e.error && e.error.message) || e).slice(0, 400)); showFallback(); }); } catch (_) { }
+  try { renderer.backend.device.lost.then(info => { say('GPU device lost: ' + info.reason + ' – ' + String(info.message).slice(0, 300)); showFallback(); }); } catch (_) { }
+  try { renderer.backend.device.addEventListener('uncapturederror', e => { say('GPU error: ' + String((e.error && e.error.message) || e).slice(0, 400)); showFallback(); }); } catch (_) { }
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, .3, 40000);
   camera.rotation.order = 'YXZ';
 
-  setBar(.08, 'Gelände wird geladen …');
+  setBar(.08, 'Loading terrain …');
   const data = await loadWorld(f => setBar(.08 + f * .4));
-  setBar(.46, 'Gestein wird geformt …'); await new Promise(r => setTimeout(r, 0));
+  setBar(.46, 'Shaping rocks …'); await new Promise(r => setTimeout(r, 0));
   { let t; try { t = await new THREE.TextureLoader().loadAsync('/models/aerial_rocks_01_diff.jpg'); } catch (e) { say('Felstextur fehlt: ' + describe(e)); t = new THREE.DataTexture(new Uint8Array([130, 105, 92, 255]), 1, 1); t.needsUpdate = true; } t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; data.cliffTex = t; }
   data.gravel = makeGravelTextures(touch ? 512 : 1024);
-  setBar(.5, 'Himmel und Licht …');
+  setBar(.5, 'Sky and light …');
   updateSun(+(params.get('sunel') || 9), +(params.get('sunaz') || -62));
   let QL = params.has('q') ? +params.get('q') : ((() => { try { return localStorage.getItem('lite') === '1'; } catch (_) { return false; } })() ? 0 : touch ? 1 : 2), qLocked = params.has('q');
   const T0 = TIERS[QL];
   terrainQ.shadowSteps = T0.steps; terrainQ.shadowGrow = T0.grow; floraQ.density = T0.dens; floraQ.far = T0.far; setSkyQuality(QL);
-  await pause(); setBar(.52, 'Himmel wird gemalt …');
+  await pause(); setBar(.52, 'Painting the sky …');
   const sky = makeSky(scene, T0.oct);
-  await pause(); setBar(.54, 'Berge werden aufgebaut …');
+  await pause(); setBar(.54, 'Building mountains …');
   const terrain = createTerrain(scene, data);
-  await pause(); setBar(.57, 'Wasser und Wasserfall …');
+  await pause(); setBar(.57, 'Water and waterfall …');
   createWater(scene, data.info, data.heightTex);
   createFalls(scene, data.info, data.heightTex);
   createScanned(scene, data.info, T0.dens > .5 ? 1 : .5).then(r => console.log('Scans', JSON.stringify(r))).catch(e => console.warn('Scans fehlgeschlagen', e));
   const fishUpdate = params.has("nofish") ? (() => { }) : createFish(scene, data.info);
   createScenery(scene, data.info);
   console.log('Wald', JSON.stringify(createForest(scene, data.info)));
-  await pause(); setBar(.6, 'Wald und Pflanzen …');
+  await pause(); setBar(.6, 'Forest and plants …');
   const flora = new Flora(scene);
   // Lichter für normale Materialien (Schilder, Figuren)
   const sunLight = new THREE.DirectionalLight(0xffffff, 3.2); scene.add(sunLight, sunLight.target);
   scene.add(new THREE.HemisphereLight(0x8f88c8, 0x6b4a3a, 1.1));
   const syncSun = () => { sunLight.color.copy(sun.col); };
   syncSun();
-  setBar(.6, 'Wege und Schilder …');
+  setBar(.6, 'Roads and signs …');
   createProps(scene, data.info);
   createSteam(scene, data.info);
   const birds = createBirds(scene, data.info);
   createDust(scene, touch ? 220 : 420);
 
-  await pause(); setBar(.7, 'Spieler und Geräusche …');
+  await pause(); setBar(.7, 'Players and sounds …');
   const player = new Player(renderer.domElement);
   const SPAWN = spawnRow();   // vor dem Flugzeugwrack
   player.spawn(SPAWN.x, SPAWN.z, SPAWN.yaw);
@@ -118,8 +118,8 @@ async function boot() {
   net.onRoster = () => {
     renderLobby();
     if (net.full) $('roster').textContent = 'Server voll (5/5) – Einzelspieler';
-    else if (!net.ws || net.ws.readyState !== 1) $('roster').textContent = location.protocol === 'file:' ? '' : 'Verbinde …';
-    else $('roster').innerHTML = net.roster.map(p => `<span style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:${p.color}"></span> ${p.name.replace(/[<>&]/g, '')}${p.id === net.id ? ' (du)' : ''}`).join('<br>');
+    else if (!net.ws || net.ws.readyState !== 1) $('roster').textContent = location.protocol === 'file:' ? '' : 'Connecting …';
+    else $('roster').innerHTML = net.roster.map(p => `<span style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:${p.color}"></span> ${p.name.replace(/[<>&]/g, '')}${p.id === net.id ? ' (you)' : ''}`).join('<br>');
     if (net.id >= 0 && !spawnDone && !params.has('at')) { spawnDone = true; player.x += Math.cos(SPAWN.yaw) * net.id * 2.2; player.z += -Math.sin(SPAWN.yaw) * net.id * 2.2; }
   };
 
@@ -197,11 +197,11 @@ async function boot() {
     terrainQ.shadowSteps = T.steps; terrainQ.shadowGrow = T.grow; floraQ.density = T.dens; floraQ.far = T.far; setSkyQuality(l);
     renderer.setPixelRatio(T.pr); renderer.setSize(innerWidth, innerHeight);
     terrain.rebuild(); sky.rebuild(T.oct); flora.clear(); buildPost(T.bloom, T.rays);
-    $('qual').textContent = 'Qualität: ' + T.name + fpsTxt;
+    $('qual').textContent = 'Quality: ' + T.name + fpsTxt;
   };
   let fpsTxt = '';
   renderer.setPixelRatio(T0.pr); renderer.setSize(innerWidth, innerHeight); buildPost(T0.bloom, T0.rays);
-  $('qual').textContent = 'Qualität: ' + T0.name;
+  $('qual').textContent = 'Quality: ' + T0.name;
   $('qual').addEventListener('click', e => { e.stopPropagation(); qLocked = true; applyTier((QL + 2) % 3); });
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
   $('hint').textContent = touch ? 'Links ziehen: gehen · rechts ziehen: umsehen' : 'WASD gehen · Shift rennen · Maus: umsehen (zum Fangen klicken)';
@@ -211,7 +211,7 @@ async function boot() {
   let lastPlace = '', placeT = 0;
 
   // ---------- Warmlaufen ----------
-  setBar(.72, 'Pflanzen werden gepflanzt …');
+  setBar(.72, 'Planting …');
   terrain.update(camera.position);
   for (let k = 0; k < 40; k++) { camera.position.set(player.x, player.y, player.z); flora.update(camera.position, 24); if (k % 8 === 0) { await new Promise(r => setTimeout(r, 0)); setBar(.72 + k / 40 * .2); } }
   setBar(1); prog.done = true; { const le = $('loaderr'); if (le) le.style.display = 'none'; } $('status').textContent = ''; loaded = true; renderLobby();
@@ -238,7 +238,7 @@ async function boot() {
     if ($('place').style.opacity === '1' && now - placeT > 4500) $('place').style.opacity = 0;
     if (offscreenRT) { renderer.setRenderTarget(offscreenRT); post.render(); renderer.setRenderTarget(null); } else post.render();
     // FPS / Auto-Qualität
-    fc++; if (now - ft > 2500) { const fps = fc * 1000 / (now - ft); fc = 0; ft = now; fpsTxt = ' · ' + Math.round(fps) + ' fps'; $('qual').textContent = 'Qualität: ' + TIERS[QL].name + fpsTxt; window.__fps = fps; if (started && !qLocked && fps < 24 && QL > 0) applyTier(QL - 1); }
+    fc++; if (now - ft > 2500) { const fps = fc * 1000 / (now - ft); fc = 0; ft = now; fpsTxt = ' · ' + Math.round(fps) + ' fps'; $('qual').textContent = 'Quality: ' + TIERS[QL].name + fpsTxt; window.__fps = fps; if (started && !qLocked && fps < 24 && QL > 0) applyTier(QL - 1); }
     if (!TEST || params.get('loop') !== '0') requestAnimationFrame(frame);
   }
 
@@ -261,17 +261,17 @@ async function boot() {
   renderLobby = () => {
     const box = $('lobby'); if (!box || started || !loaded) return; box.style.display = 'block';
     const ros = net.roster || [], gp = net.G && net.G.phase, running = gp && gp !== 'wait', on = online();
-    $('slots').innerHTML = [0, 1, 2, 3, 4].filter(i => i < 4 || ros.some(q => q.id === 4)).map(i => { const p = ros.find(q => q.id === i); return p ? `<div class="card${p.ready ? ' on' : ''}"><i style="background:${p.color}"></i><b>${esc(p.name)}${p.id === net.id ? ' (du)' : ''}</b><span>${p.ready ? 'bereit' : 'macht sich fertig'}</span></div>` : '<div class="card empty"><i style="background:#555"></i><b>frei</b><span>wartet auf Spieler</span></div>'; }).join('');
+    $('slots').innerHTML = [0, 1, 2, 3, 4].filter(i => i < 4 || ros.some(q => q.id === 4)).map(i => { const p = ros.find(q => q.id === i); return p ? `<div class="card${p.ready ? ' on' : ''}"><i style="background:${p.color}"></i><b>${esc(p.name)}${p.id === net.id ? ' (you)' : ''}</b><span>${p.ready ? 'ready' : 'getting ready'}</span></div>` : '<div class="card empty"><i style="background:#555"></i><b>free</b><span>waiting for a player</span></div>'; }).join('');
     { const me = ros.find(q => q.id === net.id); $('roles').style.display = on && !running ? 'grid' : 'none'; $('roles').innerHTML = '<h4>Wähle deine Rolle (oder lass sie dir zuteilen). Nur du kannst deine Spezialaufgabe erledigen.</h4>' + ROLE_UI.map(r => { const t = ros.find(q => q.role === r.id), mine = t && t.id === net.id; return `<div class="rl${mine ? ' me' : ''}${t && !mine ? ' taken' : ''}${r.opt ? ' opt' : ''}" data-r="${r.id}"><b>${r.ic} ${r.de}${r.opt ? ' (optional)' : ''}</b><span>${r.desc}</span>${t ? `<em>${mine ? 'du' : esc(t.name)}</em>` : ''}</div>`; }).join(''); }
     const nReady = ros.filter(p => p.ready).length, all = ros.length > 0 && nReady === ros.length;
-    $('go').textContent = !on ? 'Allein spielen' : running ? 'Mitspielen' : lob.ready ? 'Doch noch nicht' : 'Bereit'; $('go').classList.toggle('rdy', lob.ready && !running);
+    $('go').textContent = !on ? 'Play alone' : running ? 'Join' : lob.ready ? 'Not ready yet' : 'Bereit'; $('go').classList.toggle('rdy', lob.ready && !running);
     $('launch').style.display = on && !running && all && lob.ready ? 'inline-block' : 'none';
-    $('lobbyhint').textContent = !on ? (net.full ? 'Der Server ist voll, du spielst allein.' : 'Keine Verbindung zum Server.') : running ? 'Die Runde läuft schon, du steigst direkt ein.' : all ? 'Alle sind bereit. Jeder von euch kann die Runde starten, dann geht es bei allen gleichzeitig los.' : `${nReady} von ${ros.length} bereit. Wartet, bis alle drin sind.`;
+    $('lobbyhint').textContent = !on ? (net.full ? 'The server is full, you play alone.' : 'No connection to the server.') : running ? 'The round is already running, you join right away.' : all ? 'Everyone is ready. Anyone can start the round, then it begins for all at once.' : `${nReady} of ${ros.length} ready. Wait until everyone is in.`;
   };
   $('roles').addEventListener('click', (e) => { const d = e.target.closest('.rl'); if (!d || !online()) return; const id = d.dataset.r, t = (net.roster || []).find(q => q.role === id); if (t && t.id !== net.id) return; net.send({ t: 'role', r: t ? null : id }); });
   $('go').addEventListener('click', () => {
     unlockSpeech();
-    if (!online()) { if (net.full || net.retry > 2 || location.protocol === 'file:') return begin(); $('lobbyhint').textContent = 'Verbinde mit dem Server … gleich nochmal tippen.'; return; }
+    if (!online()) { if (net.full || net.retry > 2 || location.protocol === 'file:') return begin(); $('lobbyhint').textContent = 'Connecting to the server … tap again in a moment.'; return; }
     if (net.G && net.G.phase !== 'wait' && net.G.phase) return begin();
     lob.ready = !lob.ready; if (lob.ready) { net.setName(nameIn.value.trim().slice(0, 16)); if (!lob.snd) { lob.snd = true; sound.start(); } } net.send({ t: 'ready', v: lob.ready }); renderLobby();
   });
@@ -303,5 +303,5 @@ async function boot() {
 
 boot().catch(e => {
   if (String(e && e.message) === 'NO_WEBGPU') { if (!TEST) location.replace('/classic.html'); else say('Kein WebGPU'); return; }
-  const where = prog.txt; say(describe(e)); window.__ready = 'error'; setBar(0, 'Fehler beim Start'); $('status').textContent = 'Fehler: ' + describe(e); prog.txt = where; showLoadErr('Fehler: ' + describe(e));
+  const where = prog.txt; say(describe(e)); window.__ready = 'error'; setBar(0, 'Error at start'); $('status').textContent = 'Error: ' + describe(e); prog.txt = where; showLoadErr('Error: ' + describe(e));
 });

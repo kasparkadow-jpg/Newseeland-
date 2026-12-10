@@ -607,7 +607,7 @@ export function createGame(ctx) {
       const h = planeAt(t); if (heli.visible) { heli.position.set(h.x, h.y, h.z); heli.rotation.set(h.pitch, RY, 0, 'YXZ'); rotors[0].rotation.z = t > 13 ? t * 70 : 0; }
       for (const o of sparks) { o.a += dt * (1 + o.v) * (t < 10 ? 1.5 : 3); o.h += dt * o.v * 2; if (o.h > 9) o.h = 0; const on = t < 16; o.sp.visible = on; o.sp.position.set(CRASH.x + Math.cos(o.a) * o.r, gy + 1 + o.h, CRASH.z + Math.sin(o.a) * o.r); o.sp.scale.setScalar(.8 + o.v * .9 + k); }
       const kx = CRASH.x + 11, kz = CRASH.z + 6; kiwiS.x = kx; kiwiS.z = kz; kiwiS.init = true; kiwiG.rotation.y = Math.atan2(-(CRASH.x - kx), -(CRASH.z - kz));
-      kiwiG.position.set(kx, heightAt(kx, kz) + Math.abs(Math.sin(t * (t > 17 ? 9 : 5))) * (t < 10 ? .5 : .3), kz); kiwiG.visible = true;
+      kiwiG.position.set(kx, heightAt(kx, kz) + Math.abs(Math.sin(t * (t > 17 ? 9 : 5))) * (t < 10 ? .5 : .3), kz); kiwiG.visible = true; kiwiFx(dt, t, t < 18);
     },
     end() { sparkG.visible = false; kiwiG.visible = false; },
     lines: [[.8, 'kiwi', 'Stand back, my friends! Kiwi magic!', '', 'rep0'], [7.5, 'kiwi', 'Wreck, wreck, be a plane again!', '', 'rep1'], [18, 'kiwi', 'Your plane is fixed. Fly safe, and kia ora!', '', 'rep2']]
@@ -733,6 +733,8 @@ export function createGame(ctx) {
   const playQ = () => dlgTick();
   const inHut = () => { const dx = player.x - HUT.x, dz = player.z - HUT.z, c = Math.cos(HUT.yaw), s = Math.sin(HUT.yaw), lx = dx * c - dz * s, lz = dx * s + dz * c; return Math.abs(lx) < 4.8 && Math.abs(lz) < 3.8; };
   const partsFound = () => ['antenna', 'mic', 'accu'].filter(id => has(id) || GS().used.includes(id)).length;
+  const progressTxt = (qz) => { const by = qz.by || {}, nm = { em: 'Emerald', bl: 'Blue Lake', wf: 'Falls' }, left = QORDER.filter(k => !(qz.done || {})[k]).length, ok = qz.ok || 0, can = ok + left * 3 >= 6;
+    return QORDER.map(k => `${nm[k]} ${(qz.done || {})[k] ? (by[k] || 0) + '/3' : '–'}`).join(' · ') + (ok >= 6 ? ' · enough, the plane will be fixed!' : !left ? '' : can ? ` · ${6 - ok} more needed, ${left * 3} possible` : ' · 6 can no longer be reached'); };
   const objective = () => {
     const g = GS(), hs = heliState();
     if (g.phase !== 'play') return ['', ''];
@@ -756,12 +758,14 @@ export function createGame(ctx) {
     g.position.set(x, gy, z); g.rotation.y = Math.atan2(CRASH.x - x, CRASH.z - z); scene.add(g); infoPosts[k] = g; } catch (e) { } }
   { const st = document.createElement('style'); st.textContent = '#infov{position:fixed;inset:0;z-index:14;display:none;align-items:center;justify-content:center;background:#000a;padding:12px}#infob{width:min(94vw,720px);max-height:92vh;overflow:auto;border-radius:18px;padding:18px 22px 16px;background:linear-gradient(#8a5a32,#6d4524);border:6px solid #3d2410;box-shadow:0 10px 40px #000c;color:#fff4e0;font-family:system-ui}#infob h1{margin:0 0 10px;text-align:center;font-size:clamp(20px,4.6vw,30px);letter-spacing:.06em;color:#ffe2a8}#infob p.en{margin:0 0 12px;font-size:clamp(15px,2.8vw,20px);line-height:1.5;font-weight:600}#infob p.de{margin:0;font-size:clamp(12px,2.1vw,15px);line-height:1.45;opacity:.75}#infob .row{display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap}#infob .bt{padding:12px 24px;border-radius:999px;background:#f0a860;color:#2a1408;font-size:16px;font-weight:650;cursor:pointer}#infob .bt.g{background:#3d2410;color:#fff4e0;border:2px solid #ffe2a866}#infob .bt.off{opacity:.45;pointer-events:none}'; document.head.appendChild(st); }
   const infoV = el('div', 'infov');
-  const closeInfo = () => { if (!S.info) return; S.info = null; infoV.style.display = 'none'; if (!S.cine && !S.sign) player.freeze = false; };
+  const closeInfo = () => { clearInterval(S.infoIv); if (!S.info) return; S.info = null; infoV.style.display = 'none'; if (!S.cine && !S.sign) player.freeze = false; };
   const openInfo = (k) => {
     const T = QST[k]; if (!T || S.info || S.sign) return; S.info = k; player.freeze = true; const g = GS(), busy = !!g.q, ok = passed(k) || nextStation() !== k;
-    infoV.innerHTML = `<div id="infob"><h1>${T.title}</h1><p class="en">${T.en}</p><div class="row">${ok ? (passed(k) ? '<div class="bt off">✔ Questions answered</div>' : '<div class="bt off">Follow the kiwi first</div>') : `<div class="bt${busy ? ' off' : ''}" id="infoq">${busy ? 'A quiz is running …' : 'Continue: the kiwi asks 3 questions'}</div>`}<div class="bt g" id="infox">Close</div></div></div>`;
+    infoV.innerHTML = `<div id="infob"><h1>${T.title}</h1><p class="en">${T.en}</p><div id="infotm" style="margin:6px 0 10px"></div><div class="row">${ok ? (passed(k) ? '<div class="bt off">✔ Questions answered</div>' : '<div class="bt off">Follow the kiwi first</div>') : `<div class="bt${busy ? ' off' : ''}" id="infoq">${busy ? 'A quiz is running …' : 'Continue: the kiwi asks 3 questions'}</div>`}<div class="bt g" id="infox">Close</div></div></div>`;
     infoV.style.display = 'flex';
     infoV.querySelector('#infox').onclick = closeInfo;
+    const updTm = () => { const e = infoV.querySelector('#infotm'); if (!e || k !== S.info) return; const sp = signPos(k), tl = teamList(sp[0], sp[1]).filter(t => !t.dead); const far = tl.filter(t => t.d > 140); e.innerHTML = '<span style="font-size:12px;opacity:.75">Team at this sign: </span>' + tl.map(t => chip(t, t.d <= 140 ? ' ✓' : ` · ${t.d > 9000 ? 'not seen yet' : Math.round(t.d) + ' m away'}`)).join('') + (far.length && !passed(k) && nextStation() === k ? '<div style="font-size:12px;color:#ffd070;margin-top:3px">Players further than 140 m cannot vote. Wait for them if you want everyone to join.</div>' : ''); };
+    updTm(); clearInterval(S.infoIv); S.infoIv = setInterval(updTm, 800);
     const qb = infoV.querySelector('#infoq'); if (qb) qb.onclick = () => { if (GS().q) return; send({ a: 'quizstart', st: k, x: player.x, z: player.z }); closeInfo(); };
   };
   const signNear = () => { for (const k of ['bl', 'em', 'wf']) { const p = signPos(k); if (near(p[0], p[1], 4.8)) return k; } return null; };
@@ -774,7 +778,18 @@ export function createGame(ctx) {
     for (const x of [-.15, .15]) kiwiG.add(mesh(new THREE.CylinderGeometry(.04, .04, .35, 6), lg, x, .18, .05));
     const old = [...kiwiG.children]; kiwiG.scale.setScalar(2.2); kiwiG.visible = false; scene.add(kiwiG);
     try { new GLTFLoader().load('/models/kiwi.glb', (gl) => { const m = gl.scene; m.traverse(o => { if (o.isMesh) { o.material = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: .9, metalness: 0 }); o.frustumCulled = false; } }); m.position.y = .34; for (const o of old) kiwiG.remove(o); kiwiG.add(m); }, undefined, () => { }); } catch (_) { } }
-  const kiwiS = { x: 0, z: 0, init: false };
+  const kiwiS = { x: 0, z: 0, y: 0, init: false };
+  // Fluegel (Flügelschlag) und Glitzerschweif: der Kiwi fliegt mit Zauberkraft
+  const wings = [];
+  { const wm = M(0x7a5634, { emissive: 0x241608, roughness: .9, side: THREE.DoubleSide });
+    for (const sd of [-1, 1]) { const pv = new THREE.Group(); pv.position.set(sd * .2, .55, .02); const w = mesh(new THREE.SphereGeometry(.5, 12, 6), wm, sd * .5, 0, 0); w.scale.set(1, .07, .55); pv.add(w); const tip = mesh(new THREE.SphereGeometry(.3, 10, 5), M(0xe8d8a0, { emissive: 0x3a3320, side: THREE.DoubleSide }), sd * .95, -.02, .08); tip.scale.set(1, .06, .5); pv.add(tip); pv.userData.sd = sd; kiwiG.add(pv); wings.push(pv); } }
+  const trail = []; for (let i = 0; i < 26; i++) { const sp = new THREE.Sprite(new THREE.SpriteNodeMaterial({ map: haloTex, color: 0xffe9a0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, fog: false })); sp.visible = false; scene.add(sp); trail.push({ sp, life: 0, vy: 0 }); }
+  let trailT = 0, trailI = 0;
+  const kiwiFx = (dt, tn, flying) => {
+    for (const w of wings) { const f = flying ? Math.sin(tn * 13) * .75 : Math.sin(tn * 2) * .08; w.rotation.z = -w.userData.sd * f - w.userData.sd * (flying ? .15 : 0); }
+    trailT -= dt; if (flying && kiwiG.visible && trailT <= 0) { trailT = .045; const o = trail[trailI = (trailI + 1) % trail.length]; const a = kiwiG.rotation.y; o.sp.position.set(kiwiG.position.x + Math.sin(a) * 1.2 + (Math.random() - .5) * .8, kiwiG.position.y + .5 + (Math.random() - .5) * .6, kiwiG.position.z + Math.cos(a) * 1.2 + (Math.random() - .5) * .8); o.life = 1; o.vy = -.3 - Math.random() * .6; o.sp.visible = true; }
+    for (const o of trail) { if (o.life <= 0) { o.sp.visible = false; continue; } o.life -= dt * 1.1; o.sp.position.y += o.vy * dt; o.sp.material.opacity = Math.max(0, o.life) * .85; o.sp.scale.setScalar(.35 + o.life * .6); }
+  };
   const hopV = el('div', 'hopv'); hopV.style.cssText = 'position:fixed;inset:0;z-index:17;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;font:700 20px system-ui;text-align:center;padding:20px;opacity:0;pointer-events:none;transition:opacity .6s';
   const hopState = { for: null, t: 0 };
   const hopCheck = (k) => {
@@ -791,7 +806,7 @@ export function createGame(ctx) {
   const kiwiTick = (dt) => {
     if (S.cine && S.cine.name === 'repair') return;
     const k = GS().phase === 'play' && !GS().heli ? nextStation() : null;
-    if (!k) { kiwiG.visible = false; return; }
+    if (!k) { kiwiG.visible = false; kiwiFx(dt, 0, false); return; }
     hopCheck(k);
     const p = signPos(k); let tx = p[0] - 2.6, tz = p[1] + 1.4;
     const pd = Math.hypot(tx - player.x, tz - player.z);
@@ -801,11 +816,16 @@ export function createGame(ctx) {
     const dx = tx - kiwiS.x, dz = tz - kiwiS.z, d = Math.hypot(dx, dz), st = Math.min(d, (d > 40 ? 40 : 16) * dt);
     if (d > .3) { kiwiS.x += dx / d * st; kiwiS.z += dz / d * st; kiwiG.rotation.y = Math.atan2(-dx, -dz); }
     else kiwiG.rotation.y = Math.atan2(-(player.x - kiwiS.x), -(player.z - kiwiS.z));
-    const tn = performance.now() / 1000, fly = 3.2 + Math.sin(tn * 2.3) * .5;   // der Kiwi fliegt vor dem Team her
-    kiwiG.position.set(kiwiS.x, Math.max(heightAt(kiwiS.x, kiwiS.z), heightAt(player.x, player.z)) + fly, kiwiS.z); kiwiG.rotation.x = d > .5 ? -.35 : -.1; kiwiG.rotation.z = Math.sin(tn * 2.3) * .12; kiwiG.visible = true;
+    const tn = performance.now() / 1000, fly = 3.4 + Math.sin(tn * 2.3) * .45;   // der Kiwi fliegt vor dem Team her
+    const ux = d > .01 ? dx / d : 0, uz = d > .01 ? dz / d : 0, gAt = (x, z) => Math.max(heightAt(x, z), waterAt(x, z) || -1e9);
+    // Flughoehe: Gelaende hier, vor ihm und beim Spieler, dazu weicher Anstieg (kein Ruckeln an Haengen, ueber Seen auf Wasserhoehe)
+    const gnd0 = Math.max(gAt(kiwiS.x, kiwiS.z), gAt(kiwiS.x + ux * 6, kiwiS.z + uz * 6), gAt(kiwiS.x + ux * 14, kiwiS.z + uz * 14) - 2, gAt(player.x, player.z) - 1);
+    const ty = gnd0 + fly; if (!kiwiS.y || !kiwiS.init) kiwiS.y = ty; kiwiS.y += (ty - kiwiS.y) * Math.min(1, (ty > kiwiS.y ? 5 : 2.5) * dt);
+    kiwiG.position.set(kiwiS.x, kiwiS.y, kiwiS.z); kiwiG.rotation.x = d > .5 ? -.3 - Math.max(-.3, Math.min(.3, (ty - kiwiS.y) * .12)) : -.1; kiwiG.rotation.z = Math.sin(tn * 2.3) * .12; kiwiG.visible = true;
+    kiwiFx(dt, tn, true);
   };
   { const st = document.createElement('style'); st.textContent = '#kiwiv{position:fixed;inset:0;z-index:14;display:none;align-items:center;justify-content:center;background:#000a;padding:12px}#kiwib{width:min(92vw,560px);border-radius:18px;padding:20px 24px;background:linear-gradient(#8a5a32,#6d4524);border:6px solid #3d2410;color:#fff4e0;font-family:system-ui;text-align:center;box-shadow:0 10px 40px #000c}#kiwib .em{font-size:64px;line-height:1}#kiwib p{margin:10px 0 0;font-size:clamp(16px,3vw,20px);line-height:1.45;font-weight:600}#kiwib small{display:block;font-weight:400;opacity:.75;font-size:.78em;margin-top:4px}#kiwib .bt{display:inline-block;margin-top:16px;padding:12px 28px;border-radius:999px;background:#f0a860;color:#2a1408;font-size:17px;font-weight:650;cursor:pointer}'; document.head.appendChild(st); }
-  const kiwiV = el('div', 'kiwiv'); const KIWI_EN = "Kia ora! I am the kiwi, a flightless bird from here in New Zealand. Follow me! I will lead you to three famous places. Read the signs and answer my questions, and I will fix your plane.", KIWI_DE = "Kia ora! Ich bin der Kiwi, ein flugunfähiger Vogel von hier aus Neuseeland. Folgt mir! Ich führe euch zu drei berühmten Orten. Lest die Schilder und beantwortet meine Fragen, dann repariere ich euer Flugzeug.";
+  const kiwiV = el('div', 'kiwiv'); const KIWI_EN = "Kia ora! I am the kiwi, a flightless bird from here in New Zealand, but today I fly with a little magic. Follow me! I will lead you to three famous places. Read the signs and answer my questions, and I will fix your plane.", KIWI_DE = "Kia ora! Ich bin der Kiwi, ein flugunfähiger Vogel von hier aus Neuseeland. Folgt mir! Ich führe euch zu drei berühmten Orten. Lest die Schilder und beantwortet meine Fragen, dann repariere ich euer Flugzeug.";
   const showKiwiIntro = () => {
     if (S.msgSeen.has('kiwiintro')) return; S.msgSeen.add('kiwiintro'); S.kiwiIntro = true; player.freeze = true;
     kiwiV.innerHTML = `<div id="kiwib"><div class="em">🥝</div><p>${KIWI_EN}</p><div class="bt" id="kiwigo">Follow the kiwi!</div></div>`; kiwiV.style.display = 'flex';
@@ -816,17 +836,21 @@ export function createGame(ctx) {
   const QB = {}; let QST = {}; try { fetch('/quiz.json').then(r => r.json()).then(j => { for (const q of j.questions) QB[q.id] = q; QST = j.stations; }).catch(() => { }); } catch (_) { }
   { const st = document.createElement('style'); st.textContent = '#quizv{position:fixed;left:50%;transform:translateX(-50%);bottom:max(14px,env(safe-area-inset-bottom));z-index:9;width:min(94vw,620px);display:none;padding:12px 16px 12px;border-radius:16px;background:#0a0d14ee;border:1px solid #7ad87a88;color:#fff;font-family:system-ui;box-shadow:0 8px 30px #000a}#quizv .fa{font-size:13px;opacity:.8;margin-bottom:4px}#quizv .qq{font-size:clamp(16px,3.2vw,21px);font-weight:650;margin-bottom:2px}#quizv .qd{font-size:12px;opacity:.65;margin-bottom:8px}#quizv .ob{display:block;width:100%;text-align:left;margin:5px 0 0;padding:10px 12px;border-radius:10px;background:#1c2330;border:1px solid #ffffff33;color:#fff;font-size:15px;cursor:pointer}#quizv .ob small{opacity:.6;margin-left:6px}#quizv .ob.me{border-color:#f0a860;background:#3a2412}#quizv .ob.good{border-color:#4ade80;background:#14391f}#quizv .ob.bad{border-color:#ff6a50;background:#3a1612}#quizv .st{font-size:12px;opacity:.7;margin-top:8px;display:flex;justify-content:space-between}'; document.head.appendChild(st); }
   const quizV = el('div', 'quizv'); let quizKey = '';
+  const teamList = (sx, sz) => (net.roster || []).map(r => { const o = r.id === net.id ? { x: player.x, z: player.z, seen: true } : net.others.get(r.id); const d = o && o.seen ? Math.hypot(o.x - sx, o.z - sz) : 9999; return { id: r.id, name: r.name, color: r.color, d, dead: GS().dead.includes(r.id), me: r.id === net.id }; });
+  const chip = (t, extra = '') => `<span style="display:inline-block;margin:2px 4px 2px 0;padding:2px 8px;border-radius:12px;background:#0006;font-size:12px"><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${t.color || '#fff'};margin-right:5px"></i>${t.name}${extra}</span>`;
   const quizTickUI = () => {
     const g = GS(), q = g.q, me = net.id;
-    if (g.lastQuiz && g.lastQuiz.at !== S.lq) { if (S.lq != null) toast(g.lastQuiz.pass ? `Station passed (${g.lastQuiz.okc} of 3)! The plane part is unlocked.` : `Only ${g.lastQuiz.okc} of 3 correct. Read the sign again and try again.`, g.lastQuiz.pass ? 'Station geschafft! Das Flugzeugteil ist freigeschaltet.' : 'Zu wenige richtig. Lest das Schild nochmal und versucht es erneut.', 6000); S.lq = g.lastQuiz.at; }
+    if (g.lastQuiz && g.lastQuiz.at !== S.lq) { if (S.lq != null) { const qz = g.quiz || {}, left = QORDER.filter(k => !(qz.done || {})[k]).length, can = (qz.ok || 0) + left * 3 >= 6; toast(`${(QST[g.lastQuiz.st] || {}).title || 'Station'}: ${g.lastQuiz.okc} of 3 correct. Total ${qz.ok || 0} of 6 needed.${left ? (can ? '' : ' Six can no longer be reached …') : ''}`, '', 7000); } S.lq = g.lastQuiz.at; }
     if (!q || !S.started || S.cine || S.sign || S.dead || !(q.voters || []).includes(me) || !QB[q.ids[q.i]]) { quizV.style.display = 'none'; quizKey = ''; return; }
     const Q = QB[q.ids[q.i]], my = q.votes ? q.votes[me] : undefined, nv = Object.keys(q.votes || {}).length, key = [q.st, q.i, q.phase, my, nv].join('|');
     if (key === quizKey) { const tl = quizV.querySelector('.tl'); if (tl && q.phase === 'ask') tl.textContent = Math.max(0, 30 - Math.floor((gnow() - q.t) / 1000)) + ' s'; return; }
     if (!quizKey.startsWith([q.st, q.i].join('|') + '|')) { try { speakAs('kiwi', Q.en, null, 'qz' + Q.id); } catch (_) { } }
     quizKey = key; quizV.style.display = 'block';
+    const sp = signPos(q.st), tl = teamList(sp[0], sp[1]), L = 'ABCD';
+    const who = tl.filter(t => !t.dead).map(t => { const vt = (q.voters || []).includes(t.id); if (!vt) return chip(t, ' · too far away, not voting'); const c = q.votes ? q.votes[t.id] : undefined; return chip(t, c == null ? ' …' : q.phase === 'rev' ? ' · ' + L[c] : ' ✓'); }).join('');
     const opts = Q.o.map((o, i) => `<button class="ob${q.phase === 'rev' ? (i === q.a ? ' good' : my === i ? ' bad' : '') : my === i ? ' me' : ''}" data-c="${i}">${o.en}</button>`).join('');
-    const stat = q.phase === 'rev' ? `<b style="color:${q.ok ? '#7ff0a8' : '#ff8a70'}">${q.ok ? 'Correct! · Richtig!' : 'Not correct · Leider falsch'}</b>` : (my == null ? 'Tap your answer · Antwort antippen' : 'Waiting for the team … · Warte auf das Team …');
-    quizV.innerHTML = `<div class="fa">🥝 ${(QST[q.st] || {}).title || ''} · Question ${q.i + 1} of ${q.ids.length}</div><div class="qq">${Q.en}</div>${opts}<div class="st"><span>${stat}</span><span>${nv}/${(q.voters || []).length} voted · total ${g.quiz ? g.quiz.ok : 0}/6 needed · <span class="tl"></span></span></div>`;
+    const stat = q.phase === 'rev' ? `<b style="color:${q.ok ? '#7ff0a8' : '#ff8a70'}">${q.ok ? 'Correct!' : 'Not correct'}</b>` : (my == null ? 'Tap your answer' : 'Waiting for the team …');
+    quizV.innerHTML = `<div class="fa">🥝 ${(QST[q.st] || {}).title || ''} · Question ${q.i + 1} of ${q.ids.length}</div><div class="qq">${Q.en}</div>${opts}<div class="st"><span>${stat}</span><span>${nv}/${(q.voters || []).length} voted · total ${g.quiz ? g.quiz.ok : 0}/6 needed · <span class="tl"></span></span></div><div style="margin-top:6px">${who}</div>`;
   };
   quizV.addEventListener('click', (e) => { const b = e.target.closest('.ob'); const q = GS().q; if (!b || !q || q.phase !== 'ask' || (q.votes || {})[net.id] != null) return; send({ a: 'quizvote', c: +b.dataset.c }); });
   // ---------- Grosses Regelschild nach dem Absturz (nach 40 s ueberspringbar) ----------
@@ -970,7 +994,7 @@ export function createGame(ctx) {
     quizTickUI();
     if (GS().phase === 'play' && !S.sign && !S.msgSeen.has('sign') && !S.dead) { S.msgSeen.add('sign'); showSign(); }
     kiwiTick(dt);
-    hudT -= dt; if (hudT <= 0) { hudT = .2; const g = GS(), ob = objective(), qz = g.quiz || {}, hs = heliState(); clock.innerHTML = `<span style="font-size:22px">🥝 ${qz.ok || 0} / 6</span><small>${g.ending ? 'THE KIWI REPAIRS THE PLANE …' : g.heli ? (hs && hs.landed ? 'PLANE READY' : 'FIXING THE PLANE …') : 'CORRECT ANSWERS · 6 OF 9 NEEDED'}</small><div style="font:600 13px system-ui;margin-top:3px;text-shadow:0 2px 6px #000;white-space:nowrap">${ob[0]}</div>`; clock.style.color = '#fff'; drawMini(); updateCtx(); refresh2(); }
+    hudT -= dt; if (hudT <= 0) { hudT = .2; const g = GS(), ob = objective(), qz = g.quiz || {}, hs = heliState(); clock.innerHTML = `<span style="font-size:22px">🥝 ${qz.ok || 0} / 6</span><small>${g.ending ? 'THE KIWI REPAIRS THE PLANE …' : progressTxt(qz)}</small><div style="font:600 13px system-ui;margin-top:3px;text-shadow:0 2px 6px #000;white-space:nowrap">${ob[0]}</div>`; clock.style.color = '#fff'; drawMini(); updateCtx(); refresh2(); }
   };
   const upd = (dt, now) => { safe('upd', () => upd0(dt, now)); safe('hud', () => hud(dt)); };
   const refresh2 = () => { const sh = S.started ? '' : 'none'; clock.style.display = mini.style.display = sh; hpbar.style.display = invbtn.style.display = 'none'; };

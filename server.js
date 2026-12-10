@@ -81,7 +81,7 @@ const GAME_MS = 15 * 60 * 1000, CALL_LAST_MS = 13 * 60 * 1000, HELI_MS = 20 * 10
 let G;
 const QZ = {}, QST = { bl: [], em: [], wf: [] }; try { for (const q of JSON.parse(fs.readFileSync(path.join(ROOT, 'quiz.json'), 'utf8')).questions) { QZ[q.id] = q; QST[q.st] && QST[q.st].push(q.id); } } catch (e) { console.log('quiz.json fehlt', e.message); }
 const QORDER = ['em', 'bl', 'wf'], QUIZ_NEED = 6, PAD = { x: -1812, z: 560 }, QUIZ_PASS = 2, PART_ST = { mic: 'bl', antenna: 'em', accu: 'wf' };   // Station bestanden = mindestens 2 von 3 richtig (insgesamt also mind. 6 von 9)
-const newGame = () => { G = { quiz: { ok: 0, asked: 0, done: {} }, q: null, phase: 'wait', t0: 0, inv: [], used: [], drops: {}, carOn: true, heli: null, boarded: [], dead: [], endAt: 0, res: null, roles: {} }; };
+const newGame = () => { G = { quiz: { ok: 0, asked: 0, done: {}, by: {} }, q: null, phase: 'wait', t0: 0, inv: [], used: [], drops: {}, carOn: true, heli: null, boarded: [], dead: [], endAt: 0, res: null, roles: {} }; };
 function assignRoles() {   // Wunsch aus der Lobby bleibt, freie Kernrollen werden auf die Anwesenden verteilt, Späher nur gewählt oder als Füller
   const pl = slots.map((q, i) => q ? i : -1).filter(i => i >= 0), r = {};
   for (const i of pl) r[i] = slots[i].role ? [slots[i].role] : [];
@@ -113,7 +113,7 @@ function quizTick() {
   const q = G.q; if (!q) return; const now = Date.now(), voters = q.voters.filter(i => slots[i] && !G.dead.includes(i));
   if (q.phase === 'ask' && (!voters.length || voters.every(i => i in q.votes) || now - q.t > 30000)) quizResolve();
   else if (q.phase === 'rev' && now - q.t > 3500) {
-    q.i++; if (q.i >= q.ids.length) { G.quiz.done[q.st] = true; G.lastQuiz = { st: q.st, okc: q.okc || 0, at: Date.now() }; G.q = null; carHop(); quizCheckEnd(); }
+    q.i++; if (q.i >= q.ids.length) { G.quiz.done[q.st] = true; G.quiz.by[q.st] = q.okc || 0; G.lastQuiz = { st: q.st, okc: q.okc || 0, at: Date.now() }; G.q = null; carHop(); quizCheckEnd(); }
     else { q.phase = 'ask'; q.votes = {}; q.t = now; q.ok = null; q.a = null; }
     gcast();
   }
@@ -146,7 +146,7 @@ wss.on('connection', (ws, req) => {
       if (m.cmd === 'launch') { if (G.phase === 'wait' || G.phase === 'intro') { assignRoles(); G.phase = 'play'; G.t0 = now; gcast(); } }
       else if (G.phase === 'play' && (m.cmd === 'skipstation' || m.cmd === 'skipall')) {
         const todo = m.cmd === 'skipall' ? QORDER.filter(k => !G.quiz.done[k]) : QORDER.filter(k => !G.quiz.done[k]).slice(0, 1);
-        G.q = null; for (const k of todo) { G.quiz.done[k] = true; G.quiz.ok += 3; G.quiz.asked += 3; G.lastQuiz = { st: k, okc: 3, at: now }; }
+        G.q = null; for (const k of todo) { G.quiz.done[k] = true; G.quiz.by[k] = 3; G.quiz.ok += 3; G.quiz.asked += 3; G.lastQuiz = { st: k, okc: 3, at: now }; }
         quizCheckEnd(); gcast();
       }
       else if (m.cmd === 'board' && G.phase === 'play' && G.heli) { if (!G.boarded.includes(slot)) G.boarded.push(slot); G.heli.arrive = Math.min(G.heli.arrive, now); gcast(); }
