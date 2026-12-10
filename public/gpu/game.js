@@ -495,8 +495,8 @@ export function createGame(ctx) {
   const goal = () => {   // {x,z,id,label,de} oder null
     const g = GS(); if (!S.started || S.dead || S.inHeli || g.phase !== 'play') return null;
     if (g.heli) { const hs = heliState(); return { x: g.heli.x, z: g.heli.z, label: hs && hs.landed ? 'Plane: board now' : 'The plane', de: hs && hs.landed ? 'Flugzeug: einsteigen' : 'Das Flugzeug' }; }
-    const k = nextStation(); if (!k) return null; const p = signPos(k);
-    return { x: p[0], z: p[1], id: 'sign', label: 'Follow the kiwi: ' + ((QST[k] || {}).title || ''), de: 'Folgt dem Kiwi' };
+    const st = stepInfo(); if (!st || st.x === undefined) return null;
+    return { x: st.x, z: st.z, id: st.car ? 'car' : 'sign', label: st.short, de: st.short };
   };
   const navTick = () => {
     const gl = S.cine || player.mode === 'ghost' ? null : goal(); S.goalId = gl && gl.id; if (!gl) { navEl.style.display = 'none'; return; }
@@ -709,6 +709,25 @@ export function createGame(ctx) {
   const playQ = () => dlgTick();
   const inHut = () => { const dx = player.x - HUT.x, dz = player.z - HUT.z, c = Math.cos(HUT.yaw), s = Math.sin(HUT.yaw), lx = dx * c - dz * s, lz = dx * s + dz * c; return Math.abs(lx) < 4.8 && Math.abs(lz) < 3.8; };
   const partsFound = () => ['antenna', 'mic', 'accu'].filter(id => has(id) || GS().used.includes(id)).length;
+  // ---------- Schrittfuehrung: immer genau ein klarer Auftrag ----------
+  const CAR0 = { x: -95, z: -160 }, STEP_TOTAL = 8;
+  const seatInfo = () => { const g = GS(), n = Math.max(1, (net.roster ? net.roster.length : 1) - (g.dead || []).length); return [Math.min(n, car.occupied()), n]; };
+  const stepInfo = () => {
+    const g = GS(), k = nextStation(); if (!k) return null;
+    const nm = (QST[k] || {}).title || 'the next sight', sp = signPos(k), dS = Math.hypot(player.x - sp[0], player.z - sp[1]);
+    const [seated, need] = seatInfo(), carD = Math.hypot(net.car.x - player.x, net.car.z - player.z), atStart = Math.hypot(net.car.x - CAR0.x, net.car.z - CAR0.z) < 40 && k === 'em';
+    const base = k === 'em' ? 1 : k === 'bl' ? 4 : 6, r = (m) => Math.round(m / 10) * 10;
+    if (dS < 120) return { n: base + 1, key: 'quiz' + k, text: g.q ? 'Answer the questions together – the majority decides' : 'Walk to the sign, read it and answer the 3 questions', short: 'Sign: ' + nm, x: sp[0], z: sp[1] };
+    if (atStart && seated < need) return { n: 1, key: 'find', car: 1, text: seated ? `Everybody must sit in the car – ${seated} of ${need} seated` : 'Find the car and get in – everybody must sit inside', short: 'The car', x: net.car.x, z: net.car.z };
+    if (car.meSeat < 0 && carD > 8) return { n: base + (k === 'em' ? 1 : 0), key: 'tocar' + k, car: 1, text: `Go back to the car and get in (${seated} of ${need} seated)`, short: 'The car', x: net.car.x, z: net.car.z };
+    if (seated < need) return { n: base + (k === 'em' ? 1 : 0), key: 'wait' + k, car: 1, text: `Wait until everybody sits in the car – ${seated} of ${need}`, short: 'The car', x: net.car.x, z: net.car.z };
+    return { n: base + (k === 'em' ? 1 : 0), key: 'drive' + k, text: `Drive to ${nm} · ${r(dS)} m – the kiwi shows the way`, short: nm, x: sp[0], z: sp[1] };
+  };
+  const stepIdle = (dt) => {   // nach 25 s ohne Fortschritt erinnert der Kiwi
+    const st = stepInfo(), g = GS(); if (!st || g.phase !== 'play' || S.cine || S.sign || S.info || S.kiwiIntro || S.dead) { S.stepT = 0; return; }
+    if (S.stepKey !== st.key) { S.stepKey = st.key; S.stepT = 0; return; }
+    S.stepT = (S.stepT || 0) + dt; if (S.stepT > 25) { S.stepT = 0; toast('🥝 ' + st.text, '🥝 ' + st.text, 7000); }
+  };
   const progressTxt = (qz) => { const by = qz.by || {}, nm = { em: 'Emerald', bl: 'Blue Lake', wf: 'Falls' }, left = QORDER.filter(k => !(qz.done || {})[k]).length, ok = qz.ok || 0, can = ok + left * 3 >= 6;
     return QORDER.map(k => `${nm[k]} ${(qz.done || {})[k] ? (by[k] || 0) + '/3' : '–'}`).join(' · ') + (ok >= 6 ? ' · enough, the plane will be fixed!' : !left ? '' : can ? ` · ${6 - ok} more needed, ${left * 3} possible` : ' · 6 can no longer be reached'); };
   const objective = () => {
@@ -716,7 +735,7 @@ export function createGame(ctx) {
     if (g.phase !== 'play') return ['', ''];
     if (g.ending) return ['The kiwi is repairing your plane …', ''];
     if (g.heli) return hs && hs.landed ? ['The plane is fixed! Board now', 'Das Flugzeug ist repariert! Jetzt einsteigen'] : ['The kiwi is fixing your plane …', 'Der Kiwi repariert euer Flugzeug …'];
-    const k = nextStation(); if (k) { const sp = signPos(k), dm = Math.round(Math.hypot(player.x - sp[0], player.z - sp[1]) / 10) * 10; return [`Follow the kiwi to the ${(QST[k] || {}).title || 'next sight'} · ${dm} m`, `Folgt dem Kiwi · ${dm} m`]; }
+    const st = stepInfo(); if (st) return [`Step ${st.n} of ${STEP_TOTAL}: ${st.text}`, ''];
     return ['The kiwi is checking your answers …', 'Der Kiwi prüft eure Antworten …'];
   };
   // ---------- Info-Schilder an den Sehenswuerdigkeiten: lesen, dann Fragen beantworten, dann gibt es das Flugzeugteil ----------
@@ -769,6 +788,7 @@ export function createGame(ctx) {
   const hopV = el('div', 'hopv'); hopV.style.cssText = 'position:fixed;inset:0;z-index:17;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;font:700 20px system-ui;text-align:center;padding:20px;opacity:0;pointer-events:none;transition:opacity .6s';
   const hopState = { for: null, t: 0 };
   const hopCheck = (k) => {
+    if (!S.devHop) { hopState.t = 0; return; }
     const g = GS(); if (!k || g.phase !== 'play' || g.heli || g.q || S.sign || S.kiwiIntro || S.info || S.cine || !S.msgSeen.has('kiwiintro')) { hopState.t = 0; return; }
     if (hopState.for === k) return; const p = signPos(k);
     if (Math.hypot(player.x - p[0], player.z - p[1]) <= 480) { hopState.for = k; return; }
@@ -784,7 +804,7 @@ export function createGame(ctx) {
     const k = GS().phase === 'play' && !GS().heli ? nextStation() : null;
     if (!k) { kiwiG.visible = false; kiwiFx(dt, 0, false); return; }
     hopCheck(k);
-    const p = signPos(k); let tx = p[0] - 2.6, tz = p[1] + 1.4;
+    const stp = stepInfo(), p = stp && stp.car ? [CAR0.x + 2.6, CAR0.z - 1.4] : signPos(k); let tx = p[0] - 2.6, tz = p[1] + 1.4;
     const pd = Math.hypot(tx - player.x, tz - player.z);
     if (!S.msgSeen.has('kiwiintro')) { tx = player.x + 5; tz = player.z + 4; kiwiS.init = kiwiS.init || false; }   // am Anfang wartet der Kiwi schon beim Aussteigen
     else if (pd > 14) { tx = player.x + (tx - player.x) / pd * 12; tz = player.z + (tz - player.z) / pd * 12; }   // der Kiwi laeuft immer ein Stueck vor dem Spieler her
@@ -801,12 +821,12 @@ export function createGame(ctx) {
     kiwiFx(dt, tn, true);
   };
   { const st = document.createElement('style'); st.textContent = '#kiwiv{position:fixed;inset:0;z-index:14;display:none;align-items:center;justify-content:center;background:#000a;padding:12px}#kiwib{width:min(92vw,560px);border-radius:18px;padding:20px 24px;background:linear-gradient(#8a5a32,#6d4524);border:6px solid #3d2410;color:#fff4e0;font-family:system-ui;text-align:center;box-shadow:0 10px 40px #000c}#kiwib .em{font-size:64px;line-height:1}#kiwib p{margin:10px 0 0;font-size:clamp(16px,3vw,20px);line-height:1.45;font-weight:600}#kiwib small{display:block;font-weight:400;opacity:.75;font-size:.78em;margin-top:4px}#kiwib .bt{display:inline-block;margin-top:16px;padding:12px 28px;border-radius:999px;background:#f0a860;color:#2a1408;font-size:17px;font-weight:650;cursor:pointer}'; document.head.appendChild(st); }
-  const kiwiV = el('div', 'kiwiv'); const KIWI_EN = "Kia ora! I am the kiwi, a flightless bird from here in New Zealand, but today I fly with a little magic. Follow me! I will lead you to three famous places. Read the signs and answer my questions, and I will fix your plane.", KIWI_DE = "Kia ora! Ich bin der Kiwi, ein flugunfähiger Vogel von hier aus Neuseeland. Folgt mir! Ich führe euch zu drei berühmten Orten. Lest die Schilder und beantwortet meine Fragen, dann repariere ich euer Flugzeug.";
+  const kiwiV = el('div', 'kiwiv'); const KIWI_EN = "Kia ora! I am the kiwi, a flightless bird from here in New Zealand, but today I fly with a little magic. Our plane is wrecked, but I can fix it with kiwi magic if you collect three plane parts. First we need a car. Follow me! Everybody must get in together.", KIWI_DE = "Kia ora! Ich bin der Kiwi, ein flugunfähiger Vogel von hier aus Neuseeland. Folgt mir! Ich führe euch zu drei berühmten Orten. Lest die Schilder und beantwortet meine Fragen, dann repariere ich euer Flugzeug.";
   const showKiwiIntro = () => {
     if (S.msgSeen.has('kiwiintro')) return; S.msgSeen.add('kiwiintro'); S.kiwiIntro = true; player.freeze = true;
     kiwiV.innerHTML = `<div id="kiwib"><div class="em">🥝</div><p>${KIWI_EN}</p><div class="bt" id="kiwigo">Follow the kiwi!</div></div>`; kiwiV.style.display = 'flex';
     try { speakAs('kiwi', KIWI_EN, null, 'kiwiintro'); } catch (_) { }
-    kiwiV.querySelector('#kiwigo').onclick = () => { kiwiV.style.display = 'none'; S.kiwiIntro = false; if (!S.cine && !S.sign && !S.info) player.freeze = false; toast('A car is parked at the hut. Walk up to it and tap Get in. The car only drives when everybody sits inside.', 'Am Haus steht ein Auto. Geh hin und tippe auf Einsteigen. Es fährt nur, wenn alle drinsitzen.', 9000); };
+    kiwiV.querySelector('#kiwigo').onclick = () => { kiwiV.style.display = 'none'; S.kiwiIntro = false; if (!S.cine && !S.sign && !S.info) player.freeze = false; toast('Follow the kiwi to the car. The car only drives when everybody sits inside.', 'Am Haus steht ein Auto. Geh hin und tippe auf Einsteigen. Es fährt nur, wenn alle drinsitzen.', 9000); };
   };
   // ---------- Kiwi-Quiz an den Stationen: das Team stimmt gemeinsam ab, 6 richtige Antworten brauchen alle zum Entkommen ----------
   const QB = {}; let QST = {}; try { fetch('/quiz.json').then(r => r.json()).then(j => { for (const q of j.questions) QB[q.id] = q; QST = j.stations; }).catch(() => { }); } catch (_) { }
@@ -934,7 +954,7 @@ export function createGame(ctx) {
     respawnTick(dt);
     quizTickUI();
     if (GS().phase === 'play' && !S.sign && !S.msgSeen.has('sign') && !S.dead) { S.msgSeen.add('sign'); showSign(); }
-    kiwiTick(dt);
+    kiwiTick(dt); stepIdle(dt);
     hudT -= dt; if (hudT <= 0) { hudT = .2; const g = GS(), ob = objective(), qz = g.quiz || {}, hs = heliState(); clock.innerHTML = `<span style="font-size:22px">🥝 ${qz.ok || 0} / 6</span><small>${g.ending ? 'THE KIWI REPAIRS THE PLANE …' : progressTxt(qz)}</small><div style="font:600 13px system-ui;margin-top:3px;text-shadow:0 2px 6px #000;white-space:nowrap">${ob[0]}</div>`; clock.style.color = '#fff'; drawMini(); updateCtx(); refresh2(); }
   };
   const upd = (dt, now) => { safe('upd', () => upd0(dt, now)); safe('hud', () => hud(dt)); };
