@@ -121,21 +121,21 @@ export function createMinigames({ blip = () => { } } = {}) {
       return { tick(dt) { t += dt; const c = .5 + Math.sin(t * .9) * .27 + Math.sin(t * 2.1) * .08, z0 = Math.max(0, Math.min(1 - W, c - W / 2)); zone.style.left = z0 * 100 + '%'; zone.style.width = W * 100 + '%'; knob.style.left = x * 100 + '%'; if (x >= z0 && x <= z0 + W) { p += dt / 3.2; if (Math.random() < .1) tone(500 + p * 400, .05, 'sine', .03); } else p = Math.max(0, p - dt * .35); bar.style.width = Math.min(100, p * 100) + '%'; if (p >= 1) { ctl.say('✔ The flap is fixed!'); ctl.win(); } }, solve() { p = 1; ctl.win(); } };
     },
     fish(box, ctl) {
-      box.innerHTML = `<svg viewBox="0 0 320 170" width="100%" style="display:block;border-radius:12px;background:linear-gradient(#9fd3ff 0 38%,#1c6fa8 38%,#0a3a63)"><path id="rod" d="M20 150 Q60 70 120 36" stroke="#6b3f1d" stroke-width="5" fill="none" stroke-linecap="round"/><path id="line" d="M120 36 L215 110" stroke="#fff" stroke-width="1.5" fill="none"/><g id="prt" transform="translate(215,150)"><circle r="18" fill="#7cf0ff" opacity=".35"/><circle r="9" fill="#d8fbff"/><text y="5" font-size="13" text-anchor="middle">⚙️</text></g><path d="M0 64 Q40 58 80 64 T160 64 T240 64 T320 64" stroke="#ffffff88" stroke-width="2" fill="none"/></svg><div style="display:flex;gap:10px;align-items:center;margin-top:8px"><div style="flex:1"><div class="bar" style="height:20px"><div class="zone" style="left:35%;width:37%"></div><div class="mark" id="ft" style="left:0"></div></div><small style="opacity:.75">line tension: keep the white marker in the green zone</small></div></div><div class="bar"><i id="fp"></i></div><div class="btn" data-hold style="min-width:210px;font-size:21px">🎣 HOLD to reel</div>`;
-      let T = 0, P = 0, hold = false, tug = 0, nextTug = 1.5 + Math.random() * 1.5, snapCd = 0;
+      box.innerHTML = `<svg viewBox="0 0 320 170" width="100%" style="display:block;border-radius:12px;background:linear-gradient(#9fd3ff 0 38%,#1c6fa8 38%,#0a3a63)"><path id="rod" d="M20 150 Q60 70 120 36" stroke="#6b3f1d" stroke-width="5" fill="none" stroke-linecap="round"/><path id="line" d="M120 36 L215 110" stroke="#fff" stroke-width="1.5" fill="none"/><g id="prt" transform="translate(215,150)"><circle r="18" fill="#7cf0ff" opacity=".35"/><circle r="9" fill="#d8fbff"/><text y="5" font-size="13" text-anchor="middle">⚙️</text></g><path d="M0 64 Q40 58 80 64 T160 64 T240 64 T320 64" stroke="#ffffff88" stroke-width="2" fill="none"/></svg><div style="display:flex;gap:10px;align-items:center;margin-top:8px"><div style="flex:1"><div class="bar" style="height:20px"><div class="zone" style="left:20%;width:65%"></div><div class="mark" id="ft" style="left:0"></div></div><small style="opacity:.75">line tension: keep the white marker in the green zone</small></div></div><div class="bar"><i id="fp"></i></div><div class="btn" data-hold style="min-width:210px;font-size:21px">🎣 HOLD to reel</div>`;
+      let T = 0, P = 0, hold = false, tug = 0, nextTug = 4 + Math.random() * 2, snapCd = 0;
       const btn = box.querySelector('[data-hold]'), mk = box.querySelector('#ft'), bar = box.querySelector('#fp'), prt = box.querySelector('#prt'), line = box.querySelector('#line'), rod = box.querySelector('#rod');
       ctl.say('Hold REEL to pull the part up. Keep the tension in the green zone. When the part TUGS, let go!');
       const down = (e) => { e.preventDefault(); hold = true; btn.classList.add('on'); }, up = () => { hold = false; btn.classList.remove('on'); };
       btn.addEventListener('pointerdown', down); addEventListener('pointerup', up); btn.addEventListener('pointercancel', up);
       return {
         tick(dt) {
-          nextTug -= dt; if (nextTug <= 0 && tug <= 0) { tug = .8; nextTug = 2 + Math.random() * 1.6; ctl.say('💥 TUG! Let go for a moment!'); tone(150, .3, 'square', .06); }
+          nextTug -= dt; if (nextTug <= 0 && tug <= 0) { tug = .7; nextTug = 5 + Math.random() * 3; ctl.say('💥 TUG! Let go for a moment!'); tone(150, .3, 'square', .06); }
           if (tug > 0) tug -= dt;
-          T += (hold ? .8 : -.95) * dt + (tug > 0 ? 1.0 * dt : 0); T = Math.max(0, T);
+          T += (hold ? .45 : -.7) * dt + (tug > 0 ? .35 * dt : 0); T = Math.max(0, T);
           if (snapCd > 0) snapCd -= dt;
-          if (T >= .98 && snapCd <= 0) { snapCd = 1; T = .3; P = Math.max(0, P - .18); ctl.say('Careful! The line almost snapped. Let go more often.'); tone(120, .35, 'sawtooth', .1); }
-          else if (T >= .35 && T <= .72) { P += dt * .15; if (tug <= 0 && ctl.msgIs('💥')) ctl.say('Good, reel it in!'); if (Math.random() < .08) tone(350 + P * 500, .05, 'sine', .03); }
-          else if (T < .35) P = Math.max(0, P - dt * .04);
+          if (T >= .98 && snapCd <= 0) { snapCd = 1; T = .4; ctl.say('Careful! The line almost snapped. Let go more often.'); tone(120, .35, 'sawtooth', .1); }
+          else if (T >= .2 && T <= .85) { P += dt * .3; if (tug <= 0 && ctl.msgIs('💥')) ctl.say('Good, reel it in!'); if (Math.random() < .08) tone(350 + P * 500, .05, 'sine', .03); }
+          else if (T < .2) P = Math.max(0, P - dt * .01);
           if (P >= 1) { P = 1; tone(520, .5, 'triangle', .12, 880); ctl.say('✔ You caught the plane part!'); ctl.win(); }
           mk.style.left = Math.min(100, T * 100) + '%'; bar.style.width = P * 100 + '%';
           const py = 150 - P * 100 + Math.sin(performance.now() / 300) * 2, px = 215 - P * 60;
