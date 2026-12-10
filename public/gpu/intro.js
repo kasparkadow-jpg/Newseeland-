@@ -108,7 +108,7 @@ export function createIntro(ctx) {
     if (st.on) return; st.on = true; st.t = 0; st.spoken.clear();
     const row = spawnRow(); player.x = row.x; player.z = row.z; player.yaw = row.yaw; player.mode = 'intro'; player.pitch = 0;
     const names = [{ color: 0xe4572e }, ...net.roster.filter(p => p.id !== net.id).map(p => ({ color: new THREE.Color(p.color).getHex() }))];
-    st.cab = cabin(names); st.cab.frustumCulled = false; scene.add(st.cab); skip.style.display = 'block'; skip.onclick = () => finish(true);
+    st.cab = cabin(names); st.cab.frustumCulled = false; scene.add(st.cab); skip.style.display = 'none'; skip.onclick = () => finish(true);   // Absturz-Intro nicht ueberspringbar
     black.style.transition = 'none'; black.style.opacity = 0; eruptU.value = 0;
   }
   function finish(manual) {

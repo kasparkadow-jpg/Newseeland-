@@ -314,6 +314,7 @@ export function createGame(ctx) {
     endv.style.display = 'flex'; endv.style.background = win ? 'radial-gradient(circle,#ffb060cc,#301020f2)' : 'radial-gradient(circle,#802000dd,#100000f8)';
     endv.innerHTML = win ? `<h1>You won!</h1><p>You fixed the car, won three plane parts at the Emerald Lakes, the Blue Lake and Taranaki Falls, and built your plane together. With a little kiwi magic, ${r.total > 1 ? 'all ' + r.total + ' of you' : 'you'} flew away from Tongariro, toward the South Island. Kia ora, rangers!</p><p><small>Time: ${m}:${s}</small></p><b id="again">New round</b>` : `<h1>No escape</h1><p>You had only ${r.ok != null ? r.ok : 0} correct answers. The kiwi needs at least 6 to fix your plane, so you can't fly to the South Island.</p><b id="again">New round</b>`;
     endv.querySelector('#again').onclick = () => { if (online()) net.send({ t: 'g', a: 'newround' }); else location.reload(); };
+    { const n = document.createElement('p'); n.innerHTML = '<small>This room closes automatically in <b id="rc" style="all:unset">45</b> s, so the next team can play.</small>'; endv.appendChild(n); let left = 45; const iv = setInterval(() => { left--; const e = n.querySelector('#rc'); if (e) e.textContent = Math.max(0, left); if (left <= -3) clearInterval(iv); }, 1000); }
     speak(win ? 'We made it. Thank you, rangers.' : 'The ash cloud is here.'); if (!win) boom(1, 120);
   };
 

@@ -124,6 +124,8 @@ function quizTick() {
 const gmsg = () => ({ t: 'g', now: Date.now(), ...G });
 const gcast = () => { const m = gmsg(); for (const q of slots) if (q) send(q.ws, m); };
 const alive = () => slots.map((q, i) => q && !G.dead.includes(i) ? i : -1).filter(i => i >= 0);
+const END_ROOM_MS = 45000;   // nach dem Spielende bleibt der Raum 45 s offen, dann wird er geschlossen und neu gestartet
+function resetRoom() { flags.clear(); marks = []; newGame(); car.x = -95; car.z = -160; car.yaw = -1.31; car.driver = -1; car.pass = []; car.v = 0; for (const q of slots) if (q) send(q.ws, { t: 'reload' }); }
 function finish(phase, extra = {}) { if (G.phase !== 'play') return; G.phase = phase; G.endAt = Date.now(); G.res = { ok: G.quiz.ok, boarded: G.boarded.length, total: slots.filter(Boolean).length, dead: G.dead.length, secs: Math.round((Date.now() - G.t0) / 1000), ...extra }; gcast(); }
 
 const send = (ws, o) => ws.readyState === 1 && ws.send(JSON.stringify(o));
@@ -132,6 +134,7 @@ const cleanName = n => String(n || '').replace(/[^\p{L}\p{N} _.-]/gu, '').trim()
 
 wss.on('connection', (ws, req) => {
   if (!authed(req)) { ws.close(4401, 'Passwort erforderlich'); return; }
+  if ((G.phase === 'win' || G.phase === 'lose') && Date.now() - G.endAt > 8000) resetRoom();   // ein neues Team kommt: der alte Raum ist zu
   const slot = slots.findIndex(s => !s);
   if (slot < 0) { send(ws, { t: 'full' }); return ws.close(); }
   const me = { ws, name: 'Ranger ' + (slot + 1), st: null, alive: true };
@@ -230,6 +233,7 @@ setInterval(() => {
 setInterval(() => {
   if (G.phase === 'play') quizTick();
   if (G.phase === 'intro' && Date.now() - G.goAt >= INTRO_MS) { G.phase = 'play'; G.t0 = Date.now(); gcast(); }
+  if ((G.phase === 'win' || G.phase === 'lose') && Date.now() - G.endAt > END_ROOM_MS) { resetRoom(); return; }
   if (G.phase !== 'play') return; const now = Date.now(); readCheck();
   if (G.st === 'magic' && now >= G.magicAt + 14000) { G.st = 'board'; G.heli = { x: G.plane.x, z: G.plane.z, dx: G.plane.dx, dz: G.plane.dz, arrive: now, leave: 0 }; gcast(); }
   if (G.heli && !G.heli.leave && now >= G.heli.arrive) { const al = alive().filter(i => !G.boarded.includes(i)); if ((al.length === 0 && G.boarded.length) || now >= G.heli.arrive + WAIT_BOARD_MS) { G.heli.leave = now; gcast(); } }
