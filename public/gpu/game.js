@@ -885,7 +885,7 @@ export function createGame(ctx) {
       const sg = S.sign; if (!sg) return; const ct = (performance.now() - sg.t0) / 1000, r = Math.min(30, sg.dur) - ct;   // immer Wanduhr: haengt nie an einer angehaltenen Audio-Uhr
       let acc = 0, cur = 0; for (let k = 0; k < lis.length; k++) { acc += SIGN_LEN[k] / SIGN_SUM * sg.dur; if (ct < acc) { cur = k; break; } cur = k; }
       lis.forEach((li, k) => { const done = ct >= sg.dur; li.classList.toggle('fut', !done && k > cur); li.classList.toggle('act', !done && k === cur); });
-      if (r > .3) { signGo.textContent = `Listen … ${Math.ceil(r)} s`; signGo.classList.remove('on'); sg.ok = false; } else { signGo.textContent = 'Start! · Los geht’s'; signGo.classList.add('on'); sg.ok = true; }
+      if (r > .3) { signGo.textContent = `Listen … ${Math.ceil(r)} s`; signGo.classList.remove('on'); sg.ok = false; } else { signGo.textContent = 'Start!'; signGo.classList.add('on'); sg.ok = true; }
     }, 150);
   };
   signV.addEventListener('pointerdown', () => { if (S.sign && S.sign.at == null) startRulesAudio(); });
@@ -1028,7 +1028,7 @@ export function createGame(ctx) {
     ['Hide DEV panel', () => { devP.style.display = 'none'; }]];
   devP.innerHTML = '<small>Developer mode</small>'; DEVBTN.forEach(([t, f]) => { const b = document.createElement('b'); b.textContent = t; b.onclick = () => { try { f(); } catch (_) { } }; devP.appendChild(b); });
   devB.onclick = () => { devP.style.display = devP.style.display === 'flex' ? 'none' : 'flex'; };
-  const devActivate = () => { try { localStorage.setItem('dev', '1'); } catch (_) { } devB.style.display = 'block'; devP.style.display = 'flex'; devSend('on'); toast('Developer mode on', 'Entwicklermodus an', 2500); };
+  const devActivate = () => { try { localStorage.setItem('dev', '1'); } catch (_) { } devB.style.display = 'block'; devP.style.display = 'none'; devSend('on'); toast('Developer mode on', 'Entwicklermodus an', 2500); };
   if (devOn()) { devB.style.display = 'block'; setTimeout(() => devSend('on'), 1500); }
   { let buf = ''; addEventListener('keydown', (e) => { if (e.key && e.key.length === 1) { buf = (buf + e.key.toLowerCase()).slice(-8); if (buf === '/develop') { buf = ''; devActivate(); } } }); }
   const api = { S, upd, devActivate, stationPos, signPos, hopPoint, nextStation, kiwiS, hopState, info, loadRules, voiceTest, enqueue, Q, dlgTick, lakeGeo, tmgStart, tmgHit, TM, filmStart, filmEnd, triggerSlide, KAR, zones, car, drone, life, toast, A: { drone: () => useItem('drone'), carToggle: () => car.toggle() }, G: GS, setStarted(v) {
