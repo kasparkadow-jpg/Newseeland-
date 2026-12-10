@@ -375,11 +375,6 @@ export function createGame(ctx) {
   const VOICE = { mount: ['NGĀURUHOE', .72, .8], kiwi: ['KIWI', 1.0, .92], tui: ['TŪĪ', 1.25, 1.12], falcon: ['KĀREAREA', .88, 1.08], base: ['RANGER BASE', 1.0, 1.0] };
   const gnd = (x, z, h = 0) => heightAt(x, z) + h;
   const SCENES = {
-    wake: { dur: 8.5, cam(t) { const P = SCENES.wake.o, e = ease(0, 8.5, t); return { pos: [P.x, gnd(P.x, P.z, .35 + e * 1.3), P.z], look: [mix(P.x, CRASH.x, ease(1, 8, t)), mix(gnd(P.x, P.z, 40), gnd(CRASH.x, CRASH.z, 3), ease(1, 8, t)), mix(P.z, CRASH.z, ease(1, 8, t))] }; }, fadeIn: 2.4, lines: [[.9, 'mount', 'I have slept a thousand winters. You flew over me without asking, and now you lie in my plain.', 'Ich habe tausend Winter geschlafen. Ihr seid ohne zu fragen über mich geflogen, und nun liegt ihr in meiner Ebene.'], [5.4, 'mount', 'Listen, small ones. I will not hide what I am.', 'Hört zu, ihr Kleinen. Ich werde nicht verbergen, was ich bin.']] },
-    mountain: { dur: 12, cam(t) { const P = SCENES.mountain.o, e = ease(0, 12, t), ng = info.places.ngauruhoe; return { pos: [P.x - 4 * e, gnd(P.x, P.z, 1.7 + 24 * e), P.z + 6 * e], look: [mix(CRASH.x, ng.x, ease(0, 5, t)), mix(gnd(CRASH.x, CRASH.z, 3), gnd(ng.x, ng.z, 40), ease(0, 5, t)), mix(CRASH.z, ng.z, ease(0, 5, t))] }; }, lines: [[.6, 'mount', 'Ngātoroirangi, the priest, called my fire from far away, so that his people would not freeze.', 'Der Priester Ngātoroirangi rief mein Feuer aus der Ferne, damit sein Volk nicht fror.'], [5.6, 'mount', 'I am that fire. I am also the cold you feel tonight when I breathe out.', 'Ich bin dieses Feuer. Ich bin auch die Kälte, die ihr heute spürt, wenn ich ausatme.'], [9.4, 'mount', 'Go west by the road my watchers built. Then see if you deserve to leave.', 'Geht nach Westen auf der Straße meiner Wächter. Dann seht, ob ihr es verdient, zu gehen.']] },
-    karakia: { dur: 8, cam(t) { const o = SCENES.karakia.o, a = 1.2 + ease(0, 8, t) * 1.5, r = 9 - ease(0, 8, t) * 3; const bl = info.blueLake; return { pos: [o.x + Math.cos(a) * r, gnd(o.x, o.z, 2.2 + ease(0, 8, t) * 3), o.z + Math.sin(a) * r], look: [mix(o.x, bl.x, ease(2, 8, t)), mix(gnd(o.x, o.z, 1), bl.y || 715, ease(2, 8, t)), mix(o.z, bl.z, ease(2, 8, t))] }; }, lines: [] },
-    emerald: { dur: 8, cam(t) { const o = SCENES.emerald.o, e = ease(0, 8, t); return { pos: [o.x - 26 + e * 14, gnd(o.x, o.z, 14 - e * 8), o.z + 20 - e * 8], look: [o.x, gnd(o.x, o.z, 2), o.z] }; }, lines: [[.7, 'mount', 'The Emerald Lakes. My breath turns the water green, and it will burn you.', 'Die Emerald Lakes. Mein Atem färbt das Wasser grün, und es verbrennt euch.'], [4.6, 'kiwi', 'Kiwi here. Sulphur sleeps low. Walk between the yellow clouds, never through.', 'Hier der Kiwi. Der Schwefel schläft tief. Geht zwischen den gelben Wolken, nie hindurch.']] },
-    falls: { dur: 9, cam(t) { const f = info.falls, e = ease(0, 9, t); return { pos: [f.pool.x - 70 + e * 28, gnd(f.pool.x - 60, f.pool.z + 25, 9 - e * 4), f.pool.z + 32 - e * 10], look: [f.x, gnd(f.x, f.z, 8), f.z] }; }, lines: [[.8, 'tui', 'The forest is calm here. The mountain can hardly hear us under these trees.', 'Der Wald ist hier ruhig. Der Berg hört uns unter diesen Bäumen kaum.'], [4.8, 'mount', 'Taranaki fled west from Tongariro, and the water still falls where he passed. Hurry, small ones.', 'Taranaki floh nach Westen vor Tongariro, und das Wasser fällt noch dort, wo er vorbeikam. Beeilt euch, ihr Kleinen.']] },
   };
   const filmStart = (name, o) => {
     const sc = SCENES[name]; if (!sc || S.cine || S.dead) return false; sc.o = o || { x: player.x, z: player.z };
@@ -490,10 +485,8 @@ export function createGame(ctx) {
     tmgEl.style.display = TM.on ? 'block' : 'none';
     // Funk-Hinweise (Tama) an den Stationen
     if (walking) {
-      if (near(lakeGeo.shore[0], lakeGeo.shore[1], 70) && !has('mic')) enqueue('blhint', 'base', 'The propeller lies on the lake bed, below the stone ring. There is a dive kit in the crate on the shore. Ask the lake first.', 'Der Propeller liegt auf dem Seegrund. Am Ufer steht eine Kiste mit Tauchausrüstung. Fragt zuerst den See.');
       const m = mastPos(); if (near(m[0], m[1], 45) && !has('antenna')) enqueue('emhint', 'base', 'The navigation unit is at the top of the mast. The gas comes in waves, move when the cloud thins. Dust masks are in the hut.', 'Das Navigationsgerät sitzt oben am Mast. Das Gas kommt in Wellen, geht, wenn die Wolke dünn wird. Staubmasken liegen in der Hütte.');
       const w = stationPos.wf(); if (near(w[0], w[1], 70) && !has('accu')) enqueue('wfhint', 'base', 'The plane battery is in the hut behind the waterfall. It is pitch dark inside. Tūī keeps a torch by the door.', 'Die Batterie steht in der Hütte hinter dem Wasserfall. Innen ist es stockdunkel. Tūī hält eine Taschenlampe an der Tür bereit.');
-      if (near(w[0], w[1], 12) && has('torch')) enqueue('torchok', 'tui', 'You have the torch! Go to the fuse box, then switch it off. Trust me.', 'Ihr habt die Lampe! Geht zum Sicherungskasten und macht sie dann aus. Vertraut mir.');
     }
   };
   // ---------- Zielpfeil: kleiner Pfeil zum nächsten Ziel ----------
@@ -556,7 +549,6 @@ export function createGame(ctx) {
     pingBtn.style.display = S.started && c ? 'block' : 'none';
     for (let i = pings.length - 1; i >= 0; i--) { const p = pings[i]; p.t -= dt; p.sp.position.set(p.x, heightAt(p.x, p.z) + 3 + Math.sin(t * 3) * .4, p.z); p.sp.material.opacity = Math.min(.9, p.t / 2); if (p.t <= 0) { scene.remove(p.sp); pings.splice(i, 1); } }
     // Auto: ohne Beifahrer nur 70 % Tempo
-    if (c && walking && elapsed() > 25) enqueue('coopintro', 'base', 'Several of you? Good. Every station needs two pairs of hands: a diver and an air-line holder, a climber and a drone spotter, two switches at the falls. Ping a place with Q.', 'Ihr seid mehrere? Gut. Jede Station braucht zwei Paar Hände: Taucher und Luftleinen-Halter, Kletterer und Drohnen-Beobachter, zwei Schalter am Wasserfall. Mit Q markiert ihr einen Ort.');
     car.cap = c && !net.car.go ? 0 : 1;
     if (c && car.meSeat === 0 && !net.car.go && (player.keys.KeyW || player.keys.ArrowUp || player.joy.dy < -.25) && performance.now() - (S.carMsgT || 0) > 4000) { S.carMsgT = performance.now(); const mi = net.car.miss | 0; toast(`The car only starts when everyone sits in it (${mi} missing).`, `Das Auto fährt erst, wenn alle drinsitzen (${mi} fehlen noch).`, 3500); }
     // Drohnenpilot bekommt die Gaswelle am Mast angezeigt
@@ -574,17 +566,6 @@ export function createGame(ctx) {
   const chapterOld = (key, n, title, sub) => { if (S.msgSeen.has('c:' + key)) return; S.msgSeen.add('c:' + key); chapEl.innerHTML = `<small>${n}</small><b>${title}</b><span>${sub}</span>`; chapEl.style.opacity = 1; clearTimeout(chapT); chapT = setTimeout(() => { chapEl.style.opacity = 0; }, 5200); blip(110, 1.6, 'sine', .06); };
   const nameOf = (id) => { const p = (net.roster || []).find(q => q.id === id); return p ? p.name : 'one of you'; };
   const otherName = () => { const o = (net.roster || []).filter(q => q.id !== net.id); return o.length ? o[Math.floor(Date.now() / 20000) % o.length].name : nameOf(net.id); };
-  SCENES.radio = {
-    dur: 11,
-    cam(t) { const o = SCENES.radio.o, e = ease(0, 11, t), a = .6 + e * 1.4; return { pos: [o.x + Math.cos(a) * 7, gnd(o.x, o.z, 2.2 + e * 2), o.z + Math.sin(a) * 7], look: [o.x + 300, gnd(o.x, o.z, 120 - e * 80), o.z + 210] }; },
-    lines: [[.5, 'base', 'Tama here, on the hut radio. I can see you at the wreck. All three parts are fitted. You did it, you actually did it!', 'Hier Tama, über das Hüttenfunkgerät. Ich sehe euch am Wrack. Alle drei Teile sind eingebaut. Ihr habt es geschafft, wirklich!'], [5, 'base', 'Engine check in twenty seconds. I packed a flask of hot tea for the South Island. Do not make me drink it all.', 'Motorcheck in zwanzig Sekunden. Ich habe eine Thermoskanne Tee für die Südinsel eingepackt. Lasst mich nicht alles allein trinken.'], [8.4, 'mount', 'You listened, and I listened back. Run now, small ones. Run as if I were a story you wanted to finish.', 'Ihr habt zugehört, und ich habe zurückgehört. Lauft jetzt, ihr Kleinen. Lauft, als wäre ich eine Geschichte, die ihr zu Ende erzählen wollt.']]
-  };
-  SCENES.ashwave = {
-    dur: 12,
-    start() { S.cloud0 = cloud.value; },
-    cam(t) { const o = SCENES.ashwave.o, ng = info.places.ngauruhoe, e = ease(0, 12, t); cloud.value = Math.min(.95, (S.cloud0 || .3) + e * .5); return { pos: [o.x - e * 3, gnd(o.x, o.z, 2.6 + e * 1.5), o.z], look: [ng.x, gnd(ng.x, ng.z, 150 + e * 80), ng.z] }; },
-    lines: [[.6, 'falcon', 'Look! Look at the sky! It is standing up like a wall!', 'Schaut! Schaut zum Himmel! Er steht auf wie eine Wand!'], [4.2, 'kiwi', 'It is very quiet. When the birds stop, the mountain is about to speak.', 'Es ist sehr still. Wenn die Vögel schweigen, will der Berg gleich sprechen.'], [8, 'mount', 'This is what I am. I did not choose it. Now you see me with your whole face.', 'Das bin ich. Ich habe es nicht gewählt. Jetzt seht ihr mich mit dem ganzen Gesicht.']]
-  };
 
   // ---------- Ende: der Kiwi zaubert das Flugzeug heil, es startet ----------
   const sparkG = new THREE.Group(); sparkG.visible = false; scene.add(sparkG); const sparks = [];
@@ -611,11 +592,6 @@ export function createGame(ctx) {
     },
     end() { sparkG.visible = false; kiwiG.visible = false; },
     lines: [[.8, 'kiwi', 'Stand back, my friends! Kiwi magic!', '', 'rep0'], [7.5, 'kiwi', 'Wreck, wreck, be a plane again!', '', 'rep1'], [18, 'kiwi', 'Your plane is fixed. Fly safe, and kia ora!', '', 'rep2']]
-  };
-  SCENES.liftoff = {
-    dur: 11,
-    cam(t) { const e = ease(0, 11, t), a = 1.0 + e * 2.2, h = heli.position; return { pos: [h.x + Math.cos(a) * 24, h.y + 5 + e * 14, h.z + Math.sin(a) * 24], look: [h.x, h.y, h.z] }; },
-    lines: [[.4, 'base', 'Tama here. I have you on the screen. Counting heads: everyone on board. Everyone. Good.', 'Hier Tama. Ich sehe euch auf dem Schirm. Ich zähle Köpfe: alle an Bord. Alle. Gut.'], [3.6, 'tui', 'Bye bye! Bye bye! Tell the world that Tūī talks!', 'Tschüss! Tschüss! Sagt der Welt, dass Tūī reden kann!'], [5.8, 'kiwi', 'Kiwi cannot fly. But I walked you to the sky. That is enough for me.', 'Der Kiwi kann nicht fliegen. Aber ich habe euch bis zum Himmel begleitet. Das reicht mir.'], [8, 'falcon', 'Kārearea flies beside you for a while. Then the wind is yours.', 'Kārearea fliegt eine Weile neben euch. Dann gehört euch der Wind.'], [9.4, 'mount', 'Go. I will wake and sleep again. Remember my name. Ngāuruhoe.', 'Geht. Ich werde erwachen und wieder schlafen. Merkt euch meinen Namen. Ngāuruhoe.']]
   };
   // ---------- Stimmen: jede Figur klingt anders, jedes Gespraech ist ein Film ----------
   let voices = []; const loadVoices = () => { try { voices = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)); } catch (_) { } }; loadVoices(); try { speechSynthesis.addEventListener('voiceschanged', loadVoices); } catch (_) { }
@@ -900,56 +876,21 @@ export function createGame(ctx) {
     const ng = !S.rude;   // Tiere sprechen nur, wenn ihr höflich wart
     // ---- Filmszenen ----
     // ---- Kapitel und weitere Filme ----
-    if (S.msgSeen.has('film:wake') && e > 12) chapter('1', 'KAPITEL 1', 'Der Berg erwacht', 'Ngāuruhoe spricht zu euch');
-    if (g.carOn) chapter('2', 'KAPITEL 2', 'Die Straße der Wächter', 'Drei Stationen hören dem Vulkan zu');
     { const [bx, bz] = lakeGeo.shore; if (near(bx, bz, 60)) chapter('3', 'KAPITEL 3', 'Te Wai Whakaata', 'Das Spiegelwasser, tapu und alt'); }
     { const em = stationPos.em(); if (near(em[0], em[1], 50)) chapter('4', 'KAPITEL 4', 'Der Atem des Berges', 'Smaragdseen aus Schwefel'); }
-    if (near(info.falls.pool.x, info.falls.pool.z, 110)) chapter('5', 'KAPITEL 5', 'Das Wasser erinnert', 'Taranaki Falls'); 
-    if (g.heli) chapter('6', 'KAPITEL 6', 'Der Start', 'Zwanzig Sekunden bis zum Abflug');
-    if (e > 860) chapter('7', 'LETZTES KAPITEL', 'Die Wolke', 'Haltet zusammen');
     // ---- Erdrutsch ----
     if (e > 570 && !slide.done) triggerSlide();
     // ---- Hinweise und Gegenstände ----
-    if (e > 35 && !has('key') && !g.carOn && ng) enqueue('tuihint', 'tui', 'Psst! The hut! Brass shiny thing on the shelf at the back, quick quick!', 'Psst! Die Hütte! Ein glänzendes Messingding im Regal hinten, schnell!');
-    if (inHut()) enqueue('hut', 'mount', 'That hut was built by people who listen to me. Take what they left. They will not need it tonight.', 'Die Hütte bauten Menschen, die mir zuhören. Nehmt, was sie ließen. Sie brauchen es heute Nacht nicht.');
-    if (has('key')) enqueue('ikey', 'tui', 'Brass! The car key! Yes yes yes!', 'Messing! Der Autoschlüssel! Ja ja ja!');
-    if (has('fuel') || g.used.includes('fuel')) enqueue('ifuel', 'mount', 'Petrol. Old sunlight from dead plants. Strange to burn the past to escape me.', 'Benzin. Altes Sonnenlicht toter Pflanzen. Seltsam, die Vergangenheit zu verbrennen, um mir zu entkommen.');
-    if (has('drone') || g.used.includes('drone')) enqueue('idrone', 'falcon', 'Your little flyer? Ha. The sky is mine. Fly low and stay out of my way.', 'Euer kleiner Flieger? Ha. Der Himmel gehört mir. Fliegt tief und kommt mir nicht in die Quere.');
-    if (has('map')) enqueue('map', 'mount', 'The map shows the service road of my watchers: three sites that listen to me. Tonight I broke their ears.', 'Die Karte zeigt die Wartungsstraße meiner Wächter: drei Stationen, die mich belauschen. Heute Nacht habe ich ihre Ohren zerbrochen.');
-    if (S.msgSeen.has('film:wake') && e > 20) enqueue('radio', 'base', 'Ranger Base, Tama here, on the hut radio. Your plane is broken, but it can be fixed. Find three parts: the propeller at the Blue Lake, the navigation unit on the mast at the Emerald Lakes, and the battery in the Falls hut. Then repair the plane at the wreck before thirteen minutes. Over.', 'Ranger-Basis, hier Tama, über das Hüttenfunkgerät. Euer Flugzeug ist kaputt, aber es lässt sich reparieren. Findet drei Teile: den Propeller am Blue Lake, das Navigationsgerät auf dem Mast an den Emerald Lakes und die Batterie in der Hütte am Wasserfall. Repariert das Flugzeug am Wrack vor Minute dreizehn. Ende.');
-    if (g.carOn) enqueue('car', 'mount', 'An engine. How loud you are. East first, to the still water. Then always west, away from me.', 'Ein Motor. Wie laut ihr seid. Erst nach Osten zum stillen Wasser. Dann immer nach Westen, weg von mir.');
-    if (g.carOn && car.st.v > 8) enqueue('drive', 'falcon', 'I see you from above. Stay on the road. I will tell you when a rock comes.', 'Ich sehe euch von oben. Bleibt auf der Straße. Ich sage euch, wenn ein Stein kommt.');
     // ---- Blue Lake ----
     { const [x, z] = stationPos.bl(); if (near(x, z, 90) && !has('mic')) enqueue('stbl', 'mount', 'The Blue Lake, Te Wai Whakaata, the mirror water. It is tapu, sacred. Ask before you take.', 'Der Blue Lake, Te Wai Whakaata, das Spiegelwasser. Er ist tapu, heilig. Fragt, bevor ihr nehmt.'); }
-    if (S.rude) enqueue('rude', 'mount', 'You took without asking. The lake remembers, and so do I.', 'Ihr habt genommen, ohne zu fragen. Der See erinnert sich, und ich auch.');
     // ---- Emerald Lakes ----
     { const [x, z] = stationPos.em(); if (near(x, z, 40) && !has('antenna') && ng) enqueue('kiwi1', 'kiwi', 'Between the clouds, not through. I will count your steps.', 'Zwischen den Wolken, nicht hindurch. Ich zähle eure Schritte.'); }
     // ---- Teile ----
     for (const [id, name] of [['mic', 'Propeller'], ['antenna', 'Navigation unit'], ['accu', 'Plane battery']]) if (has(id)) enqueue('got' + id, 'mount', `${name} taken. ${partsFound()} of 3 plane parts gathered.`, `${name} genommen. ${partsFound()} von 3 Flugzeugteilen gesammelt.`);
-    if (RADIO_PARTS.every(id => has(id)) && !g.heli) enqueue('allparts', 'mount', 'You carry the plane\'s heart, its eyes and its voice. Now bring them back to the wreck.', 'Ihr tragt das Herz, die Augen und die Stimme des Flugzeugs. Bringt sie jetzt zurück zum Wrack.');
     // ---- Zeitverlauf ----
-    if (e > 180) enqueue('e3', 'mount', 'I breathe out. Grey snow falls, and it is not cold.', 'Ich atme aus. Grauer Schnee fällt, und er ist nicht kalt.');
-    if (e > 300 && !g.carOn) enqueue('hint1', 'tui', 'Key on the shelf at the back, fuel can by the door! Hurry!', 'Schlüssel im Regal hinten, Kanister an der Tür! Beeilt euch!');
-    if (e > 345 && S.bombs.length) enqueue('b1', 'falcon', 'Red circle! There! Run, run!', 'Roter Kreis! Da! Lauft, lauft!');
-    if (e > 360) enqueue('e6', 'mount', 'My first stone. Do you hear how it sings as it falls?', 'Mein erster Stein. Hört ihr, wie er singt, wenn er fällt?');
-    if (e > 420) enqueue('e7', 'mount', 'Seven minutes. I am patient, but I am not slow.', 'Sieben Minuten. Ich bin geduldig, aber nicht langsam.');
-    if (slide.done) enqueue('slide', 'falcon', 'Rock fall! The road is closed. Short through the ash, or long around: you choose!', 'Steinschlag! Die Straße ist zu. Kurz durch die Asche oder lang außen herum: ihr entscheidet!');
-    if (e > 540) enqueue('e9', 'mount', 'The air grows thick. Every breath tastes of old matches.', 'Die Luft wird dick. Jeder Atemzug schmeckt nach alten Streichhölzern.');
-    if (e > 600 && !g.heli) enqueue('t10', 'base', 'Ranger Base. Five minutes left before the ash cloud. Without all three parts the plane cannot fly.', 'Ranger-Basis. Noch fünf Minuten bis zur Aschewolke. Ohne alle drei Teile kann das Flugzeug nicht fliegen.');
-    if (near(info.falls.x - 140, info.falls.z + 90, 90) && ng) enqueue('tui2', 'tui', 'Beech trees! Tūī loves beech trees! Almost safe here, almost!', 'Südbuchen! Der Tūī liebt Südbuchen! Fast sicher hier, fast!');
-    if (e > 720) enqueue('e12', 'mount', 'Ash burns the throat now. Masks or speed: those are the only prayers left.', 'Asche brennt jetzt im Hals. Masken oder Tempo: Das sind die letzten Gebete.');
-    if (e > 720 && !g.heli) enqueue('t12', 'base', 'One minute left to repair the plane. After thirteen minutes it is too late.', 'Noch eine Minute, um das Flugzeug zu reparieren. Nach Minute dreizehn ist es zu spät.');
-    if (e > 840) enqueue('e14', 'mount', 'The sky is the colour of embers. Something very large is moving toward you.', 'Der Himmel hat die Farbe von Glut. Etwas sehr Großes bewegt sich auf euch zu.');
-    if (e > 870) enqueue('wave', 'falcon', `The cloud! It is here! ${otherName()}, ${nameOf(net.id)}, fly! I mean run!`, `Die Wolke! Sie ist da! ${otherName()}, ${nameOf(net.id)}, fliegt! Ich meine: lauft!`);
     // ---- Hubschrauber ----
-    if (g.heli) enqueue('called', 'base', 'Plane repaired! Engine check, twenty seconds. Stay at the green circle and stay together.', 'Flugzeug repariert! Motorcheck, zwanzig Sekunden. Bleibt am grünen Kreis und bleibt zusammen.');
     { const hs = heliState(); if (hs && hs.landed) enqueue('landed', 'base', 'The engine is running! Everyone board now!', 'Der Motor läuft! Alle sofort einsteigen!'); }
-    if (S.inHeli) enqueue('onboard', 'mount', 'Go. Remember who spoke to you tonight.', 'Geht. Erinnert euch, wer heute Nacht zu euch sprach.');
     { const od = g.dead.filter(id => id !== net.id); if (od.length) { const n = od.map(nameOf).join(' and '); enqueue('otherdead', 'mount', `${n} did not make it this far. The others walk quieter now.`, `${n} hat es nicht so weit geschafft. Die anderen gehen jetzt leiser.`); enqueue('deadtui', 'tui', 'No... no more chatter. Not now.', 'Nein ... kein Geplapper mehr. Nicht jetzt.'); } }
-    if (has('mic')) enqueue('tmic', 'base', 'Propeller recovered! Heavy as a rock. Be careful with it. Over.', 'Propeller geborgen! Schwer wie ein Stein. Seid vorsichtig damit. Ende.');
-    if (has('antenna')) enqueue('tant', 'base', 'Navigation unit found! The plane can see the sky again. Please hurry. Over.', 'Navigationsgerät gefunden! Das Flugzeug sieht den Himmel wieder. Bitte beeilt euch. Ende.');
-    if (has('accu')) enqueue('tacc', 'base', 'Battery online. The plane has a heartbeat again. Bring everything to the wreck and repair it. Over.', 'Batterie online. Das Flugzeug hat wieder einen Herzschlag. Bringt alles zum Wrack und repariert es. Ende.');
-    if (g.carOn && e > 100) enqueue('tama2', 'base', `${nameOf(net.id)}, can you hear me? Tama here. Do not trust the quiet. When it is quiet, he is thinking.`, `${nameOf(net.id)}, hörst du mich? Hier Tama. Traut der Stille nicht. Wenn es still ist, denkt er nach.`);
     playQ();
   };
 
