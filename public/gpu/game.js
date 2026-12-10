@@ -90,7 +90,7 @@ export function createGame(ctx) {
   for (const e of [clock, hpbar, invbtn, mini]) e.style.display = 'none';
   for (const e of [ctxA, ctxB, panel, endv]) e.addEventListener('pointerdown', ev => ev.stopPropagation());
   invbtn.addEventListener('pointerdown', ev => ev.stopPropagation()); viewBtn.addEventListener('pointerdown', ev => ev.stopPropagation());
-  const toast = (en, de = '', ms = 4500) => { const m = document.createElement('div'); m.className = 'tmsg'; m.innerHTML = en; gtoast.appendChild(m); while (gtoast.children.length > 3) gtoast.firstChild.remove(); setTimeout(() => m.remove(), ms); };
+  const toast = (en, de = '', ms = 4500) => { const m = document.createElement('div'); m.className = 'tmsg'; m.innerHTML = en; gtoast.appendChild(m); while (gtoast.children.length > 3) gtoast.firstChild.remove(); setTimeout(() => m.remove(), ms); return m; };
   const speak = (txt, pitch = 1, rate = .95) => { try { const u = new SpeechSynthesisUtterance(txt); u.lang = 'en-GB'; u.rate = rate; u.pitch = pitch; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (_) { } };
   const blip = (f = 600, d = .12, type = 'sine', g = .1, f2 = 0) => { try { const ac = sound.ac; if (!ac) return; const o = ac.createOscillator(), gn = ac.createGain(); o.type = type; o.frequency.value = f; if (f2) o.frequency.linearRampToValueAtTime(f2, ac.currentTime + d); gn.gain.value = g; gn.gain.exponentialRampToValueAtTime(.001, ac.currentTime + d); o.connect(gn); gn.connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch (_) { } };
   const boom = (gain = .8, f = 300) => { try { const ac = sound.ac; if (!ac || !sound.noiseBuf) return; const s = ac.createBufferSource(); s.buffer = sound.noiseBuf; const fl = ac.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = f; const g = ac.createGain(); g.gain.value = gain; g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + 1.6); s.connect(fl); fl.connect(g); g.connect(ac.destination); s.start(0, Math.random()); s.stop(ac.currentTime + 1.7); } catch (_) { } };
@@ -364,7 +364,7 @@ export function createGame(ctx) {
   };
   const filmStart = (name, o) => {
     const sc = SCENES[name]; if (!sc || S.cine || S.dead) return false; sc.o = o || { x: player.x, z: player.z };
-    S.cine = { name, t: 0, sc, mode: player.mode, lineI: -1 }; player.freeze = true; player.mode = 'cine'; for (const b of bars) b.style.height = '11%'; skipF.style.display = 'block'; subF.innerHTML = ''; if (sc.fadeIn) { fade.style.transition = 'none'; fade.style.opacity = 1; setTimeout(() => { fade.style.transition = `opacity ${sc.fadeIn}s`; fade.style.opacity = 0; }, 60); }
+    S.cine = { name, t: 0, sc, mode: player.mode, lineI: -1 }; player.freeze = true; player.mode = 'cine'; for (const b of bars) b.style.height = '11%'; skipF.style.display = sc.noskip ? 'none' : 'block'; subF.innerHTML = ''; if (sc.fadeIn) { fade.style.transition = 'none'; fade.style.opacity = 1; setTimeout(() => { fade.style.transition = `opacity ${sc.fadeIn}s`; fade.style.opacity = 0; }, 60); }
     if (sc.start) sc.start(); S.msgSeen.add('film:' + name); return true;
   };
   const filmEnd = () => { if (!S.cine) return; const c = S.cine; S.cine = null; if (c.sc.end) c.sc.end(); player.freeze = false; player.mode = c.mode === 'heli' ? 'heli' : 'walk'; player.view = null; player.camQuat = null; for (const b of bars) b.style.height = 0; skipF.style.display = 'none'; subF.innerHTML = ''; };
@@ -793,8 +793,10 @@ export function createGame(ctx) {
   const showKiwiIntro = () => {
     if (S.msgSeen.has('kiwiintro')) return; S.msgSeen.add('kiwiintro'); S.kiwiIntro = true; player.freeze = true;
     kiwiV.innerHTML = `<div id="kiwib"><div class="em">🥝</div><p>${KIWI_EN}</p><div class="bt" id="kiwigo">Follow the kiwi!</div></div>`; kiwiV.style.display = 'flex';
-    try { speakAs('kiwi', KIWI_EN, null, 'kiwiintro'); } catch (_) { }
-    kiwiV.querySelector('#kiwigo').onclick = () => { kiwiV.style.display = 'none'; S.kiwiIntro = false; if (!S.cine && !S.sign && !S.info) player.freeze = false; toast('Follow the kiwi to the car. The car only drives when everybody sits inside.', 'Am Haus steht ein Auto. Geh hin und tippe auf Einsteigen. Es fährt nur, wenn alle drinsitzen.', 9000); };
+    const go = kiwiV.querySelector('#kiwigo'); let heard = false; go.style.opacity = .5; go.textContent = 'Listen …';
+    const ready = S.kiwiReady = () => { if (heard) return; heard = true; go.style.opacity = 1; go.textContent = 'Follow the kiwi!'; };
+    try { speakAs('kiwi', KIWI_EN, () => setTimeout(ready, 400), 'kiwiintro'); } catch (_) { ready(); } setTimeout(ready, 45000);
+    go.onclick = () => { if (!heard) return; kiwiV.style.display = 'none'; S.kiwiIntro = false; if (!S.cine && !S.sign && !S.info) player.freeze = false; toast('Follow the kiwi to the car. The car only drives when everybody sits inside.', 'Am Haus steht ein Auto. Geh hin und tippe auf Einsteigen. Es fährt nur, wenn alle drinsitzen.', 9000); };
   };
   // ---------- Kiwi-Quiz an den Stationen: das Team stimmt gemeinsam ab, 6 richtige Antworten brauchen alle zum Entkommen ----------
   const QB = {}; let QST = {}; try { fetch('/quiz.json').then(r => r.json()).then(j => { for (const q of j.questions) QB[q.id] = q; QST = j.stations; }).catch(() => { }); } catch (_) { }
@@ -826,8 +828,8 @@ export function createGame(ctx) {
     ['During a turn you need to find information about different natural landmarks and answer some questions after.', 'Während einer Runde müsst ihr Informationen über verschiedene Naturorte finden und danach einige Fragen beantworten.'],
     ["If the answer is correct, you'll get the missing parts of the plane, but if it's incorrect, you won't get anything.", 'Ist die Antwort richtig, bekommt ihr die fehlenden Flugzeugteile, ist sie falsch, bekommt ihr nichts.'],
     ['You need minimum 6 correct answers to escape!', 'Ihr braucht mindestens 6 richtige Antworten, um zu entkommen!']];
-  { const st = document.createElement('style'); st.textContent = '#signrole{display:none!important}#signv{position:fixed;inset:0;z-index:14;display:none;align-items:center;justify-content:center;background:#000a;padding:12px}#signb{width:min(94vw,760px);max-height:92vh;overflow:auto;border-radius:18px;padding:18px 22px 16px;background:linear-gradient(#8a5a32,#6d4524);border:6px solid #3d2410;box-shadow:0 10px 40px #000c,inset 0 0 40px #3d241088;color:#fff4e0;font-family:system-ui}#signb h1{margin:0 0 2px;text-align:center;font-size:clamp(22px,5vw,34px);letter-spacing:.08em;color:#ffe2a8;text-shadow:0 2px 0 #3d2410}#signb h2{margin:0 0 10px;text-align:center;font-weight:500;font-size:14px;opacity:.8}#signb ol{margin:0;padding-left:26px}#signb li{margin:0 0 8px;font-size:clamp(14px,2.6vw,18px);line-height:1.3;font-weight:600}#signb li small{display:block;font-weight:400;opacity:.72;font-size:.78em}#signrole{text-align:center;margin:8px 0 0;font-weight:700;color:#ffd27a}#signgo{display:block;margin:12px auto 0;padding:12px 30px;border-radius:999px;background:#3d2410;color:#fff4e0;font-size:17px;font-weight:650;border:2px solid #ffe2a866;cursor:pointer;opacity:.55}#signb p.en{margin:0 0 12px;font-size:clamp(15px,2.8vw,20px);line-height:1.5;font-weight:600;text-align:left}#signb p.de{margin:0;font-size:clamp(12px,2.1vw,15px);line-height:1.45;opacity:.72;text-align:left}.sp{transition:opacity .4s}.sp.fut{opacity:.3}.sp.act{color:#fff;text-shadow:0 0 10px #ffd27a}#signgo.on{background:#f0a860;color:#2a1408;opacity:1}'; document.head.appendChild(st); }
-  const signV = el('div', 'signv'); signV.innerHTML = '<div id="signb"><h1>GAME INSTRUCTIONS</h1><p class="en">' + SIGN.map(r => `<span class="sp">${r[0]}</span>`).join(' ') + '</p><div id="signrole"></div><div id="signhint" style="text-align:center;font-size:12px;opacity:.7;margin-top:6px">No sound? Tap the sign.</div><b id="signgo"></b></div>';
+  { const st = document.createElement('style'); st.textContent = '#signrole{display:none!important}#soundhint{background:#f0a860;color:#2a1408;font:650 14px/1.35 system-ui;border-radius:10px;padding:9px 12px;margin:0 0 10px;text-align:center}#signv{position:fixed;inset:0;z-index:14;display:none;align-items:center;justify-content:center;background:#000a;padding:12px}#signb{width:min(94vw,760px);max-height:92vh;overflow:auto;border-radius:18px;padding:18px 22px 16px;background:linear-gradient(#8a5a32,#6d4524);border:6px solid #3d2410;box-shadow:0 10px 40px #000c,inset 0 0 40px #3d241088;color:#fff4e0;font-family:system-ui}#signb h1{margin:0 0 2px;text-align:center;font-size:clamp(22px,5vw,34px);letter-spacing:.08em;color:#ffe2a8;text-shadow:0 2px 0 #3d2410}#signb h2{margin:0 0 10px;text-align:center;font-weight:500;font-size:14px;opacity:.8}#signb ol{margin:0;padding-left:26px}#signb li{margin:0 0 8px;font-size:clamp(14px,2.6vw,18px);line-height:1.3;font-weight:600}#signb li small{display:block;font-weight:400;opacity:.72;font-size:.78em}#signrole{text-align:center;margin:8px 0 0;font-weight:700;color:#ffd27a}#signgo{display:block;margin:12px auto 0;padding:12px 30px;border-radius:999px;background:#3d2410;color:#fff4e0;font-size:17px;font-weight:650;border:2px solid #ffe2a866;cursor:pointer;opacity:.55}#signb p.en{margin:0 0 12px;font-size:clamp(15px,2.8vw,20px);line-height:1.5;font-weight:600;text-align:left}#signb p.de{margin:0;font-size:clamp(12px,2.1vw,15px);line-height:1.45;opacity:.72;text-align:left}.sp{transition:opacity .4s}.sp.fut{opacity:.3}.sp.act{color:#fff;text-shadow:0 0 10px #ffd27a}#signgo.on{background:#f0a860;color:#2a1408;opacity:1}'; document.head.appendChild(st); }
+  const signV = el('div', 'signv'); signV.innerHTML = '<div id="signb"><div id="soundhint">🔊 For the best experience, turn the sound ON and silent mode OFF (on iPad: the side switch or Control Centre). Then you hear the whole story.</div><h1>GAME INSTRUCTIONS</h1><p class="en">' + SIGN.map(r => `<span class="sp">${r[0]}</span>`).join(' ') + '</p><div id="signrole"></div><div id="signhint" style="text-align:center;font-size:12px;opacity:.7;margin-top:6px">No sound? Tap the sign.</div><b id="signgo"></b></div>';
   const signGo = signV.querySelector('#signgo');
   const SIGN_LEN = SIGN.map(r => r[0].length), SIGN_SUM = SIGN_LEN.reduce((a, b) => a + b, 0);
   let rulesBuf = null, rulesLoading = false;
@@ -945,7 +947,7 @@ export function createGame(ctx) {
     k_plane: "Look, here is your plane! Now build in the three parts. Everybody has a job.",
     k_board: "The plane is ready! Everybody on board!",
   };
-  const kv = (key) => { const t = KV[key]; if (!t) return; toast('🥝 ' + t, '', 7500); try { speakAs('kiwi', t, null, key); } catch (_) { } };
+  const kv = (key) => { const t = KV[key]; if (!t) return; const m = toast('🥝 ' + t, '', 60000); let gone = false; const bye = () => { if (!gone) { gone = true; setTimeout(() => m.remove(), 1800); } }; try { speakAs('kiwi', t, bye, key); } catch (_) { bye(); } setTimeout(bye, 30000); };
 
   // ---- Strasse als Leitlinie: Pfeil und Kiwi fuehren entlang der Strasse, nicht quer durchs Gelaende ----
   const roadCum = (info.roads || []).map(r => { const c = [0]; for (let i = 1; i < r.length; i++) c.push(c[i - 1] + Math.hypot(r[i][0] - r[i - 1][0], r[i][1] - r[i - 1][1])); return c; });
@@ -1058,6 +1060,7 @@ export function createGame(ctx) {
   for (let i = 0; i < 70; i++) { const sp = new THREE.Sprite(new THREE.SpriteNodeMaterial({ map: haloTex, color: 0xffe080, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .9, fog: false })); sp.scale.setScalar(1.3); sparkG.add(sp); sparks.push({ sp, a: Math.random() * 6.28, r: 2 + Math.random() * 9, h: Math.random() * 6, v: .5 + Math.random() }); }
   const flashV = el('div', 'flashv'); flashV.style.cssText = 'position:fixed;inset:0;z-index:15;background:#fff;opacity:0;pointer-events:none;transition:opacity 1.2s';
   SCENES.magic = {
+    noskip: true,
     dur: 12.5, fadeIn: 0,
     start() { sparkG.visible = true; S.magicFlash = false; S.planeSpin = false; },
     cam(t) { const P = GS().plane, gy = heightAt(P.x, P.z), a = 2.4 + t * .16, r = 26 - t * .5; return { pos: [P.x + Math.cos(a) * r, gy + 6 + t * .25, P.z + Math.sin(a) * r], look: [P.x, gy + 2.2, P.z] }; },
@@ -1092,7 +1095,7 @@ export function createGame(ctx) {
   const DEVBTN = [
     ['Start round now', () => devSend('launch')],
     ['Skip rules sheet', () => { if (S.sign) { S.sign.ok = true; signGo.onclick(); } }],
-    ['Skip kiwi intro', () => { const b = kiwiV.querySelector('#kiwigo'); if (b && kiwiV.style.display !== 'none') b.onclick(); }],
+    ['Skip kiwi intro', () => { const b = kiwiV.querySelector('#kiwigo'); if (b && kiwiV.style.display !== 'none') { S.kiwiReady && S.kiwiReady(); b.onclick(); } }],
     ['TP: crash site', () => tp(CRASH.x + 14, CRASH.z + 8)],
     ['TP: the car', () => tp(car.st.x + 4, car.st.z)],
     ['TP: Emerald Lakes', () => { const p = signPos('em'); tp(p[0] - 3, p[1] - 3); }],
