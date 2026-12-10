@@ -12,7 +12,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const M = (c, o = {}) => new THREE.MeshStandardNodeMaterial({ color: c, roughness: .7, ...o });
 const mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); return o; };
 export const GAME_S = 900;
-export const HUT = { x: 915, z: -265, yaw: -1.34 };
+export const HUT = { x: -125, z: -125, yaw: -1.34 };
 const wreckW = (lx, lz) => { const c = Math.cos(CRASH.H), s = Math.sin(CRASH.H); return [CRASH.x + lx * c + lz * s, CRASH.z - lx * s + lz * c]; };
 const hutW = (lx, lz) => { const c = Math.cos(HUT.yaw), s = Math.sin(HUT.yaw); return [HUT.x + lx * c + lz * s, HUT.z - lx * s + lz * c]; };
 
@@ -146,7 +146,7 @@ export function createGame(ctx) {
     for (const [lx, lz, hx, hz] of [[0, -HD, HW, .25], [-HW, 0, .25, HD], [HW, 0, .25, HD], [-(HW + DOOR) / 2, HD, (HW - DOOR) / 2, .25], [(HW + DOOR) / 2, HD, (HW - DOOR) / 2, .25], [tbl[0], tbl[1], 1.6, .6]]) { const [wx, wz] = hutW(lx, lz); addSolid(wx, wz, hx, hz, HUT.yaw); }
   }
   // Carport: Überdachung über dem Start-Auto (Holzpfosten, Wellblechdach)
-  { const CAR = { x: 895, z: -248, yaw: 1.57 }, cp = new THREE.Group(); addClear(CAR.x, CAR.z, 7); cp.position.set(CAR.x, heightAt(CAR.x, CAR.z), CAR.z); cp.rotation.y = CAR.yaw; scene.add(cp);
+  { const CAR = { x: -95, z: -160, yaw: -1.31 }, cp = new THREE.Group(); addClear(CAR.x, CAR.z, 7); cp.position.set(CAR.x, heightAt(CAR.x, CAR.z), CAR.z); cp.rotation.y = CAR.yaw; scene.add(cp);
     const wood = M(0x8a6a44, { emissive: 0x2a1e10 }), tin = M(0x7a8088, { metalness: .5, roughness: .45, emissive: 0x14181c });
     const cb = (w, h, d, m, x, y, z) => { const o = mesh(new THREE.BoxGeometry(w, h, d), m, x, y, z); cp.add(o); return o; };
     for (const [x, z] of [[-3.3, -4.4], [3.3, -4.4], [-3.3, 4.4], [3.3, 4.4]]) { cb(.3, 3.2, .3, wood, x, 1.6, z); addSolid(CAR.x + x * Math.cos(CAR.yaw) + z * Math.sin(CAR.yaw), CAR.z - x * Math.sin(CAR.yaw) + z * Math.cos(CAR.yaw), .2, .2, 0); }
@@ -271,7 +271,7 @@ export function createGame(ctx) {
   };
   const respawnTick = (dt) => {
     if (!(S.respT > 0)) return; S.respT -= dt; if (S.respT > 0) return; S.respT = 0;
-    S.hp = 100; player.x = HUT.x + 7; player.z = HUT.z + 2; player.mode = 'walk'; player.ic = 0; if (!S.cine && !S.sign && !S.info) player.freeze = false; toast('Keep going!', 'Weiter geht es!', 2500);
+    S.hp = 100; player.x = CRASH.x + 22; player.z = CRASH.z + 18; player.mode = 'walk'; player.ic = 0; if (!S.cine && !S.sign && !S.info) player.freeze = false; toast('Keep going!', 'Weiter geht es!', 2500);
   };
   const phase = (dt) => {
     const e = elapsed(), g = GS(); if (g.phase !== 'play') return;
