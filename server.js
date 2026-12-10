@@ -73,7 +73,7 @@ const server = http.createServer((req, res) => {
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4096 });
 const slots = new Array(MAX).fill(null);   // slot -> {ws, name, st, role}
 const ROLES = ['driver', 'diver', 'climber', 'tech', 'scout'], CORE = ['driver', 'diver', 'climber', 'tech'];   // scout = optionale 5. Rolle
-const car = { x: 1045, z: -478, yaw: 1.57, driver: -1, pass: [], v: 0 };   // Teamfahrzeug (ein Auto für alle)
+const car = { x: 895, z: -248, yaw: 1.57, driver: -1, pass: [], v: 0 };   // Teamfahrzeug (ein Auto für alle)
 const flags = new Set(); let marks = [];
 // ---- Spielstand (gemeinsames Inventar, Uhr, Funk, Hubschrauber) ----
 const SIZE = { key: 1, battery: 1, medkit: 2, backpack: 0, drone: 2, map: 1, radio: 2, fuel: 2, water: 1, mask: 1, antenna: 1, mic: 1, accu: 2, scuba: 2, torch: 1 };
@@ -101,7 +101,7 @@ const capacity = () => 10 + (G.inv.includes('backpack') ? 4 : 0);
 const usedSlots = () => G.inv.reduce((n, id) => n + (SIZE[id] || 0), 0);
 
 let WROADS = []; try { WROADS = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/world.json'), 'utf8')).roads || []; } catch (_) { }
-function hopPoint(k) { const r = WROADS[{ bl: 0, em: 1, wf: 2 }[k]]; if (!r || !r.length) return null; let L = 0; for (let i = r.length - 1; i > 0; i--) { L += Math.hypot(r[i][0] - r[i - 1][0], r[i][1] - r[i - 1][1]); if (L >= 230) return [r[i - 1][0], r[i - 1][1]]; } return [r[0][0], r[0][1]]; }
+function hopPoint(k) { const r = WROADS[{ em: 0, bl: 1, wf: 2 }[k]]; if (!r || !r.length) return null; let L = 0; for (let i = r.length - 1; i > 0; i--) { L += Math.hypot(r[i][0] - r[i - 1][0], r[i][1] - r[i - 1][1]); if (L >= 230) return [r[i - 1][0], r[i - 1][1]]; } return [r[0][0], r[0][1]]; }
 function carHop() { const k = QORDER.find(q => !G.quiz.done[q]); const p = k && hopPoint(k); if (!p) return; car.x = p[0] + 6; car.z = p[1] + 6; car.driver = -1; car.pass = []; car.v = 0; }
 function quizResolve() {
   const q = G.q; if (!q || q.phase !== 'ask') return; const cnt = {}; for (const v of Object.values(q.votes)) cnt[v] = (cnt[v] || 0) + 1;
@@ -152,7 +152,7 @@ wss.on('connection', (ws, req) => {
       else if (m.cmd === 'board' && G.phase === 'play' && G.heli) { if (!G.boarded.includes(slot)) G.boarded.push(slot); G.heli.arrive = Math.min(G.heli.arrive, now); gcast(); }
       else if (m.cmd === 'win' && G.phase === 'play') { if (!G.boarded.includes(slot)) G.boarded.push(slot); finish('win'); }
       else if (m.cmd === 'lose' && G.phase === 'play') finish('lose', { quizFail: true, ok: G.quiz.ok });
-      else if (m.cmd === 'newround') { newGame(); car.x = 1045; car.z = -478; car.yaw = 1.57; car.driver = -1; car.pass = []; car.v = 0; for (const q of slots) if (q) send(q.ws, { t: 'reload' }); }
+      else if (m.cmd === 'newround') { newGame(); car.x = 895; car.z = -248; car.yaw = 1.57; car.driver = -1; car.pass = []; car.v = 0; for (const q of slots) if (q) send(q.ws, { t: 'reload' }); }
     }
     else if (m.t === 'ready') { me.ready = !!m.v; broadcastRoster(); }
     else if (m.t === 'role') {   // Rolle wählen (jede nur einmal)
@@ -190,7 +190,7 @@ wss.on('connection', (ws, req) => {
       else if (m.a === 'build' && ok(can(slot, 'tech') && !G.heli && Date.now() - G.t0 <= CALL_LAST_MS && ['antenna', 'mic', 'accu'].every(q => G.inv.includes(q)))) { const used = ['antenna', 'mic', 'accu']; G.inv = G.inv.filter(q => !used.includes(q)); G.used.push(...used); G.heli = { x: num(m.x), z: num(m.z), arrive: Date.now() + HELI_MS, leave: 0 }; gcast(); }
       else if (m.a === 'board' && ok(G.heli && Date.now() >= G.heli.arrive && !G.heli.leave && !G.boarded.includes(slot) && !G.dead.includes(slot))) { G.boarded.push(slot); gcast(); }
       else if (m.a === 'dead' && ok(!G.dead.includes(slot) && !G.boarded.includes(slot))) { G.dead.push(slot); gcast(); }
-      else if (m.a === 'newround') { if (G.phase === 'win' || G.phase === 'lose') { newGame(); car.x = 1045; car.z = -478; car.yaw = 1.57; car.driver = -1; car.pass = []; car.v = 0; for (const q of slots) if (q) send(q.ws, { t: 'reload' }); } }
+      else if (m.a === 'newround') { if (G.phase === 'win' || G.phase === 'lose') { newGame(); car.x = 895; car.z = -248; car.yaw = 1.57; car.driver = -1; car.pass = []; car.v = 0; for (const q of slots) if (q) send(q.ws, { t: 'reload' }); } }
     }
     else if (m.t === 'flag') { const k = String(m.k || '').slice(0, 28); if (k && flags.size < 300 && !flags.has(k)) { flags.add(k); sendSharedAll(); } }
     else if (m.t === 'mark') {
@@ -202,7 +202,7 @@ wss.on('connection', (ws, req) => {
   ws.on('close', () => {
     if (slots[slot] === me) slots[slot] = null;
     if (car.driver === slot) { car.driver = -1; car.pass = []; car.v = 0; } else car.pass = car.pass.filter(i => i !== slot);
-    if (!slots.some(Boolean)) { flags.clear(); marks = []; car.driver = -1; car.pass = []; newGame(); car.x = 1045; car.z = -478; car.yaw = 1.57; }   // leerer Server: neue Runde
+    if (!slots.some(Boolean)) { flags.clear(); marks = []; car.driver = -1; car.pass = []; newGame(); car.x = 895; car.z = -248; car.yaw = 1.57; }   // leerer Server: neue Runde
     broadcastRoster();
   });
   ws.on('error', () => ws.terminate());

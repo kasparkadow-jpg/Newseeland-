@@ -208,8 +208,8 @@ export function createLife(ctx) {
     g.position.set(x, y0 ?? heightAt(x, z), z); g.frustumCulled = false; scene.add(g); const c = { g, x, z, y: y0 ?? heightAt(x, z), vy: 0, falling: y0 != null, label, t: 0, ground: heightAt(x, z) }; crates.push(c); return c;
   };
   const park = [F.x + 100 - 20, 548];   // Parkplatz am Straßenende
-  const probe = crate(-1828, 540, 0xf2c230, null, 'probe');
-  const life = { critters, hiker: hk3, probe, crates, crate, park: [-1815, 548], heat };
+  const probe = crate(F.x + 30, F.z + 70, 0xf2c230, null, 'probe');
+  const life = { critters, hiker: hk3, probe, crates, crate, park: (() => { const r = info.roads && info.roads[2]; const p = r && r[r.length - 1]; return p ? [p[0], p[1]] : [1245, -282]; })(), heat };
   life.drop = (x, z, from = 60) => crate(x, z, 0x3a7ad8, heightAt(x, z) + from, 'supply');
   life.nearestVisible = (cam, maxD = 45, cone = .93) => {   // nächstes Ziel im Blickfeld (Wildtier oder Wanderin)
     const dir = new THREE.Vector3(); cam.getWorldDirection(dir); let best = null, bs = 0;

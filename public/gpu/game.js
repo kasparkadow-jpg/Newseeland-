@@ -12,7 +12,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const M = (c, o = {}) => new THREE.MeshStandardNodeMaterial({ color: c, roughness: .7, ...o });
 const mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); return o; };
 export const GAME_S = 900;
-export const HUT = { x: 1065, z: -495, yaw: -1.34 };
+export const HUT = { x: 915, z: -265, yaw: -1.34 };
 const wreckW = (lx, lz) => { const c = Math.cos(CRASH.H), s = Math.sin(CRASH.H); return [CRASH.x + lx * c + lz * s, CRASH.z - lx * s + lz * c]; };
 const hutW = (lx, lz) => { const c = Math.cos(HUT.yaw), s = Math.sin(HUT.yaw); return [HUT.x + lx * c + lz * s, HUT.z - lx * s + lz * c]; };
 
@@ -146,7 +146,7 @@ export function createGame(ctx) {
     for (const [lx, lz, hx, hz] of [[0, -HD, HW, .25], [-HW, 0, .25, HD], [HW, 0, .25, HD], [-(HW + DOOR) / 2, HD, (HW - DOOR) / 2, .25], [(HW + DOOR) / 2, HD, (HW - DOOR) / 2, .25], [tbl[0], tbl[1], 1.6, .6]]) { const [wx, wz] = hutW(lx, lz); addSolid(wx, wz, hx, hz, HUT.yaw); }
   }
   // Carport: Überdachung über dem Start-Auto (Holzpfosten, Wellblechdach)
-  { const CAR = { x: 1045, z: -478, yaw: 1.57 }, cp = new THREE.Group(); addClear(CAR.x, CAR.z, 7); cp.position.set(CAR.x, heightAt(CAR.x, CAR.z), CAR.z); cp.rotation.y = CAR.yaw; scene.add(cp);
+  { const CAR = { x: 895, z: -248, yaw: 1.57 }, cp = new THREE.Group(); addClear(CAR.x, CAR.z, 7); cp.position.set(CAR.x, heightAt(CAR.x, CAR.z), CAR.z); cp.rotation.y = CAR.yaw; scene.add(cp);
     const wood = M(0x8a6a44, { emissive: 0x2a1e10 }), tin = M(0x7a8088, { metalness: .5, roughness: .45, emissive: 0x14181c });
     const cb = (w, h, d, m, x, y, z) => { const o = mesh(new THREE.BoxGeometry(w, h, d), m, x, y, z); cp.add(o); return o; };
     for (const [x, z] of [[-3.3, -4.4], [3.3, -4.4], [-3.3, 4.4], [3.3, 4.4]]) { cb(.3, 3.2, .3, wood, x, 1.6, z); addSolid(CAR.x + x * Math.cos(CAR.yaw) + z * Math.sin(CAR.yaw), CAR.z - x * Math.sin(CAR.yaw) + z * Math.cos(CAR.yaw), .2, .2, 0); }
@@ -157,7 +157,7 @@ export function createGame(ctx) {
 
   // ---------- Gegenstände ----------
   const itemObjs = {}; const lbl = (txt) => { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d'); x.fillStyle = 'rgba(8,10,18,.72)'; x.beginPath(); x.roundRect(4, 8, 248, 48, 22); x.fill(); x.fillStyle = '#fff'; x.font = '600 26px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, 128, 33); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteNodeMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, fog: false })); s.scale.set(2.6, .65, 1); s.renderOrder = 20; return s; };
-  const stationPos = { em: () => { const r = info.roads[1]; const p = r[r.length - 3]; return [p[0] + 5, p[1] + 3]; }, bl: () => { const r = info.roads[0]; const p = r[r.length - 4]; return [p[0] + 4, p[1] + 4]; }, wf: () => { return [-1802, 541]; } };
+  const stationPos = { em: () => { const r = info.roads[0]; const p = r[r.length - 3]; return [p[0] + 5, p[1] + 3]; }, bl: () => { const r = info.roads[1]; const p = r[r.length - 4]; return [p[0] + 4, p[1] + 4]; }, wf: () => { const r = info.roads[2], p = r[r.length - 1]; return [p[0] + 3, p[1] - 2]; } };
   const haloTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 1, 32, 32, 31); gr.addColorStop(0, 'rgba(255,240,190,1)'); gr.addColorStop(.35, 'rgba(255,200,90,.45)'); gr.addColorStop(1, 'rgba(255,170,60,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
   const beamMat = new THREE.MeshBasicNodeMaterial({ color: 0xffe080, transparent: true, opacity: .1, depthWrite: false, side: THREE.DoubleSide, fog: false });
   for (const [id, d] of Object.entries(DEF)) {
@@ -722,11 +722,11 @@ export function createGame(ctx) {
   // ---------- Info-Schilder an den Sehenswuerdigkeiten: lesen, dann Fragen beantworten, dann gibt es das Flugzeugteil ----------
   const QORDER = ['em', 'bl', 'wf'], nextStation = () => { const d = (GS().quiz || {}).done || {}; return QORDER.find(k => !d[k]) || null; };
   const passed = (k) => !!(((GS().quiz || {}).done || {})[k]);
-  const emSign = () => { const P = (info.pools || [])[0], r = info.roads[1], e = r[r.length - 3]; if (!P) return [e[0], e[1]]; let dx = e[0] - P.x, dz = e[1] - P.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; const c = Math.cos(P.rot), sn = Math.sin(P.rot);
+  const emSign = () => { const P = (info.pools || [])[0], r = info.roads[0], e = r[r.length - 3]; if (!P) return [e[0], e[1]]; let dx = e[0] - P.x, dz = e[1] - P.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; const c = Math.cos(P.rot), sn = Math.sin(P.rot);
     for (let t = l; t > 4; t -= 1) { const x = P.x + dx * t, z = P.z + dz * t, u = ((x - P.x) * c + (z - P.z) * sn) / P.a, v = (-(x - P.x) * sn + (z - P.z) * c) / P.b; if (Math.hypot(u, v) <= 1.3) return [x, z]; } return [e[0], e[1]]; };
   const shoreSign = (cx, cz, r, ex, ez, gap) => { let dx = ex - cx, dz = ez - cz; const l = Math.hypot(dx, dz) || 1; return [cx + dx / l * (r + gap), cz + dz / l * (r + gap)]; };
-  const signPos = (k) => { if (k === 'em') return emSign(); if (k === 'bl') { const lk = info.blueLake, r = info.roads[0], e = r[r.length - 1]; return shoreSign(lk.x, lk.z, lk.r, e[0], e[1], 7); } const f = info.falls.pool, rr = info.roads[2], e = rr[rr.length - 1]; return shoreSign(f.x, f.z, 0, e[0], e[1], 15); };
-  const hopPoint = (k) => { const r = info.roads[{ bl: 0, em: 1, wf: 2 }[k]]; let L = 0; for (let i = r.length - 1; i > 0; i--) { L += Math.hypot(r[i][0] - r[i - 1][0], r[i][1] - r[i - 1][1]); if (L >= 230) return [r[i - 1][0], r[i - 1][1]]; } return [r[0][0], r[0][1]]; };
+  const signPos = (k) => { if (k === 'em') return emSign(); if (k === 'bl') { const lk = info.blueLake, r = info.roads[1], e = r[r.length - 1]; let t = lk.r * .5, q; const dx = e[0] - lk.x, dz = e[1] - lk.z, l = Math.hypot(dx, dz) || 1; do { t += 2; q = [lk.x + dx / l * t, lk.z + dz / l * t]; } while (waterAt(q[0], q[1]) != null && t < lk.r * 2); return [lk.x + dx / l * (t + 5), lk.z + dz / l * (t + 5)]; } const f = info.falls.pool, rr = info.roads[2], e = rr[rr.length - 1]; return shoreSign(f.x, f.z, 0, e[0], e[1], 15); };
+  const hopPoint = (k) => { const r = info.roads[{ em: 0, bl: 1, wf: 2 }[k]]; let L = 0; for (let i = r.length - 1; i > 0; i--) { L += Math.hypot(r[i][0] - r[i - 1][0], r[i][1] - r[i - 1][1]); if (L >= 230) return [r[i - 1][0], r[i - 1][1]]; } return [r[0][0], r[0][1]]; };
   const infoPosts = {};
   for (const k of ['bl', 'em', 'wf']) { try { const [x, z] = signPos(k), gy = heightAt(x, z), g = new THREE.Group(); const wd = M(0x7a5a38, { emissive: 0x1a1208 }), bd = M(0xd8b878, { emissive: 0x4a3a1a });
     g.add(mesh(new THREE.BoxGeometry(.22, 2.3, .22), wd, 0, 1.15, 0)); g.add(mesh(new THREE.BoxGeometry(1.9, 1.15, .14), bd, 0, 2.1, 0)); g.add(mesh(new THREE.BoxGeometry(1.7, .08, .16), wd, 0, 1.55, 0));

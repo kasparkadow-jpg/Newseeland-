@@ -45,7 +45,7 @@ export function createProps(scene, info) {
   sign(205, -392, 1.2, 'Red Crater · 1,886 m', ['Active volcanic crater.', 'Do not leave the track.']);
   sign(410, -300, 0.4, 'Emerald Lakes', ['Acidic water. Do not touch.', 'No swimming. No eating here.']);
   sign(715, -372, -0.9, 'Central Crater', ['Old lava plain.', 'Weather changes fast.']);
-  sign(1262, -630, 0.4, 'Blue Lake (tapu)', ['Sacred to Ngāti Tūwharetoa.', 'No swimming or eating.']);
+  sign(info.roads[1][info.roads[1].length - 1][0] + 12, info.roads[1][info.roads[1].length - 1][1] - 4, 0.4, 'Blue Lake (tapu)', ['Sacred to Ngāti Tūwharetoa.', 'No swimming or eating.']);
   sign(-395, -150, -0.3, 'South Crater', ['Ngāuruhoe is tapu.', 'Please do not climb it.']);
   sign(-2980, 1130, 1.2, 'Mangatepopo', ['Tongariro Alpine Crossing', '19.4 km · 6 to 8 hours']);
   // Straße zum Wasserfall: Kiwi-Warnschild (orange Raute, wie am Desert Road) und DOC-Schilder
@@ -66,7 +66,7 @@ export function createProps(scene, info) {
       dia.rotation.z = 0; g.add(dia, pl, po); return place(g, x, z, Math.atan2(-ux, -uz), 0);
     };
     kiwi(2, .45);
-    sign(-1800, 538, 0.9, 'Taranaki Falls', ['Track: 1 hr return', 'Stay on the track. Take care on steps.']);
+    sign(info.roads[2][info.roads[2].length - 1][0] - 8, info.roads[2][info.roads[2].length - 1][1] + 6, 0.9, 'Taranaki Falls', ['Track: 1 hr return', 'Stay on the track. Take care on steps.']);
   }
   // Schlichte Holzpfosten alle ~26 m
   const P = info.path, spots = []; let acc = 0;
