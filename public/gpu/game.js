@@ -788,7 +788,7 @@ export function createGame(ctx) {
   const kiwiFx = (dt, tn, flying) => {
     for (const w of wings) { const f = flying ? Math.sin(tn * 13) * .75 : Math.sin(tn * 2) * .08; w.rotation.z = -w.userData.sd * f - w.userData.sd * (flying ? .15 : 0); }
     trailT -= dt; if (flying && kiwiG.visible && trailT <= 0) { trailT = .045; const o = trail[trailI = (trailI + 1) % trail.length]; const a = kiwiG.rotation.y; o.sp.position.set(kiwiG.position.x + Math.sin(a) * 1.2 + (Math.random() - .5) * .8, kiwiG.position.y + .5 + (Math.random() - .5) * .6, kiwiG.position.z + Math.cos(a) * 1.2 + (Math.random() - .5) * .8); o.life = 1; o.vy = -.3 - Math.random() * .6; o.sp.visible = true; }
-    for (const o of trail) { if (o.life <= 0) { o.sp.visible = false; continue; } o.life -= dt * 1.1; o.sp.position.y += o.vy * dt; o.sp.material.opacity = Math.max(0, o.life) * .85; o.sp.scale.setScalar(.35 + o.life * .6); }
+    for (const o of trail) { if (o.life <= 0) { o.sp.visible = false; continue; } o.life -= dt * 1.1; o.sp.position.y += o.vy * dt; o.sp.material.opacity = Math.max(0, o.life) * .6; o.sp.scale.setScalar(.15 + o.life * .3); }
   };
   const hopV = el('div', 'hopv'); hopV.style.cssText = 'position:fixed;inset:0;z-index:17;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;font:700 20px system-ui;text-align:center;padding:20px;opacity:0;pointer-events:none;transition:opacity .6s';
   const hopState = { for: null, t: 0 };
@@ -811,12 +811,12 @@ export function createGame(ctx) {
     const p = signPos(k); let tx = p[0] - 2.6, tz = p[1] + 1.4;
     const pd = Math.hypot(tx - player.x, tz - player.z);
     if (!S.msgSeen.has('kiwiintro')) { tx = player.x + 5; tz = player.z + 4; kiwiS.init = kiwiS.init || false; }   // am Anfang wartet der Kiwi schon beim Aussteigen
-    else if (pd > 14) { tx = player.x + (tx - player.x) / pd * 9; tz = player.z + (tz - player.z) / pd * 9; }   // der Kiwi laeuft immer ein Stueck vor dem Spieler her
+    else if (pd > 14) { tx = player.x + (tx - player.x) / pd * 12; tz = player.z + (tz - player.z) / pd * 12; }   // der Kiwi laeuft immer ein Stueck vor dem Spieler her
     if (!kiwiS.init) { kiwiS.x = player.x + 3; kiwiS.z = player.z + 3; kiwiS.init = true; }
     const dx = tx - kiwiS.x, dz = tz - kiwiS.z, d = Math.hypot(dx, dz), st = Math.min(d, (d > 40 ? 40 : 16) * dt);
     if (d > .3) { kiwiS.x += dx / d * st; kiwiS.z += dz / d * st; kiwiG.rotation.y = Math.atan2(-dx, -dz); }
     else kiwiG.rotation.y = Math.atan2(-(player.x - kiwiS.x), -(player.z - kiwiS.z));
-    const tn = performance.now() / 1000, fly = 3.4 + Math.sin(tn * 2.3) * .45;   // der Kiwi fliegt vor dem Team her
+    const tn = performance.now() / 1000, fly = 2.7 + Math.sin(tn * 2.3) * .4;   // der Kiwi fliegt vor dem Team her
     const ux = d > .01 ? dx / d : 0, uz = d > .01 ? dz / d : 0, gAt = (x, z) => Math.max(heightAt(x, z), waterAt(x, z) || -1e9);
     // Flughoehe: Gelaende hier, vor ihm und beim Spieler, dazu weicher Anstieg (kein Ruckeln an Haengen, ueber Seen auf Wasserhoehe)
     const gnd0 = Math.max(gAt(kiwiS.x, kiwiS.z), gAt(kiwiS.x + ux * 6, kiwiS.z + uz * 6), gAt(kiwiS.x + ux * 14, kiwiS.z + uz * 14) - 2, gAt(player.x, player.z) - 1);
